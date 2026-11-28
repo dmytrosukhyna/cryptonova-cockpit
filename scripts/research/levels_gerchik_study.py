@@ -370,7 +370,11 @@ def trades_variant(P, variant, raw15, since, regime=None):
     _, stream, side, entry, sn, ex, flt, sm = variant.split("|")
     n = len(P["c"])
     out = []
-    for ev in events(P, raw15, regime):
+    ck = regime is not None                          # the events of a candle set are shared by every desk (live: P is cached per pass)
+    evs = P.setdefault("_gev", {}).get(ck)
+    if evs is None:
+        evs = P["_gev"][ck] = events(P, raw15, regime)
+    for ev in evs:
         if ev["stream"] != stream or ev["side"] != side or P["t"][ev["i"]] < since:
             continue
         f = fill(P, ev, entry, raw15)

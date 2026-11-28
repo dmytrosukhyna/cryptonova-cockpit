@@ -46,7 +46,7 @@ def test_lab_desks_config_is_paper_and_labelled():
     ds = LL.cfg()
     assert ds, "config/levels_lab_desks.json has desks"
     for d in ds:
-        assert len(d["variant"].split("|")) == 6 and 0.005 <= d["risk"] <= 0.02 and d.get("label_ru")
+        assert len(d["variant"].split("|")) == (8 if d["variant"].startswith("g|") else 6) and 0.005 <= d["risk"] <= 0.02 and d.get("label_ru")
 
 
 def test_wide_stop_copies_of_the_exact_desk(tmp_path):

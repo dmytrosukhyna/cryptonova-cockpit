@@ -135,10 +135,21 @@ def main_now():
     fri21 = ms(dt.datetime(2026, 11, 27, 21, tzinfo=dt.timezone.utc))
     fri22 = ms(dt.datetime(2026, 11, 27, 22, tzinfo=dt.timezone.utc))
     for c in ("BTC", "ETH", "SOL"):
-        rows = (get(f"https://www.okx.com/api/v5/market/history-candles?instId={c}-USDT-SWAP&bar=1H&limit=100").get("data") or [])
-        rows = {int(r[0]): float(r[1]) for r in rows}
-        last = float((get(f"https://www.okx.com/api/v5/market/ticker?instId={c}-USDT-SWAP").get("data") or [{}])[0].get("last") or 0)
+        rows = {}
+        for u in (f"https://www.okx.com/api/v5/market/candles?instId={c}-USDT-SWAP&bar=1H&limit=100",
+                  f"https://www.okx.com/api/v5/market/history-candles?instId={c}-USDT-SWAP&bar=1H&limit=100"):
+            try:
+                rows.update({int(r[0]): float(r[1]) for r in (get(u).get("data") or [])})
+            except Exception as e:  # noqa: BLE001
+                print(f"{c} {u[:60]}: {type(e).__name__} {e}", flush=True)
+        try:
+            last = float((get(f"https://www.okx.com/api/v5/market/ticker?instId={c}-USDT-SWAP").get("data") or [{}])[0].get("last") or 0)
+        except Exception as e:  # noqa: BLE001
+            print(f"::warning title=wk ticker::{c} {type(e).__name__}")
+            last = rows[max(rows)] if rows else 0
         a, b = rows.get(fri21), rows.get(fri22)
+        if not a or not b:
+            print(f"::warning title=wk rows::{c} bars {len(rows)} first {min(rows) if rows else None}")
         out[c] = {"fri_21utc": a, "fri_22utc_cme_close": b, "now": last, "vs_21_pct": round((last / a - 1) * 100, 2) if a else None,
                   "gap_vs_cme_close_pct": round((last / b - 1) * 100, 2) if b else None}
     print("::notice title=wk now::" + json.dumps({"utc": time.strftime("%Y-%m-%d %H:%M", time.gmtime(now / 1000)), **out}))

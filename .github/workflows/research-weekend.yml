@@ -1,0 +1,25 @@
+name: research-weekend
+# 29.11 (owner 21:41): weekend move → Monday / Tuesday and the CME gap fill (scripts/research/weekend_gap_study.py). Research only.
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  now:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python scripts/research/weekend_gap_study.py now
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q numpy
+      - run: curl -sSL -o alt100.npz https://github.com/dmytrosukhyna/cryptonova-cockpit/releases/download/lab-data-core18/alt100.npz
+      - run: python scripts/research/weekend_gap_study.py run alt100.npz weekend.json

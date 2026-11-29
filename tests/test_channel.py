@@ -355,3 +355,30 @@ def test_owner_health_flags_a_slot_blocked_twice_in_a_row(tmp_path):
     c.execute("INSERT INTO channel_posts VALUES(?,?,?,?)", (day, "evening", now, "x"))
     c.commit()
     assert with_channel_blocks({"rows": []}, str(db), now)["rows"][-1]["status"] == "ok"           # posted after all → fine
+
+
+def _fb_channel(tmp_path, ref, now_px):
+    import json, sqlite3
+    from cnq.agents.channel import Channel
+    ch = Channel(sqlite3.connect(":memory:"), str(tmp_path))
+    ch.conn.execute("INSERT INTO channel_marks VALUES(?,?,?,?)", ("2026-11-30", "morning", 1, json.dumps(ref)))
+    facts = {"prices": {c: {"usd": v} for c, v in now_px.items()}, "btc_levels": {"resistance": "62 100", "support": "60 400"},
+             "system_line": "Рынок оживился. Фьючерсы ведёт система CRYPTO NOVA AI, у каждой сделки стоп на бирже. Третье предложение."}
+    return ch, facts
+
+
+def test_quiet_slot_fallback_posts_a_real_move_of_2_percent_with_levels_and_the_system_line(tmp_path):
+    ch, facts = _fb_channel(tmp_path, {"BTC": 60000.0, "ETH": 1600.0, "SOL": 70.0}, {"BTC": "61 500", "ETH": "1 660", "SOL": "73.50"})
+    t = ch.fallback_move("2026-11-30", "news1", facts)
+    assert t.startswith("<b>Биткоин вырос на 2.5% с утреннего поста</b>")
+    assert "— Биткоин: <b>$61 500</b> (было $60 000)" in t and "Солана: <b>$73.50</b> (+5.0%" in t and "Эфир: <b>$1 660</b> (+3.8%" in t     # ETH +3.75 % ≥ 3 %
+    assert "Сопротивление: <b>62 100</b>" in t and "Поддержка: <b>60 400</b>" in t and "Третье предложение" not in t
+    assert not ch.lint(t, {}) and "кит" not in t.lower() and "%" not in t.split("Уровни")[1].split("Система")[0]
+
+
+def test_quiet_slot_fallback_stays_silent_below_2_percent_and_without_a_reference(tmp_path):
+    ch, facts = _fb_channel(tmp_path, {"BTC": 60000.0, "ETH": 1600.0, "SOL": 70.0}, {"BTC": "61 100", "ETH": "1 700", "SOL": "75.00"})
+    assert ch.fallback_move("2026-11-30", "news1", facts) is None                                  # BTC +1.8 %: nothing
+    assert ch.fallback_move("2026-12-01", "news1", facts) is None                                  # no post earlier that day
+    ch2, f2 = _fb_channel(tmp_path, {"BTC": 60000.0}, {"BTC": "58 700"})
+    assert ch2.fallback_move("2026-11-30", "news2", f2).startswith("<b>Биткоин снизился на 2.2% с утреннего поста</b>")

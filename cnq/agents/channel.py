@@ -141,6 +141,8 @@ class Channel:
         self.conn = conn
         self.out = out
         conn.execute("CREATE TABLE IF NOT EXISTS channel_posts(day TEXT, slot TEXT, sent_at INTEGER, text TEXT, PRIMARY KEY(day, slot))")
+        # 29.11 (owner, option A): the BTC / ETH / SOL prices at each slot post — the reference of the quiet-day fallback
+        conn.execute("CREATE TABLE IF NOT EXISTS channel_marks(day TEXT, slot TEXT, sent_at INTEGER, prices TEXT, PRIMARY KEY(day, slot))")
         conn.commit()
 
     # ------------------------------------------------------------------ data
@@ -935,7 +937,7 @@ class Channel:
             if n:
                 n = (russify([n], llm) or [None])[0]
             if not n:
-                return None
+                return self.fallback_move(now.strftime("%Y-%m-%d"), slot, facts)     # 29.11: a quiet slot — only a real ≥ 2 % move
             b_ = facts["prices"].get("BTC") or {}
             f2 = {"date": facts["date"], "item": n, "btc": b_, "market_stress": facts.get("market_stress"), "btc_zones": facts.get("btc_zones"),
                   # 18.10: the post said «система фиксирует падение» while BTC was +0.4 % and our forecast leaned up — the writer
@@ -1014,6 +1016,72 @@ class Channel:
     def record(self, day: str, slot: str, text: str) -> None:
         self.conn.execute("INSERT OR REPLACE INTO channel_posts VALUES(?,?,?,?)", (day, slot, int(time.time() * 1000), text))
         self.conn.commit()
+        if slot in SLOTS:
+            try:
+                px = self.prices_now()
+                if px:
+                    self.conn.execute("INSERT OR REPLACE INTO channel_marks VALUES(?,?,?,?)", (day, slot, int(time.time() * 1000), json.dumps(px)))
+                    self.conn.commit()
+            except Exception:  # noqa: BLE001
+                pass
+
+    @staticmethod
+    def _num(v) -> float | None:
+        try:
+            return float(str(v).replace(" ", "").replace("\u00a0", "").replace(",", ""))
+        except (TypeError, ValueError):
+            return None
+
+    def prices_now(self, facts: dict | None = None) -> dict:
+        """{BTC: 60292.0, ETH: …, SOL: …} from the same facts the posts use"""
+        f = facts if facts is not None else self.facts(self.ctx(), kyiv_now())
+        out = {}
+        for c in ("BTC", "ETH", "SOL"):
+            v = self._num(((f.get("prices") or {}).get(c) or {}).get("usd"))
+            if v:
+                out[c] = v
+        return out
+
+    @staticmethod
+    def _fmt(v: float) -> str:
+        return f"{v:,.0f}".replace(",", " ") if v >= 1000 else f"{v:.2f}"
+
+    FB_BTC, FB_ALT = 2.0, 3.0
+    COIN_RU = {"BTC": "Биткоин", "ETH": "Эфир", "SOL": "Солана"}
+
+    def fallback_move(self, day: str, slot: str, facts: dict) -> str | None:
+        """29.11 (owner, option A): a quiet news slot («nothing worth posting») gets ONE short market post when BTC moved ≥ 2 % since
+        the day's previous post (morning or an earlier slot) — real prices, the day's BTC levels and the system line only; ETH / SOL
+        are named when they moved ≥ 3 %. Below 2 % nothing is posted."""
+        row = self.conn.execute("SELECT slot, prices FROM channel_marks WHERE day=? AND slot!=? ORDER BY sent_at DESC LIMIT 1", (day, slot)).fetchone()
+        if not row:
+            return None
+        ref = json.loads(row[1] or "{}")
+        now = self.prices_now(facts)
+        if not ref.get("BTC") or not now.get("BTC"):
+            return None
+        mv = {c: (now[c] / ref[c] - 1) * 100 for c in now if ref.get(c)}
+        if abs(mv["BTC"]) < self.FB_BTC:
+            return None
+        since = "с утреннего поста" if row[0] == "morning" else "с прошлого поста"
+        up = mv["BTC"] > 0
+        L = [f"<b>Биткоин {'вырос' if up else 'снизился'} на {abs(mv['BTC']):.1f}% {since}</b>", ""]
+        L.append(f"— Биткоин: <b>${self._fmt(now['BTC'])}</b> (было ${self._fmt(ref['BTC'])})")
+        for c in ("ETH", "SOL"):
+            if c in mv and abs(mv[c]) >= self.FB_ALT:
+                L.append(f"— {self.COIN_RU[c]}: <b>${self._fmt(now[c])}</b> ({mv[c]:+.1f}%, было ${self._fmt(ref[c])})")
+        lv = facts.get("btc_levels") or {}
+        if lv.get("resistance") or lv.get("support"):
+            L += ["", "<b>Уровни на день</b>"]
+            if lv.get("resistance"):
+                L.append(f"— Сопротивление: <b>{lv['resistance']}</b>")
+            if lv.get("support"):
+                L.append(f"— Поддержка: <b>{lv['support']}</b>")
+        sl = str(facts.get("system_line") or "").strip()
+        if sl:
+            parts = re.split(r"(?<=[.!?])\s+", sl)
+            L += ["", "<b>Система CRYPTO NOVA AI</b>", " ".join(parts[:2])]
+        return "\n".join(L)
 
     def chart(self, x: dict, slot: str) -> str | None:
         """PNG for the post (morning/evening): BTC wave, zones, A/B. None if Pillow is missing or data is thin."""

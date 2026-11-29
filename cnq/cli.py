@@ -577,6 +577,8 @@ def main(argv: list[str] | None = None) -> int:
         photo = (lambda path, cap: notify.send_photo(path, cap)) if args.send else (lambda path, cap: print('photo:', path))
         res = ch.run(send_html, llm=llm, force_slot=args.slot, photo_fn=photo)
         print(f"channel: slot={res.get('slot')} sent={res.get('sent')} {res.get('why', '')} kyiv={kyiv_now():%H:%M}")
+        print(f"::notice title=channel::slot={res.get('slot')} sent={res.get('sent')} n={res.get('n')} {res.get('why', '')} "
+              f"problems={'; '.join(map(str, res.get('problems') or []))[:600]}")
         if res.get("problems") or res.get("review"):             # 29.11: show WHY a post was blocked (the log said only «blocked»)
             print("channel problems:", "; ".join(map(str, res.get("problems") or [])))
             for r in res.get("review") or []:

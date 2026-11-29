@@ -80,6 +80,11 @@ def latin_heavy(s: str | None) -> bool:
     if not s:
         return False
     s = re.sub(r"<a [^>]*>.*?</a>|https?://\S+", "", s)
+    # 29.11: a source name in brackets at the end («(Decrypt)», «(The Block)») and the big coins' names are names, not English text —
+    # «— ETF Bitcoin фиксируют рекордный отток $5,5 млрд в ноябре (Decrypt)» blocked the evening post twice
+    s = re.sub(r"\([^()]{2,40}\)\s*$", "", s.strip())
+    s = re.sub(r"\b(?:Bitcoin|Ethereum|Solana|Binance|Coinbase|BlackRock|Tether|Circle|Ripple|Cardano|Polkadot|Chainlink|Avalanche|Hyperliquid|Grayscale|"
+               r"Fidelity|MicroStrategy|Strategy|Trump|Powell|Fed)\b", "", s)
     lat = sum(len(w) for w in re.findall(r"\b[A-Za-z][a-z]{2,}\b", s))
     cyr = len(re.findall(r"[А-Яа-яЁё]", s))
     return lat > 12 and lat > 0.25 * (lat + cyr)

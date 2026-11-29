@@ -328,3 +328,10 @@ def test_evening_one_day_one_list_all_positions_and_sourced_news():
         assert "Сильных новостей не было" in ch.sourced_events("<b>Итоги дня</b>\n\n<b>Главное за день</b>\n— x", news[1:])
     finally:
         channel.time.time = real_time
+
+
+def test_a_russian_headline_with_its_source_in_brackets_is_not_english():
+    from cnq.agents.channel import latin_heavy
+    assert not latin_heavy("— ETF Bitcoin фиксируют рекордный отток $5,5 млрд в ноябре (Decrypt)")       # 29.11 blocked twice
+    assert not latin_heavy("— WLFI падает до рекордного минимума после поддержки займа (The Block)")
+    assert latin_heavy("Bitcoin ETFs see record outflows as investors flee risk assets")

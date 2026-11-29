@@ -335,3 +335,23 @@ def test_a_russian_headline_with_its_source_in_brackets_is_not_english():
     assert not latin_heavy("— ETF Bitcoin фиксируют рекордный отток $5,5 млрд в ноябре (Decrypt)")       # 29.11 blocked twice
     assert not latin_heavy("— WLFI падает до рекордного минимума после поддержки займа (The Block)")
     assert latin_heavy("Bitcoin ETFs see record outflows as investors flee risk assets")
+
+
+def test_owner_health_flags_a_slot_blocked_twice_in_a_row(tmp_path):
+    import json, sqlite3, time
+    from cnq.agents.owner_health import with_channel_blocks
+    db = tmp_path / "a.sqlite"
+    c = sqlite3.connect(db)
+    c.execute("CREATE TABLE channel_review(day TEXT, slot TEXT, time INTEGER, log TEXT)")
+    c.execute("CREATE TABLE channel_posts(day TEXT, slot TEXT, time INTEGER, text TEXT)")
+    now = int(time.time() * 1000)
+    day = time.strftime("%Y-%m-%d", time.gmtime((now + 2 * 3_600_000) / 1000))
+    for k in range(2):
+        c.execute("INSERT INTO channel_review VALUES(?,?,?,?)", (day, "evening", now - 60_000 * (2 - k), json.dumps({"blocked": ["строки на английском"]})))
+    c.commit()
+    d = with_channel_blocks({"rows": []}, str(db), now)
+    r = d["rows"][-1]
+    assert r["key"] == "channel_blocks" and r["status"] == "fail" and "evening" in r["note"]
+    c.execute("INSERT INTO channel_posts VALUES(?,?,?,?)", (day, "evening", now, "x"))
+    c.commit()
+    assert with_channel_blocks({"rows": []}, str(db), now)["rows"][-1]["status"] == "ok"           # posted after all → fine

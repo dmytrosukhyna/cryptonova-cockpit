@@ -366,3 +366,41 @@ def with_risk_level(doc: dict, fut_state: dict | None, ov: dict | None = None) -
                "побед, вниз — сразу при ошибках.", (last or {}).get("t"), GREEN, note, ASK.format(x="лестницу риска"), int(time.time() * 1000))
     row["risk_ladder"] = {"level": lvl, "log": (S.get("log") or [])[-10:]}
     return {**doc, "rows": [r for r in doc.get("rows") or [] if r.get("key") != "risk_level"] + [row]}
+
+
+def with_channel_blocks(doc: dict, db_path: str, now: int | None = None) -> dict:
+    """29.11 (owner): a news-channel slot blocked by the pre-publish check twice in a row today (and not posted) → a red row with the
+    problems the check found (from agents.sqlite channel_review, committed by the pipeline)"""
+    import json as _j
+    import sqlite3 as _sq
+    if not isinstance(doc, dict):
+        return doc
+    try:
+        c = _sq.connect(f"file:{db_path}?mode=ro", uri=True)
+        day = time.strftime("%Y-%m-%d", time.gmtime(((now or int(time.time() * 1000)) + 2 * 3_600_000) / 1000))     # Kyiv day ≈ UTC + 2
+        rows = c.execute("SELECT slot, time, log FROM channel_review WHERE day=? ORDER BY time", (day,)).fetchall()
+        posted = {r[0] for r in c.execute("SELECT slot FROM channel_posts WHERE day=?", (day,)).fetchall()}
+    except Exception:  # noqa: BLE001
+        return doc
+    by: dict = {}
+    for slot, t, log in rows:
+        try:
+            L = _j.loads(log)
+        except ValueError:
+            continue
+        by.setdefault(slot, []).append((t, L))
+    bad = []
+    for slot, evs in by.items():
+        if slot in posted or slot.startswith("trade"):
+            continue
+        tail = [L for _t, L in evs[-2:]]
+        if len(tail) == 2 and all(L.get("blocked") for L in tail):
+            bad.append((slot, evs[-1][0], tail[-1].get("blocked")))
+    if not bad:
+        row = _row("channel_blocks", "Канал новостей: проверка перед публикацией", "Пост не вышел, если проверка дважды подряд его остановила.",
+                   now or int(time.time() * 1000), GREEN, "сегодня слоты не блокировались дважды подряд", None, now)
+    else:
+        note = "; ".join(f"{s}: " + " | ".join(map(str, p or []))[:200] for s, _t, p in bad)
+        row = _row("channel_blocks", "Канал новостей: проверка перед публикацией", "Пост не вышел, если проверка дважды подряд его остановила.",
+                   max(t for _s, t, _p in bad), RED, "заблокировано дважды подряд — " + note, ASK.format(x="канал новостей"), now)
+    return {**doc, "rows": [r for r in doc.get("rows") or [] if r.get("key") != "channel_blocks"] + [row]}

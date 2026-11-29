@@ -726,6 +726,8 @@ class Api:
                     d = with_probation(d, okx_futures.load_state())
                     from cnq.agents.owner_health import with_risk_level  # 22.11 18:07: «Риск: X%» (owner-only)
                     d = with_risk_level(d, okx_futures.load_state())
+                    from cnq.agents.owner_health import with_channel_blocks   # 29.11: a news slot blocked twice in a row (owner-only)
+                    d = with_channel_blocks(d, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "data", "agents.sqlite"))
                 except Exception:  # noqa: BLE001
                     pass
             return 200, {"name": m.group(1), "asof": d.get("asof"), "data": d}

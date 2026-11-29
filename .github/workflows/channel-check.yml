@@ -1,0 +1,29 @@
+name: channel-check
+# 29.11: did the post go out? Reads the channel's public web preview and prints the last posts' times and first words.
+on:
+  workflow_dispatch:
+    inputs:
+      src: { description: "channel handle, base64", required: true }
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - env:
+          SRC: ${{ inputs.src }}
+        run: |
+          python - <<'PY'
+          import base64, json, os, sys, urllib.request
+          sys.path.insert(0, ".")
+          from cnq.agents import influencer as I
+          h = base64.b64decode(os.environ["SRC"]).decode().strip()
+          page = urllib.request.urlopen(urllib.request.Request(f"https://t.me/s/{h}", headers={"User-Agent": "Mozilla/5.0"}), timeout=20).read().decode("utf-8", "replace")
+          posts = I.parse_page(page)[-5:]
+          import time
+          print("::notice title=channel last posts::" + json.dumps([{"utc": time.strftime("%d.%m %H:%M", time.gmtime((p["t"] or 0) / 1000)), "text": (p["text"] or "")[:70]} for p in posts], ensure_ascii=False))
+          PY

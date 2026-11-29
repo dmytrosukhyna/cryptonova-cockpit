@@ -280,8 +280,10 @@ def build(out: str = "web", conn=None, now: int | None = None) -> dict:
             "about_ru": "🟢 работает · 🟡 задержка (обычно проходит сама) · 🔴 сбой — нужна помощь · ⚪ ждёт подключения (не считается). Время — последний успешный запуск."}
 
 
-def run(out: str = "web", conn=None, now: int | None = None) -> dict:
+def run(out: str = "web", conn=None, now: int | None = None, db_path: str = "data/agents.sqlite") -> dict:
     d = build(out, conn, now)
+    if os.path.exists(db_path):                    # 29.11: in the pipeline this is the live database (channel_review)
+        d = with_channel_blocks(d, db_path, now)
     tmp = os.path.join(out, "owner_health.json.tmp")
     json.dump(d, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
     os.replace(tmp, os.path.join(out, "owner_health.json"))

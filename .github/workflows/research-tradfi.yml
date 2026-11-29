@@ -1,24 +1,25 @@
 name: research-tradfi
-# Manual only. Metals / indices / commodities / stocks as USDT perps on Binance — liquidity, funding, tracking, and the cost of
-# running «Мультирынок · тренд» on them (scripts/tradfi_perps_study.py, backlog #3). Public data only: no keys, no orders.
+# 29.11 (owner 21:45): stocks & metals research track (scripts/research/tradfi_*.py). Research only.
 on:
   workflow_dispatch:
     inputs:
-      mode:
-        description: "all"
-        required: false
-        default: "all"
-
+      mode: { description: "probe | weekend | daily", default: "probe" }
 permissions:
   contents: read
-
 jobs:
-  study:
+  run:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install -q numpy yfinance
-      - run: python scripts/tradfi_perps_study.py
+      - run: pip install -q numpy
+      - if: inputs.mode == 'probe'
+        run: python scripts/research/tradfi_probe.py
+      - if: inputs.mode == 'weekend'
+        run: |
+          curl -sSL -o alt100.npz https://github.com/dmytrosukhyna/cryptonova-cockpit/releases/download/lab-data-core18/alt100.npz
+          python scripts/research/tradfi_weekend.py alt100.npz tradfi_weekend.json
+      - if: inputs.mode == 'daily'
+        run: python scripts/research/tradfi_daily.py tradfi_daily.json

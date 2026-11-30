@@ -273,3 +273,4 @@
 {"ev":"close_up","hz":24,"id":"base:BTC:day:1796003628320","n":9862,"p":0.488,"px":60044.7,"rec":1796003876011,"src":"base","sym":"BTC","t":1796003628320,"h":"098b879d1147347d904e5739b2a8048c26a87e2b2cb1efd7f3f8be0cb173f37a"}
 {"ev":"close_up","hz":24,"id":"base:ETH:day:1796003628320","n":9863,"p":0.501,"px":1658.5,"rec":1796003876011,"src":"base","sym":"ETH","t":1796003628320,"h":"9422992f6478dda9e14efd9758c9344af36f4884666c7afca8874514fab492b8"}
 {"ev":"close_up","hz":24,"id":"base:SOL:day:1796003628320","n":9864,"p":0.484,"px":71.432,"rec":1796003876011,"src":"base","sym":"SOL","t":1796003628320,"h":"f563b55caa0061dff34db56c3bc342b04160369f25f6206db9cdaecc13294bf8"}
+{"cat":"other","conf":0.2,"dir":"neutral","ev":"neutral","hz":48,"id":"news:53d630464ecf121c:BTC","mag":1,"n":9865,"rec":1796008974044,"src":"news","sym":"BTC","t":1796008395059,"tt":"Слияние SpaceX и Tesla к концу года","h":"54c1e8b1389bc008247e5a8768cf84bc35ff497fa891998e3dc74bac55687e4b"}

@@ -476,3 +476,4 @@
 {"ev":"close_up","hz":24,"id":"base:BTC:day:1796090459176","n":10065,"p":0.488,"px":59384.1,"rec":1796090812411,"src":"base","sym":"BTC","t":1796090459176,"h":"0a23cf6bc50cd572a4b59644aa03f3acc2379fd1d54e0edc136c5b4eb449f82f"}
 {"ev":"close_up","hz":24,"id":"base:ETH:day:1796090459176","n":10066,"p":0.502,"px":1658.06,"rec":1796090812411,"src":"base","sym":"ETH","t":1796090459176,"h":"246700c96d4d7314c8b6b1db49600030aabb9371806695a920c48b4e027c2d2f"}
 {"ev":"close_up","hz":24,"id":"base:SOL:day:1796090459176","n":10067,"p":0.484,"px":72.108,"rec":1796090812411,"src":"base","sym":"SOL","t":1796090459176,"h":"5ee2274837999d66f3e39e8d9bbc9aecbe01d2b37223ea2bd5feacc0b6c0951c"}
+{"cat":"other","conf":0.2,"dir":"bull","ev":"dir","hz":6,"id":"news:5af90f047d218dca:BTC","mag":1,"n":10068,"rec":1796091174197,"src":"news","sym":"BTC","t":1796090698585,"tt":"CEO Coinbase: биткоин, вероятно, достиг дна","h":"89f751afc249c4543da8c8bbd191cae703aeb2de6abf1f2b9456043c1e52ce17"}

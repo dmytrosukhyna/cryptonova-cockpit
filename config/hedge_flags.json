@@ -22,6 +22,9 @@
    "offset",
    "bigbook"
   ],
+  "0x28233e5edddfc9f71f0cecf58ca98f6a2ca11f43": [
+   "offset"
+  ],
   "0x392b3aa013bca178ae7f466e12a879044cec0d92": [
    "bigbook"
   ],
@@ -94,14 +97,14 @@
    "bigbook"
   ],
   "0xb695651daa495f59dd2725c6fe98322d8b51a92d": [
-   "carry"
+   "carry",
+   "bigbook"
   ],
   "0xba5d9cc840745aeeeeedac5712e32f13ab8ea352": [
    "bigbook"
   ],
   "0xd4c1f7e8d876c4749228d515473d36f919583d1d": [
-   "carry",
-   "offset"
+   "carry"
   ],
   "0xd83687a8ad139688f5d0eaa9fc352a10f532c2af": [
    "bigbook"
@@ -159,6 +162,7 @@
   "0x1e771e1b95c86491299d6e2a5c3b3842d03b552e",
   "0x218a65e21eddeece7a9df38c6bbdd89f692b7da2",
   "0x27c9fa86c91b84ddfa15de58c482ff662498d65d",
+  "0x28233e5edddfc9f71f0cecf58ca98f6a2ca11f43",
   "0x392b3aa013bca178ae7f466e12a879044cec0d92",
   "0x3dd462347e7b42b5a3ea15132b677a4978af7a81",
   "0x404ca2035b37bf2e83505134ebcf8d03babb5f03",

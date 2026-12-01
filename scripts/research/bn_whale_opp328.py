@@ -19,7 +19,7 @@ Pre-registered before any result was seen:
  Pass (only then a DEMO variant «half size when opposed» may be proposed): D < 0 in BOTH halves and t <= -2 on all.
  1 test (OPP on the bar population); everything else is reported as info.
 Usage: bn_whale_opp328.py DB OUT.json"""
-import json, os, sys, time
+import bisect, json, os, sys, time
 from collections import defaultdict
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bn_whale_liq271 as L
@@ -34,10 +34,11 @@ def tret(r):
 
 def pit_bar(lst):
     """lst of one trader sorted by open_t -> list of bools (passes the 60-day bar at each open)"""
-    out = []
-    for r in lst:
+    out, opens = [], [p[5] for p in lst]
+    for k, r in enumerate(lst):
         t0 = r[5]
-        xs = [tret(p) for p in lst if p[6] < t0 and p[5] >= t0 - 60 * DAY]
+        lo = bisect.bisect_left(opens, t0 - 60 * DAY)
+        xs = [tret(p) for p in lst[lo:k] if p[6] < t0]
         if len(xs) < 20:
             out.append(False)
             continue
@@ -86,6 +87,11 @@ def main():
         for r, b in zip(lst, pit_bar(lst)):
             barflag[(r[0], r[1], r[2])] = b
             by_coin[r[3]].append(r)
+    copen, cmax = {}, {}
+    for c, lst in by_coin.items():
+        lst.sort(key=lambda r: r[5])
+        copen[c] = [r[5] for r in lst]
+        cmax[c] = max(r[6] - r[5] for r in lst)
     pop = [r for r in rows if barflag[(r[0], r[1], r[2])]]
     print(f"book T trips {len(rows)}, traders {len(by)}, bar-at-entry trips {len(pop)} "
           f"of {len({r[1] for r in pop})} traders", flush=True)
@@ -100,7 +106,9 @@ def main():
         if not x:
             continue
         t0 = r[5]
-        peers = [p for p in by_coin[r[3]] if p[1] != r[1] and p[5] < t0 < p[6] and p[4] != r[4]]
+        cl = by_coin[r[3]]
+        lo, hi = bisect.bisect_left(copen[r[3]], t0 - cmax[r[3]] - 1), bisect.bisect_left(copen[r[3]], t0)
+        peers = [p for p in cl[lo:hi] if p[1] != r[1] and p[5] < t0 < p[6] and p[4] != r[4]]
         res.append({"tr": r[1], "coin": r[3], "day": t0 // DAY, "side": r[4], "t": t0 + L.DELAY, "ret": x["a"] / 100,
                     "src": r[0], "opp": bool(peers), "opp_bar": any(barflag[(p[0], p[1], p[2])] for p in peers)})
     print(f"copies with candles {len(res)}", flush=True)

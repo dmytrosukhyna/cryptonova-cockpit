@@ -1,1 +1,74 @@
-{"asof": 1796095679822, "updated": "2026-12-01T03:30Z", "horizon": "24h / 72h", "summary_ru": "Крайний страх (индекс 12). Ноябрь закрыт на $59.6k — худший месяц для биткоина с 2022 года. Ночью цена поднялась выше $60k (до $60.5k), но в основном за счёт закрытия коротких позиций; новых покупателей мало, доллар у максимума за ≈20 месяцев, доходности растут перед решением ФРС 9.12. Склон на сутки — нейтрально (50), на три дня — слабо к снижению (52). Выше $60.7k — нейтрально на оба срока; ниже $59.3k — к снижению на 3 дня (55); ниже $58.0k — к снижению на оба срока (56). Впереди ISM и JOLTS сегодня, занятость 4.12, ФРС 9.12. Проверка на истории 2023–2026: ни один из 9 публичных признаков не предсказывал направление надёжно — это наблюдение, не сигнал.", "assets": [{"asset": "BTC", "price": 60311, "direction": "нейтрально", "direction_72h": "слабо к снижению", "confidence": 50, "confidence_72h": 52, "horizon": "24h", "text_ru": "BTC $60.3k: отскок выше $60k на закрытии шортов — нейтрально на сутки (50), слабо к снижению на 3 дня (52); выше $60.7k — нейтрально, ниже $59.3k — к снижению."}], "features": {"fng": 12, "btc_dom": 57.7, "funding_btc_okx": 2.06269912845e-05, "oi_btc_chg24_pct": 4.06, "oi_btc_chg4_pct": 0.46, "taker_buy_share_4h_btc": 0.5113, "put_call_oi_deribit": 0.799, "put_call_vol24_deribit": 1.443, "skew_10pct_deribit": 13.97, "dvol": 51.9}, "score": {"resolved_24h": 57, "hits_24h": 26, "resolved_72h": 45, "hits_72h": 35, "note_ru": "На сутки: 26 из 57 верно; 20 направленных оценок дали в среднем +0.29% по направлению. На 3 дня: 35 из 45 верно. Оценки соседних запусков перекрываются — до ~30 независимых дней выводов нет."}, "disclaimer_ru": "Оценка вероятности, не торговый сигнал. Направление на 1–3 дня на истории угадывается немногим лучше монетки.", "history_check": {"date": "2026-11-29", "rules_tested": 9, "passed": 0, "note_ru": "2023–2026, вне выборки по половинам, с издержками и поправкой на число проверок: ни одно из 9 правил не прошло (перепроверено 29.11)."}, "news": [{"t": "Bloomberg: биткоин потерял $350 млрд за худший месяц с 2022", "u": "https://bloomberg.com/news/articles/2026-11-30/bitcoin-sheds-350-billion-in-worst-month-since-2022-crypto-rout"}, {"t": "FXStreet: биткоин −25% за ноябрь, рынки ждут решения ФРС", "u": "https://www.fxstreet.com/cryptocurrencies/news/bitcoin-crashes-25-gold-posts-third-monthly-loss-as-markets-brace-for-december-fed-showdown-202611301948"}, {"t": "Bitfinex: слабый ноябрь оставляет декабрь уязвимым", "u": "https://blog.bitfinex.com/bitfinex-alpha/bitcoins-weak-november-leaves-december-exposed/"}, {"t": "Yahoo Finance: S&P 500 и Dow выросли в конце месяца, Nasdaq прервал серию", "u": "https://finance.yahoo.com/news/live/stock-market-today-sp-500-dow-rise-to-end-a-rocky-month-nasdaq-snaps-7-month-win-streak-180355656.html"}, {"t": "investingLive: доллар и доходности растут", "u": "https://investinglive.com/news/investinglive-americas-fx-news-wrap-30-nov-ai-stocks-lift-nasdaq-as-the-dollar-and-yields-rise/"}], "events_48h": ["1.12 00:00 UTC месячное закрытие", "1.12 ISM производство и JOLTS (США)", "1.12 Хуанг (Nvidia) в Конгрессе", "2.12 ADP", "4.12 занятость в США (NFP)", "8–9.12 заседание ФРС"]}
+{
+ "asof": 1796110050140,
+ "updated": "2026-12-01T07:30Z",
+ "horizon": "24h / 72h",
+ "summary_ru": "Крайний страх (индекс 12). Биткоин держится около $60.5k, но не смог закрепиться выше $60.7k. Участники рынка сокращают ставки на рост, при этом в стакане заметно больше продавцов, чем покупателей; доллар у максимума за ≈20 месяцев перед данными ISM и JOLTS сегодня в 15:00 UTC. Склон на сутки — нейтрально (50), на три дня — слабо к снижению (52). Выше $60.7k — нейтрально на оба срока; ниже $59.3k — к снижению на 3 дня (55); ниже $58.0k — к снижению на оба срока (56). Дальше занятость 4.12, ФРС 9.12. Проверка на истории 2023–2026: ни один из 9 публичных признаков не предсказывал направление надёжно — это наблюдение, не сигнал.",
+ "assets": [
+  {
+   "asset": "BTC",
+   "price": 60555,
+   "direction": "нейтрально",
+   "direction_72h": "слабо к снижению",
+   "confidence": 50,
+   "confidence_72h": 52,
+   "horizon": "24h",
+   "text_ru": "BTC $60.6k: у $60.7k без пробоя, в стакане перевес продавцов — нейтрально на сутки (50), слабо к снижению на 3 дня (52)."
+  }
+ ],
+ "features": {
+  "fng": 12,
+  "btc_dom": 57.8,
+  "funding_btc_okx": 6.30203866739e-05,
+  "oi_btc_chg24_pct": 4.89,
+  "oi_btc_chg4_pct": 1.15,
+  "taker_buy_share_4h_btc": 0.4897,
+  "put_call_oi_deribit": 0.804,
+  "put_call_vol24_deribit": 1.514,
+  "skew_10pct_deribit": 13.72,
+  "dvol": 50.85
+ },
+ "score": {
+  "resolved_24h": 58,
+  "hits_24h": 27,
+  "resolved_72h": 46,
+  "hits_72h": 35,
+  "note_ru": "На сутки: 27 из 58 верно; 20 направленных оценок дали в среднем +0.29% по направлению. На 3 дня: 35 из 46 верно. Оценки соседних запусков перекрываются — до ~30 независимых дней выводов нет."
+ },
+ "disclaimer_ru": "Оценка вероятности, не торговый сигнал. Направление на 1–3 дня на истории угадывается немногим лучше монетки.",
+ "history_check": {
+  "date": "2026-12-01",
+  "rules_tested": 9,
+  "passed": 0,
+  "note_ru": "2023–2026, вне выборки по половинам, с издержками и поправкой на число проверок: ни одно из 9 правил не прошло (перепроверено 01.12)."
+ },
+ "news": [
+  {
+   "t": "The Currency Analytics: спот-ETF биткоина — рекордный отток $6.2 млрд за ноябрь",
+   "u": "https://thecurrencyanalytics.com/bitcoin/spot-bitcoin-etfs-bleed-6-2-billion-record-311730"
+  },
+  {
+   "t": "crypto.news: биткоин вернул $60K, аналитики ждут шорт-сквиза",
+   "u": "https://crypto.news/bitcoin-price-etf-outflows-short-squeeze-recovery/"
+  },
+  {
+   "t": "crypto.news: трейдеры смотрят на $62 200",
+   "u": "https://crypto.news/bitcoin-etf-outflows-december-outlook/"
+  },
+  {
+   "t": "FinScans: индекс доллара ≈104.4 перед ISM и JOLTS",
+   "u": "https://finscans.com/news/2026/12/01/us-dollar-index-holds-near-10440-ahead-of-ism-and-jolts"
+  },
+  {
+   "t": "Newsquawk: европейские биржи открываются ростом",
+   "u": "https://www.newsquawk.com/headlines/european-equity-pre-market-summary---1st-december-2026-european-bourses-set-for-a-firmer-open"
+  }
+ ],
+ "events_48h": [
+  "1.12 00:00 UTC месячное закрытие",
+  "1.12 ISM производство и JOLTS (США)",
+  "1.12 Хуанг (Nvidia) в Конгрессе",
+  "2.12 ADP",
+  "4.12 занятость в США (NFP)",
+  "8–9.12 заседание ФРС"
+ ]
+}

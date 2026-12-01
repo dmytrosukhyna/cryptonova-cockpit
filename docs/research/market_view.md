@@ -4,37 +4,38 @@
 счёт попаданий — docs/research/market_view_score.md. Данные бирж — workflow `research-market-view` (OKX, Hyperliquid, Deribit;
 Binance отвечает 451 и Bybit 403 с раннеров GitHub — их нет).
 
-## Сейчас — 01.12.2026 15:35 UTC, BTC $60 880
+## Сейчас — 01.12.2026 19:35 UTC, BTC $60 750
 
 | Срок | Склон | Уверенность |
 |---|---|---|
 | 24 ч | нейтрально (без изменений) | 50 |
 | 72 ч | нейтрально (без изменений) | 50 |
 
-**Записанные уровни не сработали:** 62.2k не взят (максимум 61.5k), 60.0k не пробит (минимум после данных 60.14k). BTC $60.9k: −0.4% за 4 ч,
-+3.5% за сутки, диапазон 57.87–61.50k. ETH $1 697, SOL $73.2. Страх ≈12, доминация ≈57.8% (утренние значения).
-Данные США в 15:00 UTC сильнее прогнозов: ISM производства 55.4 против 55.0, около максимума ≈4 лет, но индекс цен −5 п.
-([investinglive](https://investinglive.com/news/us-ism-manufacturing-pmi-for-november-55-4-versus-55-0-expected/),
-[mlq.ai](https://mlq.ai/news/ism-manufacturing-pmi-slips-to-554-as-the-prices-index-drops-5-points/)); JOLTS 7.739 млн — выше прогноза
-([FXStreet](https://www.fxstreet.com/news/us-jolts-job-openings-increased-to-7739-million-in-october-202612011507),
-[FXEmpire](https://www.fxempire.com/forecasts/article/reaction-manufacturing-pmi-and-jolts-1648866)). Крипто: отскок выше 61k после худшего месяца
-с 2022, оттоки спот-ETF девятый день, путы закрываются, плечо возвращается ([CoinDesk](https://www.coindesk.com/markets/2026/12/01/bitcoin-bounces-above-usd61-000-after-worst-month-since-2022-as-etf-outflows-hit-ninth-day)).
-48 ч: ADP 02.12; дальше NFP 04.12, ФРС 8–9.12.
+**Записанные уровни не сработали:** 62.2k не взят (максимум суток 61.5k), 60.0k не пробит (минимум после данных 60.14k, вечером 60.35k).
+BTC $60.75k: −0.2% за 4 ч, +4.6% за сутки, диапазон 57.87–61.50k. ETH $1 690, SOL $73.6. Страх ≈12 (вчера 19), доминация ≈57.8% (утренние).
+Акции США закрываются ростом, Nasdaq ≈+1.4% на отскоке ИИ после худшего ноября с 2008
+([HDFC Sky](https://hdfcsky.com/news/nasdaq-rises-1-45percent-as-ai-rebound-drives-us-markets-higher-at-close-december-1-2026),
+[Yahoo Finance — нефть дорожает](https://finance.yahoo.com/markets/live/stock-market-today-tuesday-december-1-dow-sp-500-nasdaq-nvidia-jensen-huang-151344304.html));
+рынок закладывает ≈95% повышения ставки ФРС 9.12 и ещё одно в январе
+([24/7 Wall St — S&P и ставки](https://247wallst.com/investing/2026/12/01/sp-500-spx-looks-to-snap-3-month-losing-streak-but-a-95-chance-of-a-fed-rate-hike-threatens-the-rally/),
+[24/7 Wall St — повышения в декабре и январе](https://247wallst.com/investing/2026/12/01/traders-now-see-the-fed-hiking-rates-in-december-and-again-in-january/)).
+Крипто: оттоки спот-ETF продолжаются ([CoinDesk](https://www.coindesk.com/markets/2026/12/01/bitcoin-bounces-above-usd61-000-after-worst-month-since-2022-as-etf-outflows-hit-ninth-day)).
+48 ч: ADP 02.12 13:15 UTC; дальше NFP 04.12 13:30 UTC, ФРС 9.12.
 
 Причины:
-1. **24 ч → нейтрально 50.** Рост выдохся: OI BTC −1.45% за 4 ч (ETH −3.4%) — позиции закрываются; ликвидированы уже лонги ($0.66M BTC,
-   $0.35M ETH, шортов почти ноль); тейкеры 50.8% — баланс. За рост: спот-стакан OKX перевернулся в покупки (±1% +0.25, ±2% +0.21; было −0.17).
-2. **72 ч → нейтрально 50.** Сильные ISM/JOLTS — довод за повышение ставки 9.12, но падение индекса цен смягчает. Фандинг BTC 9.0e-5 — вдвое
-   выше среднего за 7 дней (4.2e-5), платят лонги; при этом толпа по счетам дальше уходит из лонгов (L/S 3.41→2.13) — на истории ближе к лонгу
-   (R5, только запись вперёд). Путовый скью 10% 11.1→10.6, DVOL 52→48 — страх уходит из опционов.
-3. **Против роста:** режим медвежий (ниже SMA50 ≈72.5k и SMA200 ≈71.5k), доллар ≈104.4 и доходности ≈5% у максимумов. Уровни: закрытие часа
+1. **24 ч → нейтрально 50.** Отскок выдыхается, но без слома: за 4 ч −0.2%, OI BTC −0.5% (ETH −1.9%), тейкеры продают (покупки 47.4%).
+   При этом ликвидированы опять шорты ($0.76M BTC, $0.84M ETH против $0.07M/$0.34M лонгов), спот-стакан OKX в покупках (±1% +0.20, ±2% +0.19).
+2. **72 ч → нейтрально 50.** Фандинг BTC остыл 9.0e-5 → 5.1e-5 (почти к среднему за 7 дней 4.5e-5); толпа по счетам ушла из лонгов
+   (L/S 3.52 → 2.13 за сутки) — на истории ближе к лонгу (R5, только запись вперёд). DVOL 46.7 (сутки назад 51.7), путовый скью 10% ≈11.
+3. **Против роста:** режим медвежий (ниже SMA50 ≈72.5k и SMA200 ≈71.5k), оттоки ETF, ≈95% на повышение ставки. Уровни (те же): закрытие часа
    выше 62.2k — лонг 54 на 24 ч; ниже 60.0k — шорт 52 на 72 ч; ниже 58.9k — шорт 55 на оба срока.
 
 Данных Binance/Bybit нет (451/403 с раннеров GitHub), потоков на биржи нет. Уверенность < 70 — уведомление не отправлялось.
 
-**Счёт попаданий:** 24 ч — 27 из 60 (45%); новый исход — «шорт 54» 30.11 15:30 при ходе +3.99% (неверно). Ход по направлению +0.08% в среднем
-(21 оценка). 72 ч — 35 из 48 (73%); новый исход — «шорт 56» 28.11 15:28 при ходе +3.08% (неверно); 7 направленных оценок — в среднем −0.54%.
-Оценок ≥ 70 не было. Соседние оценки перекрываются — до ~30 независимых дней выводов нет. Направленные оценки пока хуже монетки.
+**Счёт попаданий:** 24 ч — 27 из 61 (44%); новый исход — «шорт 56» 30.11 19:30 при ходе +4.55% (неверно). Ход по направлению −0.13% в среднем
+(22 оценки). 72 ч — 35 из 49 (71%); новый исход — «шорт 54» 28.11 19:30 при ходе +2.43% (неверно); 8 направленных оценок — в среднем −0.77%.
+Оценок ≥ 70 не было. Соседние оценки перекрываются — до ~30 независимых дней выводов нет. Направленные оценки пока хуже монетки;
+нейтральные 72 ч держатся лучше — но это во многом следствие широкого порога (3%).
 
 ## Проверка на истории (20.11, 21.11; перепроверки 26.11, 27.11 и 29.11) — ни одно правило не прошло
 
@@ -95,6 +96,8 @@ ETH ≈ 0); R8 72 ч +1.7% / +0.07%; R2 — 39 эпизодов на 24 ч, 72 �
 ## Что нужно от владельца
 
 Пока ничего. Реальные правила (размер, стопы, стороны копий) не меняются: ни правило направления, ни фильтр стороны проверку не прошли.
+
+Источники 01.12 19:35: [HDFC Sky — Nasdaq +1.45%](https://hdfcsky.com/news/nasdaq-rises-1-45percent-as-ai-rebound-drives-us-markets-higher-at-close-december-1-2026), [Yahoo Finance — нефть, акции 01.12](https://finance.yahoo.com/markets/live/stock-market-today-tuesday-december-1-dow-sp-500-nasdaq-nvidia-jensen-huang-151344304.html), [24/7 Wall St — 95% на повышение](https://247wallst.com/investing/2026/12/01/sp-500-spx-looks-to-snap-3-month-losing-streak-but-a-95-chance-of-a-fed-rate-hike-threatens-the-rally/), [24/7 Wall St — декабрь и январь](https://247wallst.com/investing/2026/12/01/traders-now-see-the-fed-hiking-rates-in-december-and-again-in-january/), [CoinDesk — отскок и оттоки ETF](https://www.coindesk.com/markets/2026/12/01/bitcoin-bounces-above-usd61-000-after-worst-month-since-2022-as-etf-outflows-hit-ninth-day).
 
 Источники 01.12 11:35: [CNBC — доходности перед JOLTS](https://www.cnbc.com/2026/12/01/treasury-yields-bonds-fed.html), [Saxo — Alphabet тянет Nasdaq](https://www.home.saxo/content/articles/macro/market-quick-take---alphabet-lifts-the-nasdaq-as-kospi-extends-its-rally---1-december-2026-01122026), [XTB — утренний обзор 01.12](https://www.xtb.com/en/market-analysis/morning-briefing-stocks-ride-a-wave-of-gains-a-green-december-on-wall-street-01-12-2026), [FXStreet — декабрьская «полоса ФРС»](https://www.fxstreet.com/analysis/gold-bitcoin-and-oil-navigating-the-december-fed-gauntlet-after-a-bruising-november-202612010924), [crypto.news — шорт-сквиз к $62.2K](https://crypto.news/bitcoin-price-etf-outflows-short-squeeze-recovery/).
 

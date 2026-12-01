@@ -62,6 +62,7 @@ from . import qm as qm_api
 from . import levels_lab as levels_lab_api
 from . import improver as improver_api
 from . import weekend as weekend_api
+from . import dca as dca_api
 from . import experiments as experiments_api
 from . import hacks as hacks_api
 from .auth import AuthError, FirebaseVerifier
@@ -168,6 +169,8 @@ class Api:
         self.improver = improver_api.Improver(os.path.join(os.path.dirname(os.path.abspath(web_dir)), "data"))
         # 29.11 (owner): «Выходные → понедельник (тест)» — paper, owner-only, <run>/data/weekend
         self.weekend = weekend_api.Weekend(os.path.join(os.path.dirname(os.path.abspath(web_dir)), "data", "weekend"))
+        # 01.12 (owner): DCA bot desks d1–d4 — paper, owner-only, <run>/data/dca; never the real account
+        self.dca = dca_api.Dca(os.path.join(os.path.dirname(os.path.abspath(web_dir)), "data", "dca"))
         # 22.11 (owner 16:18): the experiment program — paper variants of the whale stream + the daily strategy board, owner-only
         self.experiments = experiments_api.Experiments(os.path.join(os.path.dirname(os.path.abspath(web_dir)), "data"), web_dir)
         # 20.11: the paper test desk «Взломы → шорт» — owner-only, kept in <run>/data/hacks (cnq/api/hacks.py)
@@ -367,6 +370,9 @@ class Api:
             res["levels_lab"] = {"age_sec": round(now - os.path.getmtime(os.path.join(ll.dir, "levels_lab.json")))
                                  if os.path.exists(os.path.join(ll.dir, "levels_lab.json")) else None, "err": ll.last_err,
                                  "desks": {k: {"trades": v.get("trades"), "open": v.get("open")} for k, v in (d.get("desks") or {}).items()}}
+        dc = getattr(self, "dca", None)
+        if dc is not None:
+            res["dca"] = dc.pulse()
         wk = getattr(self, "weekend", None)
         if wk is not None:
             s_ = self._read(os.path.join(wk.dir, "state.json")) or {}
@@ -523,6 +529,9 @@ class Api:
         if path == "/v2/admin/hacks":                                    # 20.11: «Взломы → шорт (тест)» in «Управление»
             deny = self.console.check(headers)
             return deny if deny else ((405, {"error": "method"}) if method != "GET" else self.hacks.desk())
+        if path == "/v2/admin/dca":                                      # 01.12: DCA bot desks (тест)
+            deny = self.console.check(headers)
+            return deny if deny else ((405, {"error": "method"}) if method != "GET" else self.dca.desk())
         if path == "/v2/admin/weekend":                                  # 29.11: «Выходные → понедельник (тест)»
             deny = self.console.check(headers)
             return deny if deny else ((405, {"error": "method"}) if method != "GET" else self.weekend.desk())
@@ -737,6 +746,8 @@ class Api:
             return self.smart_alts.desk()
         if path == "/v2/owner/levels":                                 # 19.11: «Торговля от уровней (тест)», owner only
             return self.levels.desk()
+        if path == "/v2/owner/dca":                                    # 01.12: DCA bot desks (тест), owner only
+            return self.dca.desk()
         if path == "/v2/owner/weekend":                                # 29.11: «Выходные → понедельник (тест)», owner only
             return self.weekend.desk()
         if path == "/v2/owner/levels_lab":                             # 27.11: «Уровни · лаборатория (тест)», owner only
@@ -1123,6 +1134,7 @@ def main() -> int:
     api.qm.start()
     api.levels_lab.start()
     api.improver.start()
+    api.dca.start()                          # 01.12: DCA bot desks d1–d4 — paper, every 10 minutes
     api.weekend.start()                      # 29.11: «Выходные → понедельник (тест)» — paper, every 10 minutes                     # 27.11: the desk improver — once a UTC day, a separate low-priority process                   # 27.11: «Уровни · лаборатория (тест)» — paper, every 10 minutes, owner-only output                           # 26.11: «Квазимодо 4ч · лонг · 3R (тест)» — paper, every 10 minutes, owner-only output
     api.hacks.start()                        # 20.11: «Взломы → шорт (тест)» — paper, every 5 minutes, owner-only output
     api.peter_cloud.start()                  # 11.11: «Питер» through MetaApi — polls only while the owner has connected it
@@ -1133,7 +1145,7 @@ def main() -> int:
         here = os.path.dirname(os.path.realpath(__file__))
         agents = os.path.join(os.path.dirname(here), "agents")            # what the API imports from the engine's package
         files = lambda: [os.path.join(here, f) for f in os.listdir(here) if f.endswith(".py")] + \
-            [os.path.join(agents, f) for f in ("i18n.py", "llm.py", "reversal_desk.py", "listing_short_desk.py", "smart_alts_desk.py", "ivan_study.py", "levels_desk.py", "qm_desk.py", "levels_lab_desk.py", "weekend_desk.py", "hack_desk.py", "exp_desks.py", "strategy_board.py", "exp_factory.py", "influencer.py") if os.path.exists(os.path.join(agents, f))]
+            [os.path.join(agents, f) for f in ("i18n.py", "llm.py", "reversal_desk.py", "listing_short_desk.py", "smart_alts_desk.py", "ivan_study.py", "levels_desk.py", "qm_desk.py", "levels_lab_desk.py", "weekend_desk.py", "dca_desk.py", "hack_desk.py", "exp_desks.py", "strategy_board.py", "exp_factory.py", "influencer.py") if os.path.exists(os.path.join(agents, f))]
         stamp = lambda: max(os.path.getmtime(p) for p in files())
         first = stamp()
         while True:

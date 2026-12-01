@@ -1,0 +1,252 @@
+"""DCA bot desks (owner 01.12.2026 22:07: a paper copy of a Telegram «AI DCA bots» setup — 20 bots × 250 USDT at ×5, «99.8 % winners»).
+PAPER ONLY, owner-only, TEST — never routed to the real account (no copy-signal id). The point is HONEST accounting: the closed-trade
+P&L and win rate the way such bots are advertised, AND the equity with the open bots' unrealized P&L, their worst open loss, the max
+drawdown of that equity and the liquidations — side by side.
+
+One engine for the live desks (cnq/api/dca.py, OKX 15m candles) and the backtest (scripts/research/dca_backtest.py, Binance 15m archive).
+Bot = one coin + one side with a fixed budget B (USDT of margin) at leverage L, isolated margin:
+  base order + K safety orders; order k (k = 0 … K) has margin B · m^k / Σ m^j; safety order k fills at entry · (1 ∓ s · k);
+  take profit at the average price · (1 ± tp); no stop (or an emergency stop when the open loss reaches −es × B);
+  liquidation when the open loss reaches the POSTED margin (the filled orders' margin) less 0.5 % maintenance of the notional.
+  Fees 0.05 % of the notional per fill (taker) and per exit; funding 0.01 % of the notional per 8 h held (a plain cost both ways).
+Per 15m bar: the adverse extreme first (safety orders fill, then liquidation / the emergency stop), then the favourable extreme (TP) —
+  a bar that does both counts the bad part first; after a safety order fills in a bar only that bar's close may take profit. One bot per coin + side; at most N bots open.
+Entry signals on the closed 15m bar (both sides): RSI(14) ≤ lo and the close below the lower Bollinger band (20, 2) → long;
+  RSI ≥ hi and the close above the upper band → short; «strict» adds a volume > 2 × its 20-bar mean.
+"""
+from __future__ import annotations
+
+import math
+import time
+
+FEE = 0.0005
+FUND_8H = 0.0001
+MMR = 0.005
+BAR_MS = 900_000
+
+VARIANTS = {
+    "d1": {"name": "DCA · как у них (20 × $250, ×5, TP 0,6 %, 5 страховок 1,5 % ×1,5, без стопа)", "n": 20, "budget": 250.0, "lev": 5,
+           "tp": 0.006, "k": 5, "step": 0.015, "mult": 1.5, "estop": None, "rsi": (25, 75), "vol": False},
+    "d2": {"name": "DCA · то же + аварийный стоп −15 % бюджета бота", "n": 20, "budget": 250.0, "lev": 5,
+           "tp": 0.006, "k": 5, "step": 0.015, "mult": 1.5, "estop": 0.15, "rsi": (25, 75), "vol": False},
+    "d3": {"name": "DCA · TP 1 %, 7 страховок 2 % ×1,3", "n": 20, "budget": 250.0, "lev": 5,
+           "tp": 0.01, "k": 7, "step": 0.02, "mult": 1.3, "estop": None, "rsi": (25, 75), "vol": False},
+    "d4": {"name": "DCA · скринер (15 × $350, строже вход: RSI 20/80 + всплеск объёма)", "n": 15, "budget": 350.0, "lev": 5,
+           "tp": 0.006, "k": 5, "step": 0.015, "mult": 1.5, "estop": None, "rsi": (20, 80), "vol": True},
+}
+COINS = ["BTC", "ETH", "SOL", "BNB", "XRP", "DOGE", "ADA", "TRX", "AVAX", "LINK", "LTC", "DOT", "NEAR", "BCH", "SUI", "APT", "ARB", "OP",
+         "ATOM", "INJ", "ETC", "FIL", "UNI", "AAVE", "XLM", "HBAR", "FET", "ICP", "TIA", "SEI"]
+
+
+# ── indicators on a closed-bar list ────────────────────────────────────────────────────────────────────────────────────────
+def signal(c: list, v: list, cfg: dict) -> str | None:
+    """the last closed bar's signal from closes c and volumes v (oldest first) → «L» / «S» / None"""
+    n = len(c)
+    if n < 40:
+        return None
+    gains = losses = 0.0
+    for i in range(n - 14, n):
+        d = c[i] - c[i - 1]
+        gains += max(d, 0.0)
+        losses += max(-d, 0.0)
+    rsi = 100.0 if losses == 0 else 100 - 100 / (1 + gains / losses)
+    w = c[n - 20:]
+    mu = sum(w) / 20
+    sd = math.sqrt(sum((x - mu) ** 2 for x in w) / 20)
+    lo, hi = cfg["rsi"]
+    if cfg.get("vol"):
+        vm = sum(v[n - 21:n - 1]) / 20
+        if not vm or v[-1] < 2 * vm:
+            return None
+    if rsi <= lo and c[-1] < mu - 2 * sd:
+        return "L"
+    if rsi >= hi and c[-1] > mu + 2 * sd:
+        return "S"
+    return None
+
+
+# ── one bot ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+def weights(k: int, m: float) -> list:
+    w = [m ** j for j in range(k + 1)]
+    s = sum(w)
+    return [x / s for x in w]
+
+
+def open_bot(cfg: dict, coin: str, side: str, px: float, t: int) -> dict:
+    w = weights(cfg["k"], cfg["mult"])
+    s = 1 if side == "L" else -1
+    levels = [px * (1 - s * cfg["step"] * j) for j in range(cfg["k"] + 1)]
+    b = {"coin": coin, "side": side, "t": t, "entry": px, "levels": levels, "w": w, "filled": 0, "qty": 0.0, "cost": 0.0, "margin": 0.0,
+         "fees": 0.0, "budget": cfg["budget"], "lev": cfg["lev"], "worst": 0.0}
+    _fill(b, 0, px)
+    return b
+
+
+def _fill(b, j, px):
+    m = b["budget"] * b["w"][j]
+    notional = m * b["lev"]
+    q = notional / px
+    b["qty"] += q
+    b["cost"] += notional
+    b["margin"] += m
+    b["fees"] += notional * FEE
+    b["filled"] = j + 1
+
+
+def avg(b):
+    return b["cost"] / b["qty"]
+
+
+def upnl(b, px):
+    s = 1 if b["side"] == "L" else -1
+    return s * (px - avg(b)) * b["qty"]
+
+
+def step_bot(b: dict, cfg: dict, bar: tuple, t: int) -> tuple | None:
+    """advance one bot by one closed bar (o, h, l, c) → None while open, else (usd, why)"""
+    o, h, l, c = bar
+    s = 1 if b["side"] == "L" else -1
+    adverse = l if s > 0 else h
+    favour = h if s > 0 else l
+    # 1) the adverse extreme: safety orders, then liquidation / emergency stop
+    n0 = b["filled"]
+    while b["filled"] < len(b["levels"]) and s * (adverse - b["levels"][b["filled"]]) <= 0:
+        _fill(b, b["filled"], b["levels"][b["filled"]])
+    if b["filled"] > n0:
+        favour = c                    # a safety order filled in this bar: its high/low may have come first, so only the close may take profit
+    held_h = (t - b["t"]) / 3_600_000
+    fund = b["cost"] * FUND_8H * held_h / 8
+    u = upnl(b, adverse)
+    b["worst"] = min(b["worst"], u)
+    liq_loss = b["margin"] - MMR * b["cost"]
+    if -u >= liq_loss:
+        return -b["margin"] - b["fees"] - fund, "ликвидация"
+    if cfg.get("estop") and -u >= cfg["estop"] * b["budget"]:
+        px = avg(b) - s * cfg["estop"] * b["budget"] / b["qty"]
+        return upnl(b, px) - b["fees"] - b["cost"] * FEE - fund, "аварийный стоп"
+    # 2) the favourable extreme: take profit at the average price ± tp
+    tp = avg(b) * (1 + s * cfg["tp"])
+    if s * (favour - tp) >= 0:
+        return upnl(b, tp) - b["fees"] - b["cost"] * FEE - fund, "тейк"
+    return None
+
+
+# ── a desk (N bots) ────────────────────────────────────────────────────────────────────────────────────────────────────────
+def new_desk(cfg: dict, now: int) -> dict:
+    n_, b_ = cfg["n"], cfg["budget"]
+    return {"start": n_ * b_, "cash": n_ * b_, "open": [], "closed": [], "started": now, "liq": 0, "peak": n_ * b_, "max_dd_pct": 0.0,
+            "max_dd_closed_pct": 0.0, "peak_closed": n_ * b_, "last_bar": {}, "worst_open": 0.0, "days": {}}
+
+
+def on_bar(st: dict, cfg: dict, coin: str, t: int, bar: tuple, sig: str | None) -> None:
+    """one closed 15m bar of one coin: manage this coin's bots, then maybe open one on the bar's close"""
+    for b in [x for x in st["open"] if x["coin"] == coin]:
+        r = step_bot(b, cfg, bar, t)
+        if r:
+            usd, why = r
+            st["cash"] += usd
+            st["open"].remove(b)
+            st["closed"].append({"coin": coin, "side": b["side"], "t": b["t"], "closed_t": t, "usd": round(usd, 2), "why": why,
+                                 "pct": round(usd / b["budget"] * 100, 2), "filled": b["filled"], "worst": round(b["worst"], 2)})
+            if why == "ликвидация":
+                st["liq"] += 1
+    free = st["cash"] - sum(x["budget"] for x in st["open"])          # each open bot reserves its whole budget (isolated, for its safety orders)
+    if sig and len(st["open"]) < cfg["n"] and free >= cfg["budget"] and not any(x["coin"] == coin and x["side"] == sig for x in st["open"]):
+        st["open"].append(open_bot(cfg, coin, sig, bar[3], t))
+
+
+def mark(st: dict, marks: dict, t: int) -> dict:
+    """equity with the open bots at the given prices; updates the peaks / drawdowns; the closed-only view next to it"""
+    u = sum(upnl(b, marks[b["coin"]]) - b["fees"] for b in st["open"] if b["coin"] in marks)
+    eq = st["cash"] + u
+    st["peak"] = max(st["peak"], eq)
+    st["max_dd_pct"] = max(st["max_dd_pct"], (st["peak"] - eq) / st["peak"] * 100)
+    st["peak_closed"] = max(st["peak_closed"], st["cash"])
+    st["max_dd_closed_pct"] = max(st["max_dd_closed_pct"], (st["peak_closed"] - st["cash"]) / st["peak_closed"] * 100)
+    worst = min((upnl(b, marks[b["coin"]]) for b in st["open"] if b["coin"] in marks), default=0.0)
+    st["worst_open"] = min(st.get("worst_open", 0.0), worst)
+    st["equity"], st["upnl"] = round(eq, 2), round(u, 2)
+    return st
+
+
+def report(st: dict, cfg: dict) -> dict:
+    cl = st["closed"]
+    wins = sum(1 for x in cl if x["usd"] > 0)
+    closed_usd = sum(x["usd"] for x in cl)
+    return {"name": cfg["name"], "start": st["start"],
+            "advertised": {"trades": len(cl), "wins": wins, "win_pct": round(wins / len(cl) * 100, 1) if cl else None,
+                           "closed_usd": round(closed_usd, 2), "closed_pct": round(closed_usd / st["start"] * 100, 2)},
+            "honest": {"equity": st.get("equity"), "equity_pct": round((st.get("equity", st["start"]) / st["start"] - 1) * 100, 2),
+                       "open_bots": len(st["open"]), "upnl": st.get("upnl"),
+                       "worst_open_now": round(min((b["worst"] for b in st["open"]), default=0.0), 2),
+                       "max_dd_pct": round(st["max_dd_pct"], 2), "liquidations": st["liq"],
+                       "stops": sum(1 for x in cl if x["why"] == "аварийный стоп")}}
+
+
+# ── the live paper desks (all variants share the candles) ──────────────────────────────────────────────────────────────────
+MAX_CLOSED = 6000
+
+
+def step(st: dict | None, now: int, candles) -> dict:
+    """candles(coin) → closed 15m bars [[t_open, o, h, l, c, vol], …] oldest first (≥ 40). New bars since the last tick drive every
+    variant; the first tick only marks where to start (no back-filled trades). Then the equity is marked at the last closes."""
+    st = st or {"started": now, "desks": {}, "last_t": {}, "daily": {}}
+    for v, cfg in VARIANTS.items():
+        st["desks"].setdefault(v, new_desk(cfg, now))
+    marks, errs = {}, []
+    for coin in COINS:
+        try:
+            K = candles(coin) or []
+        except Exception as e:  # noqa: BLE001
+            errs.append(f"{coin}:{type(e).__name__}")
+            continue
+        if len(K) < 40:
+            continue
+        last = st["last_t"].get(coin)
+        if last is None:
+            st["last_t"][coin] = K[-1][0]
+        else:
+            for i in range(len(K)):
+                if K[i][0] <= last or i < 39:
+                    continue
+                c = [r[4] for r in K[:i + 1]]
+                vv = [r[5] for r in K[:i + 1]]
+                bar = (K[i][1], K[i][2], K[i][3], K[i][4])
+                for v, cfg in VARIANTS.items():
+                    on_bar(st["desks"][v], cfg, coin, K[i][0] + BAR_MS, bar, signal(c, vv, cfg))
+            st["last_t"][coin] = K[-1][0]
+        marks[coin] = K[-1][4]
+    day = time.strftime("%Y-%m-%d", time.gmtime(now / 1000))
+    for v, cfg in VARIANTS.items():
+        d = st["desks"][v]
+        mark(d, marks, now)
+        d["closed"] = d["closed"][-MAX_CLOSED:]
+        st["daily"].setdefault(day, {})[v] = _day_row(report(d, cfg))
+    st["daily"] = dict(list(st["daily"].items())[-120:])
+    st["t"], st["errs"], st["marks"] = now, errs[:10], marks
+    return st
+
+
+def _day_row(r: dict) -> dict:
+    a, h = r["advertised"], r["honest"]
+    return {"trades": a["trades"], "win_pct": a["win_pct"], "closed_usd": a["closed_usd"], "equity": h["equity"], "upnl": h["upnl"],
+            "open": h["open_bots"], "worst_open": h["worst_open_now"], "max_dd_pct": h["max_dd_pct"], "liq": h["liquidations"]}
+
+
+def public(st: dict) -> dict:
+    marks = st.get("marks") or {}
+    out = {"t": st.get("t"), "started": st.get("started"), "errs": st.get("errs"), "desks": {}, "daily": st.get("daily"),
+           "note": "Слева — как такие боты считают себя сами (только закрытые сделки). Справа — честно: капитал с открытыми ботами, "
+                   "их худший минус, просадка капитала и ликвидации. Бумага, на реальный счёт не идёт."}
+    for v, cfg in VARIANTS.items():
+        d = (st.get("desks") or {}).get(v)
+        if not d:
+            continue
+        r = report(d, cfg)
+        r["open"] = [{"coin": b["coin"], "side": b["side"], "orders": f'{b["filled"]}/{len(b["levels"])}', "avg": round(avg(b), 6),
+                      "upnl": round(upnl(b, marks[b["coin"]]), 2) if b["coin"] in marks else None, "worst": round(b["worst"], 2),
+                      "margin": round(b["margin"], 2), "age_h": round(((st.get("t") or b["t"]) - b["t"]) / 3_600_000, 1)}
+                     for b in sorted(d["open"], key=lambda b: upnl(b, marks.get(b["coin"], avg(b))))]
+        r["last_closed"] = d["closed"][-15:][::-1]
+        out["desks"][v] = r
+    return out

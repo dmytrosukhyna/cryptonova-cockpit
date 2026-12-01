@@ -1,0 +1,25 @@
+name: research-dca
+# 01.12 (owner 22:07): DCA bot desks d1–d4 backtest on 30 coins, Binance 15m 2022-11 → yesterday
+# (scripts/research/dca_backtest.py, the same engine as the paper desks; rules fixed in its docstring). Research only; annotations.
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q numpy
+      - name: lab-data-core18 (release asset)
+        run: curl -sSL -o alt100.npz https://github.com/dmytrosukhyna/cryptonova-cockpit/releases/download/lab-data-core18/alt100.npz && ls -la alt100.npz
+      - name: the 12 new coins (Binance archive, same window)
+        run: PYTHONPATH=scripts CORE18=alt100.npz python scripts/research/levels_v2_study.py fetch new12.npz
+      - name: backtest
+        run: PYTHONPATH=scripts:. python scripts/research/dca_backtest.py alt100.npz new12.npz dca_backtest.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: dca-backtest, path: dca_backtest.json }

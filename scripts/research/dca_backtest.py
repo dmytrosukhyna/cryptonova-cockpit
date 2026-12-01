@@ -9,6 +9,11 @@ Rules (fixed before the run, descriptive — no parameter search, nothing is tun
   * intrabar: safety orders, liquidation, emergency stop on the adverse extreme first; TP on the favourable extreme, or on the close
     only when a safety order filled in that bar.
   * the desk "blows up" when its equity (cash + open bots marked at the close) ≤ 10 % of the start; it then stops.
+  * d5/d6 (01.12 follow-up, fixed before their run): the BTC regime as of each close — trend = closed-4h EMA20 vs EMA50 (longs only
+    when up, shorts only when down), no safety order while BTC moved > 3 % against the bot over the last 16 bars or the closed daily
+    ATR(14)% is above the 90th percentile of its last 365 days (ctx of the previous close; a blocked level is skipped for good); d6 adds
+    at most 3 safety orders per bot (d1 sizing) and a desk stop: open bots together down ≥ 8 % of equity → close all, no entries 24 h.
+    Promotion rule: a variant that lasts the 4 years with max equity drawdown < 30 % becomes a live paper desk.
   * reported per variant: the ADVERTISED view (closed trades, win rate, closed P&L) next to the HONEST view (equity with the open
     bots, max drawdown of that equity at each bar close, liquidations, worst open loss, worst calendar month by equity), the
     equity at each month end; the 10 worst BTC UTC days (close→close) plus 20.11.2026 and what each did to every desk (equity from the
@@ -108,6 +113,47 @@ def signals(C, cfg):
     return out
 
 
+def regime_arrays(T, cols):
+    """the BTC regime as of each bar's close, the same arithmetic as dca_desk.regime (incremental): trend from the closed 4h EMA20/50,
+    the 16-bar BTC move, the closed daily ATR(14)% above the 90th percentile of the last 365 days"""
+    C = cols["BTC"]
+    n = len(T)
+    trend = np.zeros(n, dtype=np.int8)
+    atr_hi = np.zeros(n, dtype=bool)
+    c = C[3]
+    mv = np.zeros(n)
+    mv[16:] = c[16:] / c[:-16] - 1
+    mv = np.nan_to_num(mv)
+    e20 = e50 = None
+    k4 = 0
+    days, last_c, tr, atrs = [], None, [], []
+    tr_now, hi_now = 0, False
+    for i in range(n):
+        end = int(T[i]) + M15
+        if end % (4 * 3_600_000) == 0 and c[i] == c[i]:
+            x = float(c[i])
+            e20 = x if e20 is None else e20 + (x - e20) * 2 / 21
+            e50 = x if e50 is None else e50 + (x - e50) * 2 / 51
+            k4 += 1
+            tr_now = 0 if k4 < 50 else (1 if e20 > e50 else -1)
+        if end % DAY == 0 and i >= 95:
+            h, l, cc = np.nanmax(C[1, i - 95:i + 1]), np.nanmin(C[2, i - 95:i + 1]), c[i]
+            if h == h and cc == cc:
+                if last_c is not None:
+                    tr.append(max(h - l, abs(h - last_c), abs(l - last_c)) / cc)
+                    if len(tr) >= 14:
+                        atrs.append(sum(tr[-14:]) / 14)
+                        a = atrs[-365:]
+                        hi_now = len(a) >= 60 and a[-1] > sorted(a)[int(0.9 * (len(a) - 1))]
+                last_c = cc
+        trend[i] = tr_now
+        atr_hi[i] = hi_now
+    return trend, mv, atr_hi
+
+
+REG = None
+
+
 def sim(T, cols, cfg, i0=0, i1=None):
     i1 = i1 or len(T)
     coins = [c for c in DD.COINS if c in cols]
@@ -116,27 +162,31 @@ def sim(T, cols, cfg, i0=0, i1=None):
     eq = np.full(len(T), np.nan)
     liq_t, blow = [], None
     worst_bot = 0.0
+    rg = cfg.get("regime")
+
+    def ctx(i):
+        return {"trend": int(REG[0][i]), "btc4h": float(REG[1][i]), "atr_hi": bool(REG[2][i])} if rg and i >= 0 else None
     for i in range(i0, i1):
         t = int(T[i]) + M15
+        cp, cn = ctx(i - 1), ctx(i)
         for b in list(st["open"]):
             C = cols[b["coin"]]
             if np.isnan(C[3, i]):
                 continue
-            r = DD.step_bot(b, cfg, (C[0, i], C[1, i], C[2, i], C[3, i]), t)
+            r = DD.step_bot(b, cfg, (C[0, i], C[1, i], C[2, i], C[3, i]), t, cp)
             worst_bot = min(worst_bot, b["worst"])
             if r:
-                usd, why = r
-                st["cash"] += usd
-                st["open"].remove(b)
-                st["closed"].append({"coin": b["coin"], "side": b["side"], "t": b["t"], "closed_t": t, "usd": usd, "why": why,
-                                     "filled": b["filled"]})
-                if why == "ликвидация":
-                    st["liq"] += 1
-                    liq_t.append((t, b["coin"], b["side"], round(usd, 2)))
+                DD.close_bot(st, b, t, *r)
+                if r[1] == "ликвидация":
+                    liq_t.append((t, b["coin"], b["side"], round(r[0], 2)))
+        if cfg.get("eq_stop") and st["open"]:
+            DD.eq_stop(st, cfg, {b["coin"]: float(cols[b["coin"]][3, i]) for b in st["open"] if cols[b["coin"]][3, i] == cols[b["coin"]][3, i]}, t)
         for c in coins:
             s = SIG[c][i]
             if s:
                 side = "L" if s > 0 else "S"
+                if not DD.entry_ok(st, cfg, side, t, cn):
+                    continue
                 free = st["cash"] - sum(x["budget"] for x in st["open"])
                 if len(st["open"]) < cfg["n"] and free >= cfg["budget"] and not any(x["coin"] == c and x["side"] == side for x in st["open"]):
                     st["open"].append(DD.open_bot(cfg, c, side, float(cols[c][3, i]), t))
@@ -181,6 +231,7 @@ def summarize(st, eq, liq_t, blow, worst_bot, T, i0=0):
                        "max_dd_pct": round(st["max_dd_pct"], 1), "liquidations": st["liq"],
                        "liq_usd": round(sum(x[3] for x in liq_t), 0), "stops": sum(1 for x in cl if x["why"] == "аварийный стоп"),
                        "stops_usd": round(sum(x["usd"] for x in cl if x["why"] == "аварийный стоп"), 0),
+                       "desk_stops": st.get("eq_stops", 0), "desk_stop_usd": round(sum(x["usd"] for x in cl if x["why"] == "стоп стола"), 0),
                        "worst_bot_open_usd": round(worst_bot, 0), "open_at_end": len(st["open"]),
                        "open_upnl_end": round(E - st["cash"], 0), "blowup": day(blow) if blow else None,
                        "worst_month": worst_m, "months_down": sum(1 for v in months.values() if v < 0), "months": len(months)},
@@ -226,12 +277,22 @@ def main():
     print(f"::notice title=dca data::{len(cols)} coins, {day(int(T[0]))} → {day(int(T[-1]))}, {len(T)} bars", flush=True)
     top, days = crashes(T, cols)
     i16 = int(np.searchsorted(T, int(dt.datetime(2026, 11, 16, tzinfo=dt.timezone.utc).timestamp() * 1000)))
+    global REG
+    REG = regime_arrays(T, cols)
     out = {"data": {"coins": sorted(cols), "from": day(int(T[0])), "to": day(int(T[-1]))}, "variants": {}}
+    ks = sorted(days)
     for v, cfg in DD.VARIANTS.items():
         t0 = time.time()
         st, eq, lq, blow, wb = sim(T, cols, cfg)
         r = summarize(st, eq, lq, blow, wb, T)
         r["crashes"] = {d: episode(d, c, days, T, eq, lq) for d, c in top}
+        fresh = {}
+        for d, c in top:                     # the same crash met by a fresh desk started 30 days before (so a blown desk still shows it)
+            j = ks.index(d)
+            a0, a1 = days[ks[max(j - 30, 0)]][0], days[ks[min(j + 4, len(ks) - 1)]][0]
+            s3, e3, l3, b3, w3 = sim(T, cols, cfg, i0=a0, i1=a1)
+            fresh[d] = episode(d, c, days, T, e3, l3)
+        r["crashes_fresh"] = fresh
         r["equity_daily"] = {dd: round(float(eq[i]), 0) for dd, (i, _) in days.items() if eq[i] == eq[i]}
         if i16 < len(T):
             st2, eq2, lq2, bl2, wb2 = sim(T, cols, cfg, i0=i16)
@@ -240,25 +301,25 @@ def main():
                                  ("end_equity", "ret_pct", "max_dd_pct", "liquidations", "open_at_end", "open_upnl_end", "worst_bot_open_usd")}}
         out["variants"][v] = r
         A, H = r["advertised"], r["honest"]
-        print(f"::notice title=dca {v} full::ADVERTISED trades {A['trades']} win {A['win_pct']}% closed ${A['closed_usd']:+,.0f} (winners only "
-              f"${A['closed_wins_usd']:+,.0f}) hold med {A['median_hold_h']}h | HONEST equity ${H['start']:,.0f}→${H['end_equity']:,.0f} "
-              f"({H['ret_pct']:+}%) maxDD {H['max_dd_pct']}% liq {H['liquidations']} (${H['liq_usd']:,.0f}) stops {H['stops']} "
-              f"(${H['stops_usd']:,.0f}) worst bot ${H['worst_bot_open_usd']:,.0f} blowup {H['blowup']} worst month {H['worst_month']} "
-              f"down months {H['months_down']}/{H['months']} open at end {H['open_at_end']} (${H['open_upnl_end']:+,.0f}) "
-              f"[{time.time() - t0:.0f}s]", flush=True)
-        print(f"::notice title=dca {v} crashes::" + " | ".join(
-            f"{d} BTC {e['btc_day_pct']}%: eq {e['drop_pct']:+}% liq {e['liq']} (${e['liq_usd']:,.0f}) {','.join(e['liq_coins'])}"
-            for d, e in r["crashes"].items() if e)[:4000], flush=True)
-        print(f"::notice title=dca {v} months::" + " ".join(f"{m}:{p:+}" for m, p in r["monthly_pct"].items())[:4000], flush=True)
+        msg = (f"FULL: ADVERTISED trades {A['trades']} win {A['win_pct']}% closed ${A['closed_usd']:+,.0f} (winners only "
+               f"${A['closed_wins_usd']:+,.0f}) hold med {A['median_hold_h']}h | HONEST equity ${H['start']:,.0f}→${H['end_equity']:,.0f} "
+               f"({H['ret_pct']:+}%) maxDD {H['max_dd_pct']}% liq {H['liquidations']} (${H['liq_usd']:,.0f}) stops {H['stops']} "
+               f"(${H['stops_usd']:,.0f}) desk stops {H['desk_stops']} (${H['desk_stop_usd']:,.0f}) worst bot ${H['worst_bot_open_usd']:,.0f} "
+               f"blowup {H['blowup']} worst month {H['worst_month']} down months {H['months_down']}/{H['months']} open at end "
+               f"{H['open_at_end']} (${H['open_upnl_end']:+,.0f})")
         if "their_window" in r:
             w = r["their_window"]
-            print(f"::notice title=dca {v} 16.11→::ADVERTISED {w['advertised']['trades']} trades win {w['advertised']['win_pct']}% "
-                  f"closed ${w['advertised']['closed_usd']:+,.0f} | HONEST equity ${w['honest']['end_equity']:,.0f} ({w['honest']['ret_pct']:+}%) "
-                  f"maxDD {w['honest']['max_dd_pct']}% liq {w['honest']['liquidations']} open {w['honest']['open_at_end']} "
-                  f"(${w['honest']['open_upnl_end']:+,.0f})", flush=True)
+            msg += (f"\n16.11→: ADVERTISED {w['advertised']['trades']} trades win {w['advertised']['win_pct']}% closed "
+                    f"${w['advertised']['closed_usd']:+,.0f} | HONEST equity ${w['honest']['end_equity']:,.0f} ({w['honest']['ret_pct']:+}%) "
+                    f"maxDD {w['honest']['max_dd_pct']}% liq {w['honest']['liquidations']} open {w['honest']['open_at_end']} "
+                    f"(${w['honest']['open_upnl_end']:+,.0f})")
+        msg += "\nCRASH (fresh desk 30d before; eq prev close→3d low, liq): " + " | ".join(
+            f"{d} BTC{e['btc_day_pct']}% eq{e['drop_pct']:+} L{e['liq']} ${e['liq_usd']:,.0f} {','.join(e['liq_coins'][:4])}"
+            for d, e in fresh.items() if e)
+        msg += "\nMONTHS: " + " ".join(f"{m[2:]}:{p:+.0f}" for m, p in r["monthly_pct"].items())
+        print(f"::notice title=dca {v} [{time.time() - t0:.0f}s]::" + msg.replace("\n", "%0A")[:4090], flush=True)
         with open(outp, "w", encoding="utf-8") as f:
             json.dump(out, f, ensure_ascii=False)
-
 
 if __name__ == "__main__":
     main()

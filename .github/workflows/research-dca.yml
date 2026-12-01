@@ -17,7 +17,7 @@ jobs:
       - name: lab-data-core18 (release asset)
         run: curl -sSL -o alt100.npz https://github.com/dmytrosukhyna/cryptonova-cockpit/releases/download/lab-data-core18/alt100.npz && ls -la alt100.npz
       - name: the 12 new coins (Binance archive, same window)
-        run: PYTHONPATH=scripts CORE18=alt100.npz python scripts/research/levels_v2_study.py fetch new12.npz
+        run: PYTHONPATH=scripts CORE18=alt100.npz python scripts/research/levels_v2_study.py fetch new12.npz | sed "s/^::notice/notice/"
       - name: backtest
         run: PYTHONPATH=scripts:. python scripts/research/dca_backtest.py alt100.npz new12.npz dca_backtest.json
       - uses: actions/upload-artifact@v4

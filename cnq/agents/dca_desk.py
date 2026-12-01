@@ -33,7 +33,14 @@ VARIANTS = {
            "tp": 0.01, "k": 7, "step": 0.02, "mult": 1.3, "estop": None, "rsi": (25, 75), "vol": False},
     "d4": {"name": "DCA · скринер (15 × $350, строже вход: RSI 20/80 + всплеск объёма)", "n": 15, "budget": 350.0, "lev": 5,
            "tp": 0.006, "k": 5, "step": 0.015, "mult": 1.5, "estop": None, "rsi": (20, 80), "vol": True},
+    # 01.12 follow-up (owner via coordinator): backtest first; they go live only if they survive 4 years with max DD < 30 % ("live": False)
+    "d5": {"name": "DCA · d1 + режим BTC 4ч (EMA20/50) и пауза страховок в шторм", "n": 20, "budget": 250.0, "lev": 5,
+           "tp": 0.006, "k": 5, "step": 0.015, "mult": 1.5, "estop": None, "rsi": (25, 75), "vol": False, "regime": True, "live": False},
+    "d6": {"name": "DCA · d5 + максимум 3 страховки и стоп всего стола −8 % (пауза 24 ч)", "n": 20, "budget": 250.0, "lev": 5,
+           "tp": 0.006, "k": 5, "step": 0.015, "mult": 1.5, "estop": None, "rsi": (25, 75), "vol": False, "regime": True, "max_so": 3,
+           "eq_stop": 0.08, "live": False},
 }
+LIVE = [v for v, c in VARIANTS.items() if c.get("live", True)]
 COINS = ["BTC", "ETH", "SOL", "BNB", "XRP", "DOGE", "ADA", "TRX", "AVAX", "LINK", "LTC", "DOT", "NEAR", "BCH", "SUI", "APT", "ARB", "OP",
          "ATOM", "INJ", "ETC", "FIL", "UNI", "AAVE", "XLM", "HBAR", "FET", "ICP", "TIA", "SEI"]
 
@@ -90,7 +97,8 @@ def _fill(b, j, px):
     b["cost"] += notional
     b["margin"] += m
     b["fees"] += notional * FEE
-    b["filled"] = j + 1
+    b["filled"] += 1
+    b["nxt"] = j + 1
 
 
 def avg(b):
@@ -102,16 +110,31 @@ def upnl(b, px):
     return s * (px - avg(b)) * b["qty"]
 
 
-def step_bot(b: dict, cfg: dict, bar: tuple, t: int) -> tuple | None:
-    """advance one bot by one closed bar (o, h, l, c) → None while open, else (usd, why)"""
+def so_blocked(cfg: dict, side: str, ctx: dict | None) -> bool:
+    """d5/d6: no new safety order while BTC moved > 3 % against the bot's side over the last 4 h or the daily ATR is above its
+    90th percentile (ctx as of the previous bar's close); d6 also caps the safety orders at max_so"""
+    if not cfg.get("regime") or not ctx:
+        return False
+    mv = ctx.get("btc4h") or 0.0
+    return bool(ctx.get("atr_hi")) or (mv < -0.03 if side == "L" else mv > 0.03)
+
+
+def step_bot(b: dict, cfg: dict, bar: tuple, t: int, ctx: dict | None = None) -> tuple | None:
+    """advance one bot by one closed bar (o, h, l, c) → None while open, else (usd, why). A safety order that is blocked (d5/d6) or
+    over the cap (d6) when its level is crossed is skipped for good — it is never filled later at a stale price."""
     o, h, l, c = bar
     s = 1 if b["side"] == "L" else -1
     adverse = l if s > 0 else h
     favour = h if s > 0 else l
     # 1) the adverse extreme: safety orders, then liquidation / emergency stop
     n0 = b["filled"]
-    while b["filled"] < len(b["levels"]) and s * (adverse - b["levels"][b["filled"]]) <= 0:
-        _fill(b, b["filled"], b["levels"][b["filled"]])
+    while b.get("nxt", b["filled"]) < len(b["levels"]) and s * (adverse - b["levels"][b.get("nxt", b["filled"])]) <= 0:
+        j = b.get("nxt", b["filled"])
+        if so_blocked(cfg, b["side"], ctx) or (cfg.get("max_so") is not None and b["filled"] - 1 >= cfg["max_so"]):
+            b["nxt"] = j + 1
+            b["skipped"] = b.get("skipped", 0) + 1
+            continue
+        _fill(b, j, b["levels"][j])
     if b["filled"] > n0:
         favour = c                    # a safety order filled in this bar: its high/low may have come first, so only the close may take profit
     held_h = (t - b["t"]) / 3_600_000
@@ -138,18 +161,49 @@ def new_desk(cfg: dict, now: int) -> dict:
             "max_dd_closed_pct": 0.0, "peak_closed": n_ * b_, "last_bar": {}, "worst_open": 0.0, "days": {}}
 
 
-def on_bar(st: dict, cfg: dict, coin: str, t: int, bar: tuple, sig: str | None) -> None:
-    """one closed 15m bar of one coin: manage this coin's bots, then maybe open one on the bar's close"""
+def close_bot(st: dict, b: dict, t: int, usd: float, why: str) -> None:
+    st["cash"] += usd
+    st["open"].remove(b)
+    st["closed"].append({"coin": b["coin"], "side": b["side"], "t": b["t"], "closed_t": t, "usd": round(usd, 2), "why": why,
+                         "pct": round(usd / b["budget"] * 100, 2), "filled": b["filled"], "worst": round(b["worst"], 2)})
+    if why == "ликвидация":
+        st["liq"] += 1
+
+
+def entry_ok(st: dict, cfg: dict, sig: str | None, t: int, ctx: dict | None) -> bool:
+    if not sig or t < (st.get("pause_until") or 0):
+        return False
+    if cfg.get("regime"):
+        tr = (ctx or {}).get("trend") or 0
+        return (sig == "L" and tr > 0) or (sig == "S" and tr < 0)
+    return True
+
+
+def eq_stop(st: dict, cfg: dict, marks: dict, t: int) -> bool:
+    """d6: when the open bots together are down ≥ eq_stop × the equity (cash + their P&L), close them all at the marks; pause 24 h"""
+    if not cfg.get("eq_stop") or not st["open"]:
+        return False
+    u = sum(upnl(b, marks[b["coin"]]) - b["fees"] for b in st["open"] if b["coin"] in marks)
+    if u > -cfg["eq_stop"] * (st["cash"] + u):
+        return False
+    for b in list(st["open"]):
+        if b["coin"] in marks:
+            fund = b["cost"] * FUND_8H * (t - b["t"]) / 3_600_000 / 8
+            close_bot(st, b, t, upnl(b, marks[b["coin"]]) - b["fees"] - b["cost"] * FEE - fund, "стоп стола")
+    st["eq_stops"] = st.get("eq_stops", 0) + 1
+    st["pause_until"] = t + 86_400_000
+    return True
+
+
+def on_bar(st: dict, cfg: dict, coin: str, t: int, bar: tuple, sig: str | None, ctx: dict | None = None, ctx_prev: dict | None = None) -> None:
+    """one closed 15m bar of one coin: manage this coin's bots (ctx_prev = the regime as of the previous close), then maybe open one
+    on the bar's close (ctx = the regime as of this close)"""
     for b in [x for x in st["open"] if x["coin"] == coin]:
-        r = step_bot(b, cfg, bar, t)
+        r = step_bot(b, cfg, bar, t, ctx_prev if ctx_prev is not None else ctx)
         if r:
-            usd, why = r
-            st["cash"] += usd
-            st["open"].remove(b)
-            st["closed"].append({"coin": coin, "side": b["side"], "t": b["t"], "closed_t": t, "usd": round(usd, 2), "why": why,
-                                 "pct": round(usd / b["budget"] * 100, 2), "filled": b["filled"], "worst": round(b["worst"], 2)})
-            if why == "ликвидация":
-                st["liq"] += 1
+            close_bot(st, b, t, *r)
+    if not entry_ok(st, cfg, sig, t, ctx):
+        return
     free = st["cash"] - sum(x["budget"] for x in st["open"])          # each open bot reserves its whole budget (isolated, for its safety orders)
     if sig and len(st["open"]) < cfg["n"] and free >= cfg["budget"] and not any(x["coin"] == coin and x["side"] == sig for x in st["open"]):
         st["open"].append(open_bot(cfg, coin, sig, bar[3], t))
@@ -183,17 +237,50 @@ def report(st: dict, cfg: dict) -> dict:
                        "stops": sum(1 for x in cl if x["why"] == "аварийный стоп")}}
 
 
+# ── the BTC regime (d5/d6) ─────────────────────────────────────────────────────────────────────────────────────────────────
+def ema_last(xs: list, n: int) -> float | None:
+    e = None
+    for x in xs:
+        e = x if e is None else e + (x - e) * 2 / (n + 1)
+    return e
+
+
+def atr_pct(days: list) -> list:
+    """closed daily [h, l, c] → ATR(14) / close per day (from day 15)"""
+    tr = [max(h - l, abs(h - days[i - 1][2]), abs(l - days[i - 1][2])) / c for i, (h, l, c) in enumerate(days) if i]
+    return [sum(tr[i - 13:i + 1]) / 14 for i in range(13, len(tr))]
+
+
+def regime(c4h: list, days: list, btc15: list) -> dict:
+    """c4h = closed BTC 4h closes, days = closed BTC daily [h, l, c], btc15 = BTC 15m closes up to now (oldest first) →
+    {trend: +1 EMA20 > EMA50 / −1, btc4h: the move over the last 16 bars, atr_hi: today's ATR% above the 90th pct of the last 365}"""
+    e20, e50 = ema_last(c4h, 20), ema_last(c4h, 50)
+    a = atr_pct(days)[-365:]
+    hi = False
+    if len(a) >= 60:
+        srt = sorted(a)
+        hi = a[-1] > srt[int(0.9 * (len(srt) - 1))]
+    mv = btc15[-1] / btc15[-17] - 1 if len(btc15) >= 17 else 0.0
+    return {"trend": 0 if e20 is None or len(c4h) < 50 else (1 if e20 > e50 else -1), "btc4h": mv, "atr_hi": hi}
+
+
 # ── the live paper desks (all variants share the candles) ──────────────────────────────────────────────────────────────────
 MAX_CLOSED = 6000
 
 
-def step(st: dict | None, now: int, candles) -> dict:
+def step(st: dict | None, now: int, candles, btc_ctx=None) -> dict:
     """candles(coin) → closed 15m bars [[t_open, o, h, l, c, vol], …] oldest first (≥ 40). New bars since the last tick drive every
     variant; the first tick only marks where to start (no back-filled trades). Then the equity is marked at the last closes."""
     st = st or {"started": now, "desks": {}, "last_t": {}, "daily": {}}
-    for v, cfg in VARIANTS.items():
-        st["desks"].setdefault(v, new_desk(cfg, now))
+    for v in LIVE:
+        st["desks"].setdefault(v, new_desk(VARIANTS[v], now))
     marks, errs = {}, []
+    ctx = None
+    if any(VARIANTS[v].get("regime") for v in LIVE) and btc_ctx:
+        try:
+            ctx = btc_ctx()
+        except Exception as e:  # noqa: BLE001
+            errs.append(f"regime:{type(e).__name__}")
     for coin in COINS:
         try:
             K = candles(coin) or []
@@ -212,13 +299,18 @@ def step(st: dict | None, now: int, candles) -> dict:
                 c = [r[4] for r in K[:i + 1]]
                 vv = [r[5] for r in K[:i + 1]]
                 bar = (K[i][1], K[i][2], K[i][3], K[i][4])
-                for v, cfg in VARIANTS.items():
-                    on_bar(st["desks"][v], cfg, coin, K[i][0] + BAR_MS, bar, signal(c, vv, cfg))
+                for v in LIVE:
+                    cfg = VARIANTS[v]
+                    if cfg.get("regime") and ctx is None:
+                        continue                                             # no regime read this tick → the regime desks wait
+                    on_bar(st["desks"][v], cfg, coin, K[i][0] + BAR_MS, bar, signal(c, vv, cfg), ctx)
             st["last_t"][coin] = K[-1][0]
         marks[coin] = K[-1][4]
     day = time.strftime("%Y-%m-%d", time.gmtime(now / 1000))
-    for v, cfg in VARIANTS.items():
+    for v in LIVE:
+        cfg = VARIANTS[v]
         d = st["desks"][v]
+        eq_stop(d, cfg, marks, now)
         mark(d, marks, now)
         d["closed"] = d["closed"][-MAX_CLOSED:]
         st["daily"].setdefault(day, {})[v] = _day_row(report(d, cfg))
@@ -238,7 +330,8 @@ def public(st: dict) -> dict:
     out = {"t": st.get("t"), "started": st.get("started"), "errs": st.get("errs"), "desks": {}, "daily": st.get("daily"),
            "note": "Слева — как такие боты считают себя сами (только закрытые сделки). Справа — честно: капитал с открытыми ботами, "
                    "их худший минус, просадка капитала и ликвидации. Бумага, на реальный счёт не идёт."}
-    for v, cfg in VARIANTS.items():
+    for v in LIVE:
+        cfg = VARIANTS[v]
         d = (st.get("desks") or {}).get(v)
         if not d:
             continue

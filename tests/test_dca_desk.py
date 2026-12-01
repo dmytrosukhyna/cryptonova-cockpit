@@ -56,3 +56,30 @@ def test_dca_live_desk_ticks_and_reports_both_numbers(tmp_path):
     import inspect
     src = inspect.getsource(DD) + inspect.getsource(DA)
     assert "okx_trade" not in src and "place_order" not in src and "whales:" not in src   # paper only, never the real account
+
+
+def test_dca_d5_d6_regime_cap_and_desk_stop():
+    from cnq.agents import dca_desk as DD
+    d5, d6 = DD.VARIANTS["d5"], DD.VARIANTS["d6"]
+    assert "d5" not in DD.LIVE and "d6" not in DD.LIVE                              # backtest first
+    up = [100 + i * 0.5 for i in range(80)]
+    days = [[101, 99, 100]] * 120
+    ctx = DD.regime(up, days, [100] * 16 + [96.0])
+    assert ctx["trend"] == 1 and ctx["btc4h"] < -0.03 and not ctx["atr_hi"]
+    st = DD.new_desk(d5, 0)
+    assert not DD.entry_ok(st, d5, "S", 0, ctx) and DD.entry_ok(st, d5, "L", 0, ctx)
+    assert DD.so_blocked(d5, "L", ctx) and not DD.so_blocked(d5, "S", ctx) and not DD.so_blocked(DD.VARIANTS["d1"], "L", ctx)
+    b = DD.open_bot(d5, "SOL", "L", 100.0, 0)
+    DD.step_bot(b, d5, (100, 100, 96.9, 97), 900_000, ctx)                        # storm: both crossed levels are skipped for good
+    assert b["filled"] == 1 and b["skipped"] == 2
+    DD.step_bot(b, d5, (97, 97, 95.4, 95.5), 1_800_000, {"trend": 1, "btc4h": 0.0, "atr_hi": False})
+    assert b["filled"] == 2 and b["nxt"] == 4
+    b = DD.open_bot(d6, "SOL", "L", 100.0, 0)
+    DD.step_bot(b, d6, (100, 100, 91, 91.5), 900_000, {"trend": 1, "btc4h": 0.0, "atr_hi": False})
+    assert b["filled"] == 4                                                        # base + at most 3 safety orders
+    st = DD.new_desk(d6, 0)
+    st["open"].append(b)
+    assert not DD.eq_stop(st, d6, {"SOL": 90.0}, 3_600_000)                       # one bot down ~$60 of $5,000: no desk stop
+    st["cash"] = 1000.0
+    assert DD.eq_stop(st, d6, {"SOL": 70.0}, 3_600_000) and not st["open"] and st["closed"][0]["why"] == "стоп стола"
+    assert st["pause_until"] == 3_600_000 + 86_400_000 and not DD.entry_ok(st, d6, "L", 4_000_000, ctx)

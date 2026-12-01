@@ -20,6 +20,17 @@ def okx_15m(coin, http=None):
     return sorted(rows)
 
 
+def btc_ctx(http=None):
+    """the BTC regime for d5/d6 from OKX: closed 4h closes, closed daily [h, l, c], the last 15m closes"""
+    from cnq.agents import dca_desk as DD, levels_desk as LD
+    h = http or LD._http
+
+    def rows(bar, limit):
+        d = h("/api/v5/market/candles", instId="BTC-USDT-SWAP", bar=bar, limit=limit) or []
+        return sorted([[int(r[0]), float(r[2]), float(r[3]), float(r[4])] for r in d if str(r[8] if len(r) > 8 else "1") == "1"])
+    return DD.regime([r[3] for r in rows("4H", 300)], [r[1:] for r in rows("1Dutc", 300)], [r[3] for r in rows("15m", 40)])
+
+
 class Dca:
     def __init__(self, data_dir: str):
         self.dir = data_dir
@@ -45,7 +56,7 @@ class Dca:
         now = int(now or time.time() * 1000)
         with self.lock:
             try:
-                st = DD.step(self._load("state.json"), now, candles or okx_15m)
+                st = DD.step(self._load("state.json"), now, candles or okx_15m, btc_ctx if candles is None else None)
                 self._save("state.json", st)
                 self._save("dca_desk.json", DD.public(st))
                 self.last_err = None

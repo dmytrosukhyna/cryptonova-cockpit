@@ -4,36 +4,38 @@
 счёт попаданий — docs/research/market_view_score.md. Данные бирж — workflow `research-market-view` (OKX, Hyperliquid, Deribit;
 Binance отвечает 451 и Bybit 403 с раннеров GitHub — их нет).
 
-## Сейчас — 30.11.2026 23:30 UTC, BTC $59 630
+## Сейчас — 01.12.2026 03:30 UTC, BTC $60 310
 
 | Срок | Склон | Уверенность |
 |---|---|---|
-| 24 ч | нейтрально (было шорт 56) | 50 |
-| 72 ч | шорт (было 56) | 53 |
+| 24 ч | нейтрально (без изменений) | 50 |
+| 72 ч | шорт (было 53) | 52 |
 
-**Пробой 58k выкуплен.** В 20 UTC BTC ушёл к 57.87k (ниже 58k), затем за три часа вернулся к 59.64k (максимум 59.81k): +2.6% за 4 ч,
-≈+0.9% за сутки. ETH $1 667, SOL $72.4. Страх 19, доминация ≈57.6%. Понедельник в США: S&P 500 и Dow выросли пятый день подряд, Nasdaq закрыл
-ноябрь первым месячным минусом с марта ([Yahoo Finance](https://finance.yahoo.com/news/live/stock-market-today-sp-500-dow-rise-to-end-a-rocky-month-nasdaq-snaps-7-month-win-streak-180355656.html));
-доллар пробил максимум прошлой недели, доходности выше
-([investingLive](https://investinglive.com/news/investinglive-americas-fx-news-wrap-30-nov-ai-stocks-lift-nasdaq-as-the-dollar-and-yields-rise/)).
-BTC теряет ≈$350 млрд капитализации за худший месяц с 2022 ([Bloomberg](https://bloomberg.com/news/articles/2026-11-30/bitcoin-sheds-350-billion-in-worst-month-since-2022-crypto-rout));
-рынки ждут декабрьское решение ФРС ([FXStreet](https://www.fxstreet.com/cryptocurrencies/news/bitcoin-crashes-25-gold-posts-third-monthly-loss-as-markets-brace-for-december-fed-showdown-202611301948));
-Bitfinex: восемь недель вниз оставляют декабрь уязвимым ([Bitfinex](https://blog.bitfinex.com/bitfinex-alpha/bitcoins-weak-november-leaves-december-exposed/)).
-Месячное закрытие в 00 UTC. 48 ч: 01.12 ISM производство, JOLTS, Хуанг (Nvidia) в Конгрессе; 02.12 ADP. Дальше NFP 04.12, ФРС 8–9.12.
+**Отскок дошёл до 60k, но на закрытии шортов.** Ноябрь закрыт на 59.62k (худший месяц с 2022); в 02 UTC BTC вышел выше 60k (максимум 60.53k),
+сейчас 60.31k: +1.1% за 4 ч, ≈+2.5% от минимума 57.87k. ETH $1 698, SOL $73.7. Страх 19→12, доминация ≈57.7%, капитализация рынка −1.1% за сутки.
+Азия: акции на паузе, доллар у максимума ≈20 месяцев, доходности растут, в фокусе риск повышения ставки ФРС
+([Business Recorder/Reuters](https://www.brecorder.com/news/40451497/asia-stocks-pause-dollar-supported-as-ai-fed-risks-in-focus),
+[piQ](https://piqmarkets.com/story/asian-stocks-mixed-as-treasury-yields-rise-and-dollar-holds-near-20-month-high)).
+BTC расходится с ростом акций США на фоне рекордных $5.78 млрд оттоков ETF за ноябрь
+([InvestorIdeas](https://www.investorideas.com/news/2026/cryptocurrency/11301-bitcoin-diverges-from-us-equity-rally-amid-record-5-78b-monthly-etf-outflows-ahead-of-december-fed-decision.asp));
+Strategy вышла из индексов MSCI — ≈$2.8 млрд пассивных продаж MSTR ([COINOTAG](https://en.coinotag.com/strategy-msci-exit-2-8-billion-bitcoin-test));
+события недели ([crypto.news](https://crypto.news/5-events-that-could-move-bitcoin-price-this-week/)).
+48 ч: сегодня ISM производство и JOLTS (15:00 UTC), Хуанг (Nvidia) в Конгрессе; 02.12 ADP. Дальше NFP 04.12, ФРС 8–9.12.
 
 Причины:
-1. **24 ч → нейтрально 50.** Сработал уровень, записанный в 19:30 (возврат выше 59.3k). Тейкеры в покупку (BTC 52.8% за 4 ч), ликвидированы
-   шорты ($0.90M BTC на OKX против ≈$0 лонгов), фандинг OKX ушёл в минус (−1.6e-5) при росте OI (+1.7% за 4 ч, +4.9% за сутки) — шорты,
-   набранные в падение, под давлением. Путовый скью 10% откатил 18.1→11.5, DVOL 54.6→52.3.
-2. **72 ч → шорт 53.** Режим медвежий (ниже SMA50 ≈72.9k и SMA200 ≈71.6k), восемь недель вниз, рекордные оттоки ETF, доллар и доходности
-   растут перед возможным повышением ставки 9.12; отскок пока ниже 60.7k. Выкуп минимума и отрицательный фандинг ослабляют склон.
-3. **Против:** спот-стакан OKX ±1% почти ровный (−0.04), ±2% в покупки (+0.34); доля лонг-аккаунтов OKX выросла 3.26→3.56. Каскада нет.
-   Уровни: выше 60.7k — нейтраль на оба срока; обратно ниже 58.0k — шорт 56 на оба срока.
+1. **24 ч → нейтрально 50.** Снова ликвидированы шорты ($0.92M BTC на OKX против $13k лонгов), тейкеры слегка в покупку (51.1% за 4 ч).
+   Но фандинг OKX вернулся в плюс (+2.1e-5) при почти плоском OI (+0.5% за 4 ч) — рост идёт на закрытии шортов, а не на новых покупках.
+   Впереди ISM и JOLTS — сильные данные усиливают ставки на повышение ставки.
+2. **72 ч → шорт 52.** Режим медвежий (ниже SMA50 ≈72.5k и SMA200 ≈71.5k), доллар и доходности растут перед ФРС 9.12, рекордные оттоки ETF.
+   Отскок пока ниже записанного уровня 60.7k; доля лонг-аккаунтов OKX 2.95→2.88 — толпа чуть разгружается, это ослабляет склон.
+3. **Против/сомнения:** спот-стакан OKX с перевесом продаж (±1% −0.08, ±2% −0.12); путовый скью 10% вырос 11.5→14.0 на росте цены — хеджи
+   дорожают; крайний страх (12) сам по себе на истории не сигнал. Уровни: выше 60.7k — нейтраль на оба срока; ниже 59.3k — шорт 55 на 72 ч;
+   ниже 58.0k — шорт 56 на оба срока.
 
 Данных Binance/Bybit нет (451/403 с раннеров GitHub), потоков на биржи нет. Уверенность < 70 — уведомление не отправлялось.
 
-**Счёт попаданий:** 24 ч — 25 из 56 (45%); новый исход — «шорт 52» 29.11 23:30 при ходе +0.20% (неверно). Ход по направлению +0.29% в среднем
-(20 оценок). 72 ч — 35 из 44 (80%); новый исход — «шорт 55» 27.11 23:27 при ходе −0.83% (верно). Оценок ≥ 70 не было.
+**Счёт попаданий:** 24 ч — 26 из 57 (46%); новый исход — «нейтрально 50» 30.11 03:30 при ходе −0.18% (верно). Ход по направлению +0.29% в среднем
+(20 оценок). 72 ч — 35 из 45 (78%); новый исход — «шорт 55» 28.11 03:28 при ходе +0.56% (неверно). Оценок ≥ 70 не было.
 Соседние оценки перекрываются — до ~30 независимых дней выводов нет.
 
 ## Проверка на истории (20.11, 21.11; перепроверки 26.11, 27.11 и 29.11) — ни одно правило не прошло
@@ -82,14 +84,16 @@ ETH ≈ 0); R8 72 ч +1.7% / +0.07%; R2 — 38 эпизодов (+2 за про�
 
 ## Счёт попаданий
 
-Журнал начат 19.11 23:45 UTC. Разрешено на 24 ч: 25 из 55 верно (45%); средний ход по направлению +0.31% (19 оценок лонг/шорт). 72 ч: 34 из 43
-верно (79%). Оценок с уверенностью ≥ 70 не было.
+Журнал начат 19.11 23:45 UTC. Разрешено на 24 ч: 26 из 57 верно (46%); средний ход по направлению +0.29% (20 оценок лонг/шорт). 72 ч: 35 из 45
+верно (78%); 4 направленные оценки — в среднем +1.08% по направлению. Оценок с уверенностью ≥ 70 не было.
 Почти все промахи — «нейтрально» при ходе больше полосы; правило не меняется задним числом. До ~30 независимых дней выводов нет.
 Таблица — [market_view_score.md](market_view_score.md).
 
 ## Что нужно от владельца
 
 Пока ничего. Реальные правила (размер, стопы, стороны копий) не меняются: ни правило направления, ни фильтр стороны проверку не прошли.
+
+Источники 01.12 03:30: [Business Recorder/Reuters — Азия на паузе, доллар](https://www.brecorder.com/news/40451497/asia-stocks-pause-dollar-supported-as-ai-fed-risks-in-focus), [piQ — доллар у максимума 20 мес.](https://piqmarkets.com/story/asian-stocks-mixed-as-treasury-yields-rise-and-dollar-holds-near-20-month-high), [InvestorIdeas — оттоки ETF $5.78 млрд](https://www.investorideas.com/news/2026/cryptocurrency/11301-bitcoin-diverges-from-us-equity-rally-amid-record-5-78b-monthly-etf-outflows-ahead-of-december-fed-decision.asp), [COINOTAG — Strategy и MSCI](https://en.coinotag.com/strategy-msci-exit-2-8-billion-bitcoin-test), [crypto.news — события недели](https://crypto.news/5-events-that-could-move-bitcoin-price-this-week/).
 
 Источники 30.11 19:30: [Bitcoin.com — BTC ниже $59K, MSCI](https://news.bitcoin.com/market-updates/bitcoin-slips-below-59k-strategy-msci-exit-deepens-demand-concerns/), [FinScans — $2.8 млрд пассивных продаж MSTR](https://finscans.com/news/2026/11/30/strategy-faces-28b-passive-selloff-as-bitcoin-nears-monthly), [Eurasia Business News — акции и доходности 30.11](https://eurasiabusinessnews.com/2026/11/30/stock-market-today-november-30-2026-tech-stocks-keep-regaining-ground/), [Eurasia Business News — крипто 30.11](https://eurasiabusinessnews.com/2026/11/30/crypto-market-today-november-30-2026-bitcoin-ends-its-worst-month-since-2022-below-60000/), [Cointelegraph — Strategy 852 500 BTC](https://cointelegraph.com/news/strategy-buy-1195-bitcoin-msci-index-removal).
 

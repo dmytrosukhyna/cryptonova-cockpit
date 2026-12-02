@@ -252,7 +252,8 @@ def classify(ev, F):
         y, m, dd = map(int, d.split("-"))
         D = calendar.monthrange(y, m)[1]
         frac = (dd - 1) / D
-        zprev = nearest(zq, d, -1)
+        dprev = (dt.date.fromisoformat(d) - dt.timedelta(days=1))
+        zprev = nearest(zq, d, -1) if dprev.month == m else None       # the day before must trade the meeting's own month
         r0 = nearest(dff, d, -1)
         if zprev is not None and r0 is not None and 1 - frac >= 1 / 3 and not e.get("emergency"):
             avg = 100 - zprev
@@ -426,10 +427,19 @@ def main(outp):
     F["DFEDTARU"], F["DFF"] = (F["DFEDTARU"] or tg), ef
     if not F["DGS2"]:
         F["DGS2"] = treasury_2y()
+    if not F["DGS2"]:                                  # fallback: the 2-year T-note future (Yahoo ZT=F), yield ≈ −Δprice / duration 1.9
+        zt = TC.yahoo("ZT=F", "1d", period1=ms("2017-06-01") // 1000)
+        acc, out = 0.0, {}
+        for i, (t, o, h, l, c) in enumerate(zt):
+            if i:
+                acc += -(c / zt[i - 1][4] - 1) / 1.9 * 100
+            out[day(t)] = acc                           # a cumulative yield index in % — only its day changes are used
+        F["DGS2"], F["DGS2_src"] = out, "ZT=F"
     F["CPILFESL"], F["PAYEMS"] = bls("CUSR0000SA0L1E"), bls("CES0000000001")
     zq = TC.yahoo("ZQ=F", "1d", period1=ms("2017-06-01") // 1000)
     F["ZQ"] = {day(t): c for t, o, h, l, c in zq}
-    print(f"::notice title=macro data::FRED {', '.join(f'{k}:{len(v)}' for k, v in F.items())}", flush=True)
+    print(f"::notice title=macro data::{', '.join(f'{k}:{len(v)}' for k, v in F.items() if isinstance(v, dict))}; 2y from "
+          f"{F.get('DGS2_src', 'FRED/Treasury')}", flush=True)
     ev = naive_proxy(classify(events(), F), F)
     C = {"BTC": binance_1h("BTCUSDT"), "ETH": binance_1h("ETHUSDT")}
     D, Hh = {}, {}

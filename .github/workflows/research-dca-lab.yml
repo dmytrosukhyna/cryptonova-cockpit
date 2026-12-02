@@ -1,0 +1,58 @@
+name: research-dca-lab
+# 02.12 (owner 12:30 / 12:32): the DCA «safety lab» — 1000 pre-registered random combos of safety layers (S1–S6, G1–G8) on the
+# DCA desks d1/d3, walk-forward H1/H2 (scripts/research/dca_safety_lab.py; rules fixed in its docstring). Research only; annotations.
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  prep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q numpy pandas
+      - name: lab-data-core18 (release asset)
+        run: curl -sSL -o alt100.npz https://github.com/dmytrosukhyna/cryptonova-cockpit/releases/download/lab-data-core18/alt100.npz
+      - name: the 12 new coins
+        run: PYTHONPATH=scripts CORE18=alt100.npz python scripts/research/levels_v2_study.py fetch new12.npz | sed "s/^::notice/notice/"
+      - name: prices + features data
+        run: PYTHONPATH=scripts:. python -W ignore scripts/research/dca_safety_lab.py prep lab.npz alt100.npz new12.npz
+      - uses: actions/upload-artifact@v4
+        with: { name: lab-data, path: lab.npz, retention-days: 7 }
+  run:
+    needs: prep
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: { shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q numpy pandas
+      - uses: actions/download-artifact@v4
+        with: { name: lab-data }
+      - name: shard
+        run: PYTHONPATH=scripts:. python -W ignore scripts/research/dca_safety_lab.py run ${{ matrix.shard }} 20 lab.npz out_${{ matrix.shard }}.json > log.txt 2>&1; s=$?; tail -5 log.txt; exit $s
+      - uses: actions/upload-artifact@v4
+        with: { name: "lab-out-${{ matrix.shard }}", path: "out_${{ matrix.shard }}.json" }
+  merge:
+    needs: run
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q numpy pandas
+      - uses: actions/download-artifact@v4
+        with: { pattern: "lab-out-*", merge-multiple: true }
+      - name: merge
+        run: PYTHONPATH=scripts:. python -W ignore scripts/research/dca_safety_lab.py merge out_*.json lab_summary.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: lab-summary, path: lab_summary.json }

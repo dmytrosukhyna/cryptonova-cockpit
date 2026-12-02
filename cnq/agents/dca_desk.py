@@ -113,6 +113,8 @@ def upnl(b, px):
 def so_blocked(cfg: dict, side: str, ctx: dict | None) -> bool:
     """d5/d6: no new safety order while BTC moved > 3 % against the bot's side over the last 4 h or the daily ATR is above its
     90th percentile (ctx as of the previous bar's close); d6 also caps the safety orders at max_so"""
+    if ctx and ctx.get("so_block"):                                   # the safety lab / a desk-level cap or a stress pause
+        return True
     if not cfg.get("regime") or not ctx:
         return False
     mv = ctx.get("btc4h") or 0.0

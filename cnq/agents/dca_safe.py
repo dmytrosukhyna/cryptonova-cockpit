@@ -17,9 +17,18 @@ import time
 from . import dca_desk as DD
 
 HOUR, DAY, MIN = 3_600_000, 86_400_000, 60_000
-LIVE_LAYERS = {"S1", "S2", "S2h", "S3", "S4", "S5", "S6", "G1", "G1j", "G2s", "G2q", "G5m", "G5d", "G5s", "G6", "G8", "G4", "G3f", "G3o", "G7"}
+LIVE_LAYERS = {"E", "C1", "C3", "G8p", "CR", "FJ", "GX", "S1", "S2", "S2h", "S3", "S4", "S5", "S6", "G1", "G1j", "G2s", "G2q", "G5m", "G5d", "G5s", "G6", "G8", "G4", "G3f", "G3o", "G7"}
 S3CFG = {"N5": (5, 15, 0.30), "N10": (10, 30, 0.50)}
 RING_MIN = 260
+
+
+def cfg_of(spec: dict) -> dict:
+    """the bot sizing: a lab-v2 desk carries its own («cfg»: n, lev, tp, k, step, mult; budget = 5000 / n), else the base variant"""
+    if spec.get("cfg"):
+        g = spec["cfg"]
+        return {"name": "lab2", "n": g["n"], "budget": 5000.0 / g["n"], "lev": g["lev"], "tp": g["tp"], "k": g["k"], "step": g["step"],
+                "mult": g["mult"], "estop": None, "rsi": (25, 75), "vol": False}
+    return DD.VARIANTS[spec["c"]["base"]]
 
 
 def unsupported(c: dict) -> list:
@@ -27,7 +36,7 @@ def unsupported(c: dict) -> list:
 
 
 def new(now: int, desks: dict) -> dict:
-    return {"started": now, "ring": [], "desks": {k: {**DD.new_desk(DD.VARIANTS[d["c"]["base"]], now), "pause_until": 0, "hwm": None,
+    return {"started": now, "ring": [], "desks": {k: {**DD.new_desk(cfg_of(d), now), "pause_until": 0, "hwm": None,
                                                     "kills": 0, "desk_stops": 0, "time_stops": 0, "log": []} for k, d in desks.items()},
             "last_t": {}}
 
@@ -115,10 +124,23 @@ def minute(st: dict, desks: dict, now: int, px: dict, atr_spike: bool = False) -
                     d["kills"] += 1
                     d["log"] = (d["log"] + [[now, f"килл-свитч: закрыто {len(hit)} — {why}"]])[-30:]
                 d["pause_until"] = max(d["pause_until"], now + int(c.get("S2h") or 0) * HOUR)
+        feat = st.get("feat") or {}
+        for key, flag in (("G8p", "storm"), ("CR", "corr")):
+            v = c.get(key, "off")
+            if v != "off" and feat.get(f"{flag}{v}") and d["open"] and now >= d.get(f"{key}_until", 0):
+                n_ = len(d["open"])
+                for b in list(d["open"]):
+                    if b["coin"] in px:
+                        s = 1 if b["side"] == "L" else -1
+                        _flat(d, b, px[b["coin"]] * (1 - s * 0.003), now, "килл-свитч")
+                d["kills"] += 1
+                d["pause_until"] = max(d["pause_until"], now + 4 * HOUR)
+                d[f"{key}_until"] = now + 4 * HOUR
+                d["log"] = (d["log"] + [[now, f"килл-свитч ({'шторм' if key == 'G8p' else 'корреляция'} > {v}-го перцентиля): закрыто {n_}"]])[-30:]
         if c.get("S4", "off") != "off" and d["open"]:
             e, u = _equity(d, px)
             d["hwm"] = max(d["hwm"] or e, e)
-            if u <= -int(c["S4"]) / 100 * e or e < 0.9 * d["hwm"]:
+            if u <= -int(c["S4"]) / 100 * e or (not spec.get("cfg") and e < 0.9 * d["hwm"]):
                 n_ = len(d["open"])
                 for b in list(d["open"]):
                     if b["coin"] in px:
@@ -172,12 +194,19 @@ def gate_state(c: dict, F: dict, coin: str | None) -> tuple:
             lo = int(g[1:])
             fng = F.get("fng")
             ok = ok and fng is not None and lo <= fng <= 100 - lo
+    if c.get("FJ") == "on" and (F.get("fng_d") or 0) >= 15:
+        X = True
     aL = aS = True
-    if c.get("S6") == "on":
+    if c.get("S6") == "on" or c.get("C1") == "regime":
         aL, aS = F.get("trend", 0) > 0, F.get("trend", 0) < 0
     if c.get("G1") == "bias":
         fng = F.get("fng")
         aL, aS = aL and fng is not None and fng < 25, aS and fng is not None and fng > 75
+    if c.get("GX") == "on" and F.get("fng") is not None:
+        if F["fng"] < 15:
+            aS = False
+        if F["fng"] > 85:
+            aL = False
     return X, ok, aL, aS
 
 
@@ -201,10 +230,17 @@ def bars(st: dict, desks: dict, now: int, candles, F: dict) -> dict:
                 continue
             t = rows[i][0] + DD.BAR_MS
             bar = (rows[i][1], rows[i][2], rows[i][3], rows[i][4])
-            sig = DD.signal([r[4] for r in rows[:i + 1]], [r[5] for r in rows[:i + 1]], DD.VARIANTS["d1"])
+            sig_rsi = DD.signal([r[4] for r in rows[:i + 1]], [r[5] for r in rows[:i + 1]], DD.VARIANTS["d1"])
+            lv = (F.get("lev") or {}).get(coin)                     # (S, R, A) of the last closed hour
+            sig_lev = None
+            if lv and lv[2]:
+                S_, R_, A_ = lv
+                lo_ = S_ is not None and bar[2] <= S_ + 0.25 * A_ and bar[3] > S_
+                hi_ = R_ is not None and bar[1] >= R_ - 0.25 * A_ and bar[3] < R_
+                sig_lev = "L" if lo_ and not hi_ else ("S" if hi_ and not lo_ else None)
             for k, spec in desks.items():
                 c, d = spec["c"], st["desks"][k]
-                cfg = DD.VARIANTS[c["base"]]
+                cfg = cfg_of(spec)
                 X, ok, aL, aS = gate_state(c, F, coin)
                 s3 = S3CFG.get(c.get("S3", "off"))
                 blk = X
@@ -212,6 +248,14 @@ def bars(st: dict, desks: dict, now: int, candles, F: dict) -> dict:
                     e = d.get("equity") or d["cash"]
                     if sum(b["filled"] - 1 for b in d["open"]) >= s3[1] or sum(b["margin"] for b in d["open"]) >= s3[2] * e:
                         blk = True
+                E_ = c.get("E", "rsi")
+                sig = sig_rsi if E_ == "rsi" else (sig_lev if E_ == "level" else (sig_rsi or sig_lev))
+                brk = (F.get("brk") or {}).get(coin, 0)
+                if c.get("C3") == "on" and brk and i == len(rows) - 1:
+                    for b in [x for x in d["open"] if x["coin"] == coin and ((x["side"] == "L" and brk < 0) or (x["side"] == "S" and brk > 0))]:
+                        s_ = 1 if b["side"] == "L" else -1
+                        _flat(d, b, bar[3] * (1 - s_ * 0.003), t, "пробой уровня")
+                        d["kills"] += 1
                 for b in [x for x in d["open"] if x["coin"] == coin]:
                     r = DD.step_bot(b, cfg, bar, t, {"so_block": True} if blk else None)
                     if r:
@@ -233,7 +277,7 @@ def bars(st: dict, desks: dict, now: int, candles, F: dict) -> dict:
     for k, spec in desks.items():
         d = st["desks"][k]
         d["closed"] = d["closed"][-DD.MAX_CLOSED:]
-        r = DD.report(d, DD.VARIANTS[spec["c"]["base"]])
+        r = DD.report(d, cfg_of(spec))
         st.setdefault("daily", {}).setdefault(day, {})[k] = DD._day_row(r)
     st["daily"] = dict(list(st.get("daily", {}).items())[-120:])
     st["t"], st["feat"] = now, {k: v for k, v in F.items() if not isinstance(v, dict)}
@@ -249,7 +293,7 @@ def public(st: dict, desks: dict) -> dict:
         d = st["desks"].get(k)
         if not d:
             continue
-        r = DD.report(d, DD.VARIANTS[spec["c"]["base"]])
+        r = DD.report(d, cfg_of(spec))
         r.update({"label": spec.get("label"), "status": spec.get("status"), "combo": spec["c"], "kills": d["kills"], "watch_s2": (d.get("watch") or [])[-20:],
                   "desk_stops": d["desk_stops"], "time_stops": d["time_stops"], "paused_until": d["pause_until"], "log": d["log"][-10:],
                   "open": [{"coin": b["coin"], "side": b["side"], "orders": f'{b["filled"]}/{len(b["levels"])}',

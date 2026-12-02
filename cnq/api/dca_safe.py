@@ -117,7 +117,7 @@ class DcaSafe:
         os.replace(p + ".tmp", p)
 
     # the slow features (refreshed once an hour)
-    def refresh_hourly(self, now, http=None):
+    def refresh_hourly(self, now, http=None, need_levels=False):
         from cnq.agents import dca_desk as DD, dca_safe as DS
         if now - self.hourly["t"] < HOUR:
             return self.hourly
@@ -157,6 +157,23 @@ class DcaSafe:
             except Exception:  # noqa: BLE001
                 pass
         H["btc_vol_spike"] = H["vol_spike"].get("BTC", False)
+        if need_levels:                                     # C2 / C3 (lab v2): the levels desk's levels on OKX H1, per coin
+            from cnq.agents import levels_desk as LD
+            H["lev"], H["brk"] = {}, {}
+            for coin in DD.COINS:
+                try:
+                    rows = LD.hourly(coin, pages=8, http=http or LD._http)
+                    if len(rows) < 250:
+                        continue
+                    PP = LD.prep(*[[r[j] for r in rows] for j in range(6)])
+                    m = len(rows) - 1
+                    s_, r_, _, _ = LD.nearest(LD.levels_at(PP, m), PP["c"][m])
+                    sp, rp, _, _ = LD.nearest(LD.levels_at(PP, m - 1), PP["c"][m - 1])
+                    a = PP["atr"][m] or 0.0
+                    H["lev"][coin] = (s_, r_, a)
+                    H["brk"][coin] = -1 if sp and PP["c"][m] < sp - 0.1 * a else (1 if rp and PP["c"][m] > rp + 0.1 * a else 0)
+                except Exception:  # noqa: BLE001
+                    continue
         try:
             req = urllib.request.Request("https://api.alternative.me/fng/?limit=3&format=json", headers={"User-Agent": "cnq/1.0"})
             with urllib.request.urlopen(req, timeout=20) as r:
@@ -205,6 +222,8 @@ class DcaSafe:
             a1 = atr_series(K["BTC"])
             v1 = sum(r[5] for r in K["BTC"][-4:])
             F["corr_hi"] = _pct_hi(hist.get("corr", []), corr)
+            F["corr97"] = _pct_hi(hist.get("corr", []), corr, 0.97)
+            F["corr99"] = _pct_hi(hist.get("corr", []), corr, 0.99)
             F["disp_hi"] = _pct_hi(hist.get("disp", []), disp)
             F["rv_hi"] = _pct_hi(hist.get("rvd", []), rvd)
             if liq:
@@ -213,7 +232,9 @@ class DcaSafe:
             fngd = _z(hist.get("fngd", []), F.get("fng_d") or 0.0)
             F["storm"] = (_z(hist.get("atr", []), math.log(a1[-1]) if a1 and a1[-1] > 0 else None) + _z(hist.get("vol", []), math.log(v1 + 1))
                           + _z(hist.get("corr", []), corr) + fngd)
-            for k_, x in (("corr", corr), ("disp", disp), ("rvd", rvd), ("atr", math.log(a1[-1]) if a1 and a1[-1] > 0 else None),
+            F["storm95"] = _pct_hi(hist.get("storm", []), F["storm"], 0.95)
+            F["storm99"] = _pct_hi(hist.get("storm", []), F["storm"], 0.99)
+            for k_, x in (("storm", F["storm"]), ("corr", corr), ("disp", disp), ("rvd", rvd), ("atr", math.log(a1[-1]) if a1 and a1[-1] > 0 else None),
                           ("vol", math.log(v1 + 1)), ("fngd", F.get("fng_d") or 0.0)):
                 hist[k_] = (hist.get(k_, []) + [x])[-4320:]                 # 30 days of 10-minute ticks
         try:
@@ -266,7 +287,8 @@ class DcaSafe:
             return None
         try:
             if F is None:
-                self.refresh_hourly(now)                    # the slow part, outside the lock (the minute kill switch keeps running)
+                self.refresh_hourly(now, need_levels=any(v["c"].get("E", "rsi") != "rsi" or v["c"].get("C3") == "on"
+                                                         for v in desks.values()))  # the slow part, outside the lock (the minute kill switch keeps running)
             cache = {}
 
             def cf(c):

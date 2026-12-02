@@ -89,3 +89,30 @@ def test_config_desks_are_all_supported_live():
     raw = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config", "dca_safe_desks.json")))
     assert raw["desks"] and all(not DS.unsupported(v["c"]) for v in raw["desks"].values())
     assert set(A.load_desks()) == set(raw["desks"])
+
+
+def test_aggressive_lab2_desk_sizing_switches_and_levels():
+    from cnq.agents import dca_desk as DD, dca_safe as DS
+    spec = {"c": {"base": "lab2", "E": "level", "C3": "on", "G8p": "99", "GX": "on", "FJ": "on"},
+            "cfg": {"n": 25, "lev": 10, "tp": 0.004, "k": 3, "step": 0.01, "mult": 1.3}}
+    cfg = DS.cfg_of(spec)
+    assert cfg["budget"] == 200.0 and cfg["lev"] == 10 and not DS.unsupported(spec["c"])
+    assert DS.gate_state(spec["c"], {"fng": 10}, "SOL")[3] is False and DS.gate_state(spec["c"], {"fng": 10}, "SOL")[2] is True
+    assert DS.gate_state(spec["c"], {"fng": 50, "fng_d": 16}, "SOL")[0] is True
+    desks = {"a": spec}
+    t0 = 1_764_000_000_000 // M15 * M15
+    st = DS.new(t0, desks)
+    assert st["desks"]["a"]["start"] == 5000.0
+    rows = [[t0 - (60 - i) * M15, 100, 100.2, 99.8, 100, 1.0] for i in range(60)]
+    st["last_t"] = {c: rows[-2][0] for c in DD.COINS}
+    F = {"lev": {"SOL": (99.9, 103.0, 0.5)}, "brk": {}, "fng": 50}
+    st = DS.bars(st, desks, t0, lambda c: rows, F)                              # SOL: the low 99.8 touches S 99.9, closes above → long
+    assert [(b["coin"], b["side"]) for b in st["desks"]["a"]["open"]] == [("SOL", "L")]
+    rows2 = rows + [[t0, 100, 100.1, 99.0, 99.2, 1.0]]
+    st = DS.bars(st, desks, t0 + M15, lambda c: rows2, {"lev": {}, "brk": {"SOL": -1}, "fng": 50})
+    d = st["desks"]["a"]
+    assert not d["open"] and d["closed"][-1]["why"] == "пробой уровня"
+    d["open"].append(DD.open_bot(cfg, "ETH", "S", 100.0, t0))
+    st["feat"] = {"storm99": True}
+    st = DS.minute(st, desks, t0 + 2 * M15, {c: 100.0 for c in DD.COINS})
+    assert not d["open"] and d["closed"][-1]["why"] == "килл-свитч" and "шторм" in d["log"][-1][1]

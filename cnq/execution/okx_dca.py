@@ -207,19 +207,35 @@ def _cancel_all(ctx, b: dict) -> None:
         pass
 
 
+FOL_RAW: dict = {}
+
+
 def followers(ctx) -> int | None:
-    """the lead account's current copiers on swaps (OKX /api/v5/copytrading/config → details SWAP copyTraderNum); None = unknown"""
+    """the lead account's current copiers on swaps: /api/v5/copytrading/config → details SWAP copyTraderNum; when OKX gives no SWAP
+    number there, /api/v5/copytrading/copy-traders?instType=SWAP (the lead's current copy traders). None = unknown (no arming)"""
+    FOL_RAW.clear()
+    n = None
     try:
         d = ctx.get("/api/v5/copytrading/config", {}) or []
-    except Exception:  # noqa: BLE001
-        return None
-    c0 = d[0] if isinstance(d, list) and d else d if isinstance(d, dict) else {}
-    for x in c0.get("details") or []:
-        if str(x.get("instType") or "").upper() == "SWAP":
-            try:
-                return int(float(x.get("copyTraderNum")))
-            except (TypeError, ValueError):
-                return None
+        c0 = d[0] if isinstance(d, list) and d else d if isinstance(d, dict) else {}
+        FOL_RAW["config"] = [{k: x.get(k) for k in ("instType", "roleType", "copyTraderNum", "maxCopyTraderNum")} for x in c0.get("details") or []]
+        for x in c0.get("details") or []:
+            if str(x.get("instType") or "").upper() == "SWAP" and str(x.get("copyTraderNum") or "").strip() != "":
+                n = int(float(x["copyTraderNum"]))
+    except Exception as e:  # noqa: BLE001
+        FOL_RAW["config_error"] = type(e).__name__ + ": " + str(e)[:80]
+    if n is not None:
+        return n
+    try:
+        d = ctx.get("/api/v5/copytrading/copy-traders", {"instType": "SWAP"}) or []
+        c0 = d[0] if isinstance(d, list) and d else d if isinstance(d, dict) else {}
+        FOL_RAW["copy_traders_keys"] = sorted(c0.keys())[:12]
+        lst = c0.get("copyTraders")
+        if isinstance(lst, list):
+            FOL_RAW["copy_traders_n"] = len(lst)
+            return len(lst)
+    except Exception as e:  # noqa: BLE001
+        FOL_RAW["copy_traders_error"] = type(e).__name__ + ": " + str(e)[:80]
     return None
 
 
@@ -339,8 +355,8 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
     if ctx.lead:
         if now - int(st.get("fol_t") or 0) >= 3_600_000 or st.get("followers") is None:
             n_ = followers(ctx)
-            st["followers"], st["fol_t"] = n_, now
-            log({"ev": "dca_followers", "n": n_}, log_path)
+            st["followers"], st["fol_t"], st["fol_raw"] = n_, now, dict(FOL_RAW)
+            log({"ev": "dca_followers", "n": n_, "raw": FOL_RAW}, log_path)
             if n_ and not st.get("fol_pause"):
                 st["fol_pause"] = {"t": now, "n": n_}
                 st.setdefault("alerts", []).append({"t": now, "text": f"DCA: у счёта появились подписчики ({n_}) — новые боты DCA на паузе, "
@@ -514,7 +530,7 @@ def write_status(st: dict, ov: dict, env=None, mode=None) -> None:
                                        "kill_equity": KILL_EQ, "kill_loss": KILL_LOSS},
            "line": st.get("line"), "equity": st.get("equity"), "realized": st.get("realized"), "upl": st.get("upl"),
            "killed": st.get("killed"), "fit": st.get("fit"), "skips": st.get("skips"), "lead": st.get("lead"),
-           "followers": st.get("followers"), "followers_t": st.get("fol_t"), "followers_pause": st.get("fol_pause"), "alerts": (st.get("alerts") or [])[-10:],
+           "followers": st.get("followers"), "followers_t": st.get("fol_t"), "followers_raw": st.get("fol_raw"), "followers_pause": st.get("fol_pause"), "alerts": (st.get("alerts") or [])[-10:],
            "bots": [{"inst": i, "side": b["side"], "entry": b.get("entry"), "k": b.get("k"), "filled": b.get("filled"), "tp": b.get("tp"),
                      "upl": b.get("upl"), "ladder": b.get("ladder")} for i, b in (st.get("bots") or {}).items()],
            "closed": (st.get("closed") or [])[-20:][::-1]}

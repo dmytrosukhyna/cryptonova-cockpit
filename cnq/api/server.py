@@ -394,7 +394,7 @@ class Api:
                 res["dca_real"]["alerts"] = (d_.get("alerts") or [])[-3:]
                 res["dca_real"]["skips"] = d_.get("skips")
                 res["dca_real"]["lead"] = d_.get("lead")
-                res["dca_real"]["followers"] = [d_.get("followers"), d_.get("followers_t"), d_.get("followers_pause")]
+                res["dca_real"]["followers"] = [d_.get("followers"), d_.get("followers_t"), d_.get("followers_pause"), d_.get("followers_raw")]
                 res["dca_real"]["ladder_usd"] = {c: (v or {}).get("ladder_usd") for c, v in (d_.get("fit") or {}).items()}
         except Exception:  # noqa: BLE001
             pass

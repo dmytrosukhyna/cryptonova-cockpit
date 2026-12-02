@@ -136,6 +136,8 @@ def test_whale_coin_skipped_and_whale_first_yield_and_budget_carve():
     b = FU.dca_carve({"usd": 564.0}, e)
     assert b["usd"] == 364.0 and b["dca_usd"] == 200.0
     assert D.carve(e, {}) == 0.0                                                          # no key → no carve
+    e2, ov2, _, _, _ = _setup(armed=False)
+    assert D.carve(e2, ov2) == 0.0                                                        # log mode, never traded → no carve
 
 
 def test_no_key_does_nothing_and_never_reads_the_desk_allow_list():

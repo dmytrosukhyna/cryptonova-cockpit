@@ -114,6 +114,8 @@ def carve(env=None, ov: dict | None = None) -> float:
     if not key(ov):
         return 0.0
     st = load_state(env)
+    if not key(ov).get("armed") and not st.get("bots") and not st.get("closed") and not st.get("killed"):
+        return 0.0                                    # log mode, nothing ever traded: the whale copies keep their whole budget
     return round(max(0.0, BUDGET + float(st.get("realized") or 0.0) + float(st.get("upl") or 0.0)), 2)
 
 

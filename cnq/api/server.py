@@ -204,6 +204,15 @@ class Api:
     def _data_dir(self) -> str:
         return os.path.join(os.path.dirname(os.path.abspath(self.web)), "data")
 
+    def _dca_real(self) -> dict | None:
+        """02.12: the REAL DCA pilot's owner status — written by the autopilot service (WorkingDirectory /var/lib/cnq-okx, user cnq)"""
+        for p in (os.path.join(os.environ.get("CNQ_OKX_HOME") or "/var/lib/cnq-okx", "data", "dca_real.json"),
+                  os.path.join(os.path.dirname(os.path.abspath(self.web)), "data", "dca_real.json")):
+            d = self._read(p)
+            if d:
+                return d
+        return None
+
     def _read(self, path: str) -> dict | None:
         try:
             with open(path, encoding="utf-8") as f:
@@ -377,7 +386,7 @@ class Api:
         if dc is not None:
             res["dca"] = dc.pulse()
         try:                                          # 02.12: the REAL DCA pilot (cnq/execution/okx_dca.py) — owner-only status
-            d_ = self._read(os.path.join(os.path.dirname(os.path.abspath(self.web)), "data", "dca_real.json")) or {}
+            d_ = self._dca_real() or {}
             res["dca_real"] = {k: d_.get(k) for k in ("t", "mode", "equity", "realized", "upl", "killed", "line")} if d_ else None
             if d_:
                 res["dca_real"]["bots"] = [[b.get("inst"), b.get("side"), b.get("filled"), b.get("upl")] for b in d_.get("bots") or []]
@@ -765,7 +774,7 @@ class Api:
         if path == "/v2/owner/levels":                                 # 19.11: «Торговля от уровней (тест)», owner only
             return self.levels.desk()
         if path == "/v2/owner/dca_real":                               # 02.12: the REAL DCA pilot ($250), owner only
-            d_ = self._read(os.path.join(os.path.dirname(os.path.abspath(self.web)), "data", "dca_real.json"))
+            d_ = self._dca_real()
             return (200, {"name": "dca_real", "data": d_}) if d_ else (503, {"error": "no_data"})
         if path == "/v2/owner/dca_safe":                               # 02.12: DCA with a safety system (тест), owner only
             return self.dca_safe.desk()

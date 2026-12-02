@@ -56,6 +56,16 @@ def months(t0, t1):
             y, m = y + 1, 1
 
 
+def _daily(sym, y, m, t1, k):
+    """5m klines of month (y, m) from the daily archive files, up to t1 and only for days at least a day old."""
+    t = calendar.timegm((y, m, 1, 0, 0, 0)) * 1000
+    while t <= t1 and t < time.time() * 1000 - DAY and time.gmtime(t / 1000)[:2] == (y, m):
+        ds = time.strftime("%Y-%m-%d", time.gmtime(t / 1000))
+        for p in csv_rows(get(f"{ARC}/daily/klines/{sym}/5m/{sym}-5m-{ds}.zip")):
+            k[int(p[0])] = (float(p[1]), float(p[2]), float(p[3]), float(p[4]))
+        t += DAY
+
+
 def load_sym(sym, t0, t1):
     k = {}
     fund = []
@@ -63,16 +73,15 @@ def load_sym(sym, t0, t1):
     for y, m in months(t0, t1):
         if (y, m) == cur_m:
             # the current month has no monthly file yet: daily files
-            d0 = calendar.timegm((y, m, 1, 0, 0, 0)) * 1000
-            t = d0
-            while t <= t1 and t < time.time() * 1000 - DAY:
-                ds = time.strftime("%Y-%m-%d", time.gmtime(t / 1000))
-                for p in csv_rows(get(f"{ARC}/daily/klines/{sym}/5m/{sym}-5m-{ds}.zip")):
-                    k[int(p[0])] = (float(p[1]), float(p[2]), float(p[3]), float(p[4]))
-                t += DAY
+            _daily(sym, y, m, t1, k)
             continue
         tag = f"{y}-{m:02d}"
-        for p in csv_rows(get(f"{ARC}/monthly/klines/{sym}/5m/{sym}-5m-{tag}.zip")):
+        rows = csv_rows(get(f"{ARC}/monthly/klines/{sym}/5m/{sym}-5m-{tag}.zip"))
+        if not rows:
+            # backlog 339 (02.12.2026): the archive publishes last month's file only some days into the new month — until then
+            # the whole previous month was silently dropped (rows ended 31.10 on 02.12). Fall back to the daily files.
+            _daily(sym, y, m, t1, k)
+        for p in rows:
             k[int(p[0])] = (float(p[1]), float(p[2]), float(p[3]), float(p[4]))
         for p in csv_rows(get(f"{ARC}/monthly/fundingRate/{sym}/{sym}-fundingRate-{tag}.zip")):
             try:

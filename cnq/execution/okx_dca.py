@@ -257,11 +257,12 @@ def followers(ctx) -> int | None:
     """the lead account's current copiers on swaps: /api/v5/copytrading/config → details SWAP copyTraderNum; when OKX gives no SWAP
     number there, /api/v5/copytrading/copy-traders?instType=SWAP (the lead's current copy traders). None = unknown (no arming)"""
     FOL_RAW.clear()
-    n = None
+    n, code = None, None
     try:
         d = ctx.get("/api/v5/copytrading/config", {}) or []
         c0 = d[0] if isinstance(d, list) and d else d if isinstance(d, dict) else {}
         FOL_RAW["config"] = [{k: x.get(k) for k in ("instType", "roleType", "copyTraderNum", "maxCopyTraderNum")} for x in c0.get("details") or []]
+        code = c0.get("uniqueCode")
         for x in c0.get("details") or []:
             if str(x.get("instType") or "").upper() == "SWAP" and str(x.get("copyTraderNum") or "").strip() != "":
                 n = int(float(x["copyTraderNum"]))
@@ -270,7 +271,9 @@ def followers(ctx) -> int | None:
     if n is not None:
         return n
     try:
-        d = ctx.get("/api/v5/copytrading/copy-traders", {"instType": "SWAP"}) or []
+        if not code:
+            raise ValueError("нет uniqueCode")
+        d = ctx.get("/api/v5/copytrading/copy-traders", {"instType": "SWAP", "uniqueCode": code}) or []
         c0 = d[0] if isinstance(d, list) and d else d if isinstance(d, dict) else {}
         FOL_RAW["copy_traders_keys"] = sorted(c0.keys())[:12]
         lst = c0.get("copyTraders")

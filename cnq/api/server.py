@@ -376,6 +376,15 @@ class Api:
         dc = getattr(self, "dca", None)
         if dc is not None:
             res["dca"] = dc.pulse()
+        try:                                          # 02.12: the REAL DCA pilot (cnq/execution/okx_dca.py) — owner-only status
+            d_ = self._read(os.path.join(os.path.dirname(os.path.abspath(self.web)), "data", "dca_real.json")) or {}
+            res["dca_real"] = {k: d_.get(k) for k in ("t", "mode", "equity", "realized", "upl", "killed", "line")} if d_ else None
+            if d_:
+                res["dca_real"]["bots"] = [[b.get("inst"), b.get("side"), b.get("filled"), b.get("upl")] for b in d_.get("bots") or []]
+                res["dca_real"]["fit"] = {c: (v or {}).get("k") for c, v in (d_.get("fit") or {}).items()}
+                res["dca_real"]["alerts"] = (d_.get("alerts") or [])[-3:]
+        except Exception:  # noqa: BLE001
+            pass
         ds_ = getattr(self, "dca_safe", None)
         if ds_ is not None:
             res["dca_safe"] = ds_.pulse()
@@ -755,6 +764,9 @@ class Api:
             return self.smart_alts.desk()
         if path == "/v2/owner/levels":                                 # 19.11: «Торговля от уровней (тест)», owner only
             return self.levels.desk()
+        if path == "/v2/owner/dca_real":                               # 02.12: the REAL DCA pilot ($250), owner only
+            d_ = self._read(os.path.join(os.path.dirname(os.path.abspath(self.web)), "data", "dca_real.json"))
+            return (200, {"name": "dca_real", "data": d_}) if d_ else (503, {"error": "no_data"})
         if path == "/v2/owner/dca_safe":                               # 02.12: DCA with a safety system (тест), owner only
             return self.dca_safe.desk()
         if path == "/v2/owner/dca":                                    # 01.12: DCA bot desks (тест), owner only

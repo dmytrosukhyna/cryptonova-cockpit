@@ -1532,6 +1532,8 @@ def _main(argv=None) -> int:
                 print(time.strftime("%H:%M ") + "Замок получен — это окно снова ведёт счёт.", flush=True)
             if armed and g["ok"]:
                 for name, fn in (("Фьючерсы OKX", lambda: okx_futures.summary(okx_futures.step())),
+                                 ("DCA OKX", lambda: __import__("cnq.execution.okx_dca", fromlist=["x"]).summary(
+                                     __import__("cnq.execution.okx_dca", fromlist=["x"]).step())),
                                  ("Активный спот OKX", lambda: (lambda r: (f"Активный спот OKX: куплено {r['bought']}, продано {r['sold']}"
                                                                            if r["bought"] or r["sold"] else None))(okx_active.step()))):
                     try:

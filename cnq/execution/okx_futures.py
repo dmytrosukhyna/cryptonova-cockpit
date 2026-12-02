@@ -661,8 +661,10 @@ def week_pnl(ctx: Ctx, now: int) -> float:
         hist = ctx.get("/api/v5/account/positions-history", {"instType": "SWAP", "limit": 100})
     except ms.OkxError:
         hist = []
-    real = sum(ms._f(h.get("realizedPnl")) or 0.0 for h in hist if int(h.get("uTime") or 0) >= start)
-    upl = sum(p["upl"] for p in ctx.positions().values())
+    wins, mine = dca_wins(getattr(ctx, "env", None)), dca_insts(getattr(ctx, "env", None))        # 02.12: the DCA sleeve's own results stay out of the whale guards
+    from . import okx_dca
+    real = sum(ms._f(h.get("realizedPnl")) or 0.0 for h in hist if int(h.get("uTime") or 0) >= start and not okx_dca.is_dca_hist(h, wins))
+    upl = sum(p["upl"] for i, p in ctx.positions().items() if i not in mine)
     return round(real + min(0.0, upl), 2)
 
 
@@ -711,8 +713,10 @@ def day_pnl(ctx: Ctx, now: int) -> float:
         return px0s[inst]
 
     real = 0.0
+    from . import okx_dca
+    wins, mine = dca_wins(getattr(ctx, "env", None)), dca_insts(getattr(ctx, "env", None))        # 02.12: the DCA sleeve's own results stay out of the whale day stop
     for h in hist:
-        if int(h.get("uTime") or 0) < start:
+        if int(h.get("uTime") or 0) < start or okx_dca.is_dca_hist(h, wins):
             continue
         r = ms._f(h.get("realizedPnl")) or 0.0
         if int(h.get("cTime") or start) < start:                    # opened before today: drop the part made before 00:00 UTC
@@ -722,6 +726,8 @@ def day_pnl(ctx: Ctx, now: int) -> float:
         real += r
     upl = 0.0
     for inst, p in ctx.positions().items():
+        if inst in mine:
+            continue
         u = p["upl"]
         if p.get("cTime") and p["cTime"] < start:
             u = _today_part(u, px0(inst), p.get("avgPx"), p.get("markPx"))
@@ -744,7 +750,7 @@ def budget(cl: ap.Okx, st: dict, env=None, now: int | None = None, fresh: bool =
     now = int(now or time.time() * 1000)
     b = st.get("budget") or {}
     if not fresh and b.get("usd") and b.get("how") and now - int(b.get("t") or 0) < BUDGET_TTL:
-        return ladder_hold(b, env)
+        return dca_carve(ladder_hold(b, env), env)
     share = al.shares(env)["futures"]
     total = account_total(cl)
     own = own_capital(cl.fetch, cl.host, env)
@@ -757,7 +763,37 @@ def budget(cl: ap.Okx, st: dict, env=None, now: int | None = None, fresh: bool =
              "share": share, "total": total, "how": "own", "capital": own["capital"], "realized": own.get("realized"),
              "upl": own["upl"], "margin": own["margin"], "since": own["since"]}
     st["budget"] = b
-    return ladder_hold(b, env)
+    return dca_carve(ladder_hold(b, env), env)
+
+
+def dca_carve(b: dict, env=None) -> dict:
+    """02.12 (owner 16:59, real money: «Подтверждаю, запускай реальный эксперимент DCA $250»): the DCA sleeve's own line — $250 +
+    its realised + open P/L (cnq/execution/okx_dca.carve) — comes out of the futures budget, so the whale copies keep the rest and
+    the sleeve's results never move their sizing. 0 while the owner's key «dca_real_1202» is absent."""
+    try:
+        from . import okx_dca
+        c = okx_dca.carve(env)
+    except Exception:  # noqa: BLE001
+        return b
+    if not c or not b.get("usd"):
+        return b
+    return {**b, "usd": round(max(0.0, float(b["usd"]) - c), 2), "dca_usd": c}
+
+
+def dca_insts(env=None) -> set:
+    try:
+        from . import okx_dca
+        return okx_dca.bot_insts(env)
+    except Exception:  # noqa: BLE001
+        return set()
+
+
+def dca_wins(env=None) -> list:
+    try:
+        from . import okx_dca
+        return okx_dca.bot_windows(env)
+    except Exception:  # noqa: BLE001
+        return []
 
 
 LADDER_MIN = 600.0
@@ -1093,7 +1129,7 @@ def late(t: dict, px: float, mult: float, start: int, now: int, gap: float) -> s
 
 
 def decide(ctx: Ctx, t: dict, desk_eq: float, part: float, bud: float, cap: dict, pos: dict, avail: float, slip: float,
-           start: int = 0, now: int = 0, gap: float = JOIN_GAP) -> dict:
+           start: int = 0, now: int = 0, gap: float = JOIN_GAP, busy: dict | None = None) -> dict:
     """Everything about one new desk trade: the order it gets or why it gets none ({"skip", "final"}). Used by step() AND by the
     plan, so the plan shows exactly what the window would place."""
     inst_id, mult = inst_of(str(t["symbol"]))
@@ -1101,7 +1137,7 @@ def decide(ctx: Ctx, t: dict, desk_eq: float, part: float, bud: float, cap: dict
     base = {"inst": inst_id, "mult": mult, "long": long}
     if len(pos) >= cap["max_pos"]:
         return {**base, "skip": f"уже {len(pos)} открытых позиций — предел {cap['max_pos']}", "final": False}
-    if inst_id in pos:
+    if inst_id in (pos if busy is None else busy):
         return {**base, "skip": BUSY, "final": False}
     if ctx.lead:
         base["copy"] = inst_id in ctx.lead_insts      # not yet a lead instrument → step() adds it before the entry (add_lead)
@@ -1110,7 +1146,7 @@ def decide(ctx: Ctx, t: dict, desk_eq: float, part: float, bud: float, cap: dict
     if not inst and not ctx.lead and usdc_on(ctx.env) and ap.usdt_account(ctx.cl, ctx.env):
         ainst = ctx.inst(alt)                       # no USDT swap of this coin → its USDC-margined swap (22.10)
         if ainst:
-            if alt in pos:
+            if alt in (pos if busy is None else busy):
                 return {**base, "inst": alt, "skip": BUSY, "final": False}
             inst_id, inst = alt, ainst
             base = {**base, "inst": alt, "settle": "USDC"}
@@ -1334,7 +1370,18 @@ def step(env=None, opener=None, desks: list | None = None, now: int | None = Non
                 res["skipped"].append({"id": tid, "inst": t.get("inst") or t.get("coin"), "why": hg})
                 continue
             part = parts.get(dk, bud["usd"] / max(1, len(ds)))
-            dcs = decide(ctx, t, deq, part, bud["usd"], cap, pos, avail, slip, start, now, join_gap(env))
+            mine = dca_insts(env)                     # 02.12: whale copying first — a DCA bot on this instrument gives way now
+            if mine and inst_of(str(t["symbol"]))[0] in mine:
+                try:
+                    from . import okx_dca
+                    if okx_dca.yield_inst(ctx, inst_of(str(t["symbol"]))[0], now, sleep, env):
+                        log({"ev": "dca_yield", "id": tid, "inst": inst_of(str(t["symbol"]))[0]}, log_path)
+                        mine = dca_insts(env)
+                except Exception as e:  # noqa: BLE001
+                    log({"ev": "dca_yield_error", "id": tid, "error": str(e)[:160]}, log_path)
+                pos = ctx.positions(fresh=True)
+            pos_w = {i: p for i, p in pos.items() if i not in mine}
+            dcs = decide(ctx, t, deq, part, bud["usd"], cap, pos_w, avail, slip, start, now, join_gap(env), busy=pos)
             if dcs.get("skip"):
                 res["skipped"].append({"id": tid, "inst": dcs["inst"], "why": dcs["skip"]})
                 if dcs["final"]:

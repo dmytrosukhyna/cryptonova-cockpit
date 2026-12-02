@@ -38,3 +38,34 @@ def test_missing_team_and_community_data_is_no_data_not_zero():
     full = R.build_card(m, {**nul, "developer": {"commits_4w": 100, "stars": 1000}, "community": {"twitter": 1e6, "reddit": None},
                             "age_days": 1000}, {"spot": {}, "perps": []}, True)
     assert full["factors_nodata"] == [] and full["factors"]["team"] > 0 and full["factors"]["community"] > 0
+
+
+def test_bn_load_sym_falls_back_to_daily_when_monthly_missing(monkeypatch):
+    """backlog 339: on 02.12 the November monthly archive was not published yet and the whole month was dropped."""
+    import io, os, sys, time, zipfile, calendar
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts", "research"))
+    import bn_whale_stops as B
+
+    def blob(ts):
+        b = io.BytesIO()
+        with zipfile.ZipFile(b, "w") as z:
+            z.writestr("x.csv", "\n".join(f"{t},1,2,0.5,1.5" for t in ts))
+        return b.getvalue()
+
+    t_nov = calendar.timegm((2026, 11, 10, 0, 0, 0)) * 1000
+    t_oct = calendar.timegm((2026, 10, 10, 0, 0, 0)) * 1000
+    seen = []
+
+    def fake_get(url, tries=3):
+        seen.append(url)
+        if "monthly/klines" in url and "2026-10" in url:
+            return blob([t_oct])
+        if "daily/klines" in url and "2026-11-10" in url:
+            return blob([t_nov])
+        return None                                        # November monthly file not published yet
+
+    monkeypatch.setattr(B, "get", fake_get)
+    monkeypatch.setattr(B.time, "time", lambda: calendar.timegm((2026, 12, 2, 12, 0, 0)))
+    S = B.load_sym("XUSDT", t_oct, calendar.timegm((2026, 11, 12, 0, 0, 0)) * 1000)
+    assert S and t_oct in S["k"] and t_nov in S["k"]
+    assert not any("2026-12" in u or "2026-11-13" in u for u in seen if "daily" in u)

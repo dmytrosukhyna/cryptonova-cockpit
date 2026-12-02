@@ -780,6 +780,18 @@ def dca_carve(b: dict, env=None) -> dict:
     return {**b, "usd": round(max(0.0, float(b["usd"]) - c), 2), "dca_usd": c}
 
 
+DCA_DEFER = "отложено: DCA держит монету в минусе — копия ждёт, пока бот закроется (без неттинга)"
+DCA_DROP = "отложено: DCA держал монету, окно ушло"
+
+
+def _dca_note(env, ev: dict) -> None:
+    try:
+        from . import okx_dca
+        okx_dca.note(env, ev)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def dca_insts(env=None) -> set:
     try:
         from . import okx_dca
@@ -1370,18 +1382,42 @@ def step(env=None, opener=None, desks: list | None = None, now: int | None = Non
                 res["skipped"].append({"id": tid, "inst": t.get("inst") or t.get("coin"), "why": hg})
                 continue
             part = parts.get(dk, bud["usd"] / max(1, len(ds)))
-            mine = dca_insts(env)                     # 02.12: whale copying first — a DCA bot on this instrument gives way now
-            if mine and inst_of(str(t["symbol"]))[0] in mine:
+            # 02.12 20:29 (owner): a DCA bot holds this coin → in profit it gives way (closed ≥ $0 net), at a loss it keeps running
+            # and the copy is deferred until the bot closes; then the usual whale window / hedge gate / day stop decide (never netted)
+            ix = inst_of(str(t["symbol"]))[0]
+            mine = dca_insts(env)
+            dfr = st.setdefault("dca_deferred", {})
+            if ix in mine:
                 try:
                     from . import okx_dca
-                    if okx_dca.yield_inst(ctx, inst_of(str(t["symbol"]))[0], now, sleep, env):
-                        log({"ev": "dca_yield", "id": tid, "inst": inst_of(str(t["symbol"]))[0]}, log_path)
-                        mine = dca_insts(env)
+                    act, info = okx_dca.give_way(ctx, ix, now, sleep, env)
                 except Exception as e:  # noqa: BLE001
-                    log({"ev": "dca_yield_error", "id": tid, "error": str(e)[:160]}, log_path)
+                    act, info = "deferred", {"error": str(e)[:120]}
+                if act == "closed":
+                    ev = {"ev": "dca_closed_for_copy", "id": tid, "inst": ix, **info}
+                    log(ev, log_path)
+                    _dca_note(env, ev)
+                    mine = dca_insts(env)
+                elif act == "deferred":
+                    if tid not in dfr:
+                        dfr[tid] = {"t": now, "inst": ix, **{k: info.get(k) for k in ("px", "avg", "upl")}}
+                        ev = {"ev": "dca_deferred", "id": tid, "inst": ix, "whale_entry": t.get("whale_entry") or t.get("entry"), **info}
+                        log(ev, log_path)
+                        _dca_note(env, ev)
+                    res["skipped"].append({"id": tid, "inst": ix, "why": DCA_DEFER})
+                    continue
                 pos = ctx.positions(fresh=True)
             pos_w = {i: p for i, p in pos.items() if i not in mine}
             dcs = decide(ctx, t, deq, part, bud["usd"], cap, pos_w, avail, slip, start, now, join_gap(env), busy=pos)
+            if tid in dfr and dcs.get("skip") and dcs.get("late"):
+                why = DCA_DROP + " (" + dcs["skip"] + ")"
+                st["skip"][tid] = why
+                ev = {"ev": "dca_deferred_dropped", "id": tid, "inst": ix, "why": why}
+                log(ev, log_path)
+                _dca_note(env, ev)
+                dfr.pop(tid, None)
+                res["skipped"].append({"id": tid, "inst": ix, "why": why})
+                continue
             if dcs.get("skip"):
                 res["skipped"].append({"id": tid, "inst": dcs["inst"], "why": dcs["skip"]})
                 if dcs["final"]:
@@ -1463,6 +1499,12 @@ def step(env=None, opener=None, desks: list | None = None, now: int | None = Non
                 pos = ctx.positions(fresh=True)
                 continue
             res["opened"] += 1
+            if tid in st.get("dca_deferred") or {}:
+                d0 = st["dca_deferred"].pop(tid)
+                ev = {"ev": "dca_deferred_entered", "id": tid, "inst": inst_id, "avg_px": f["avg_px"], "deferred_px": d0.get("px"),
+                      "waited_min": round((now - int(d0.get("t") or now)) / 60_000)}
+                log(ev, log_path)
+                _dca_note(env, ev)
             pos = ctx.positions(fresh=True)
             avail = ctx.avail_usdt()
     if via_used:
@@ -1471,6 +1513,7 @@ def step(env=None, opener=None, desks: list | None = None, now: int | None = Non
         budget(cl, st, env, now)                 # (every 15 min; the first pass on this code moves it to 15 % + own result at once)
     except Exception:  # noqa: BLE001 — never fails the pass
         pass
+    st["dca_deferred"] = {k: v for k, v in (st.get("dca_deferred") or {}).items() if k in want}
     st["last"] = {k: res[k] for k in ("t", "opened", "closed", "reduced", "stops", "gone", "errors")}
     st["last"]["skipped"] = len(res["skipped"])
     # 06.11 (owner: «счёт не копирует новые позиции»): the latest reason per skipped desk trade, published in public_real.json

@@ -33,6 +33,26 @@ KEY = "dca_real_1202"
 BUDGET = 250.0
 N_BOTS, BOT_MARGIN, LEV, TP, K, STEP, MULT = 5, 50.0, 5, 0.006, 5, 0.015, 1.5
 KILL_EQ, KILL_LOSS = 25.0, 250.0
+# 02.12 20:35 (owner): a FIXED working size — realised profit above it is swept (a ledger on the same account: it no longer feeds
+# the bots and returns to the general futures budget); a loss is never refilled from the swept total. Steps 250 → 500 → … ≤ 1000,
+# each only with the owner's explicit yes («working_usd» in the key). Alerts at swept ≥ $250 («DCA вернул свой бюджет») and ≥ $500.
+WORK_STEPS, WORK_CAP = (250.0, 500.0, 750.0, 1000.0), 1000.0
+
+
+def working(ov: dict | None) -> float:
+    w = float(key(ov).get("working_usd") or BUDGET)
+    return min(WORK_CAP, max(BUDGET, w)) if w in WORK_STEPS else BUDGET
+
+
+def ledger(st: dict, w: float) -> dict:
+    """sweep the realised profit above the working size → {"cash" (the sleeve's own money), "swept"}"""
+    swept = float(st.get("swept") or 0.0)
+    cash = w + float(st.get("realized") or 0.0) - swept
+    if cash > w:
+        swept += cash - w
+        cash = w
+    st["swept"], st["cash"] = round(swept, 2), round(cash, 2)
+    return {"cash": cash, "swept": swept}
 SLIP = 0.004
 COINS = ["BTC", "ETH", "SOL", "XRP", "DOGE", "ADA", "LINK", "AVAX", "LTC", "BNB", "DOT", "NEAR", "BCH", "TRX", "SUI", "APT", "ARB", "OP"]
 LOG = "data/okx_dca.jsonl"
@@ -116,7 +136,9 @@ def carve(env=None, ov: dict | None = None) -> float:
     st = load_state(env)
     if not key(ov).get("armed") and not st.get("bots") and not st.get("closed") and not st.get("killed"):
         return 0.0                                    # log mode, nothing ever traded: the whale copies keep their whole budget
-    return round(max(0.0, BUDGET + float(st.get("realized") or 0.0) + float(st.get("upl") or 0.0)), 2)
+    w = working(ov)
+    cash = ledger(dict(st), w)["cash"]
+    return round(max(0.0, cash + float(st.get("upl") or 0.0)), 2)
 
 
 # ── sizing ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -126,7 +148,7 @@ def weights(k: int, m: float = MULT) -> list:
     return [x / s for x in w]
 
 
-def ladder(inst: dict, px: float, long: bool, k: int = K) -> list | None:
+def ladder(inst: dict, px: float, long: bool, k: int = K, margin: float = BOT_MARGIN) -> list | None:
     """[(price, contracts)] for the base order + k safety orders, the whole ladder ≤ BOT_MARGIN of margin at LEV; None = OKX's
     minimum size does not fit even one order at this k"""
     ct, lot, mn = float(inst["ctVal"]), float(inst["lotSz"]), float(inst["minSz"])
@@ -134,17 +156,17 @@ def ladder(inst: dict, px: float, long: bool, k: int = K) -> list | None:
     out = []
     for j, w in enumerate(weights(k)):
         p = px * (1 - s * STEP * j)
-        sz = math.floor(BOT_MARGIN * LEV * w / (ct * p) / lot + 1e-9) * lot
+        sz = math.floor(margin * LEV * w / (ct * p) / lot + 1e-9) * lot
         if sz < mn - 1e-12:
             return None
         out.append((p, round(sz, 10)))
     return out
 
 
-def fit(inst: dict, px: float, long: bool = True) -> tuple[int, list] | None:
+def fit(inst: dict, px: float, long: bool = True, margin: float = BOT_MARGIN) -> tuple[int, list] | None:
     """the largest k ≤ K whose ladder meets the minimum size (5 if it fits)"""
     for k in range(K, -1, -1):
-        L = ladder(inst, px, long, k)
+        L = ladder(inst, px, long, k, margin)
         if L:
             return k, L
     return None
@@ -208,6 +230,27 @@ def _cancel_all(ctx, b: dict) -> None:
 
 
 FOL_RAW: dict = {}
+
+
+MAX_NEW_PER_PASS = 2            # the DCA's API budget: ≤ 2 new ladders (≤ 16 orders) a pass, after the whale pass in the same loop
+
+
+def _rate_limited(e) -> bool:
+    return any(c in str(e) for c in ("50011", "50061", "Too Many Requests"))
+
+
+def whale_reserve(ctx, env, pos: dict) -> float:
+    """the whale budget not yet in use as margin (okx_futures' cached budget minus this sleeve's carve, minus the whale positions'
+    margin) — DCA never takes it"""
+    from . import okx_futures as FU
+    fst = FU.load_state(env)
+    bud = float((fst.get("budget") or {}).get("usd") or 0.0) - carve(env)
+    used = 0.0
+    for m in (fst.get("trades") or {}).values():
+        p = pos.get(m.get("inst"))
+        if p:
+            used += float(p.get("notional") or 0.0) / max(1.0, float(m.get("lev") or 1))
+    return round(max(0.0, bud - used), 2)
 
 
 def followers(ctx) -> int | None:
@@ -298,6 +341,31 @@ def yield_inst(ctx, inst_id: str, now: int, sleep=time.sleep, env=None, log_path
     return True
 
 
+def give_way(ctx, inst_id: str, now: int, sleep=time.sleep, env=None, log_path=None) -> tuple:
+    """02.12 20:29 (owner): the whale desk wants an instrument a DCA bot holds. The bot in profit (open P/L ≥ the round-trip fees, so
+    it closes ≥ $0 net) → closed now, the copy opens as usual («closed»). At a loss → the bot keeps running to its own take profit
+    or liquidation and the whale signal waits («deferred»). Never netted either way. → (action, {px, avg, upl, fees})"""
+    p = ctx.positions(fresh=True).get(inst_id)
+    if not p:
+        return "free", {}
+    fees = round(float(p.get("notional") or 0.0) * 0.001, 4)          # taker in + out on the notional
+    info = {"px": p.get("markPx"), "avg": p.get("avgPx"), "upl": round(float(p.get("upl") or 0.0), 4), "fees": fees}
+    if info["upl"] - fees >= 0:
+        yield_inst(ctx, inst_id, now, sleep, env, log_path)
+        return "closed", info
+    return "deferred", info
+
+
+def note(env, ev: dict) -> None:
+    """an event from the whale side (deferred / entered later / dropped / closed in profit) into the DCA owner status"""
+    st = load_state(env)
+    if not st:
+        return
+    st.setdefault("events", []).append({"t": int(time.time() * 1000), **ev})
+    st["events"] = st["events"][-40:]
+    save_state(st, env)
+
+
 def _finish(ctx, st: dict, inst_id: str, b: dict, now: int, why: str, log_path) -> dict:
     h = _last_hist(ctx, inst_id, int(b.get("opened") or now))
     pnl = float(h.get("realizedPnl") or 0.0) if h else 0.0
@@ -346,7 +414,12 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
     live = armed(ov, st)
     res["mode"] = "real" if live else ("killed" if st.get("killed") else "log")
     cl = cl or FU.connect(env)
-    ctx = FU.Ctx(cl, cl.config(), env)
+    cfg = cl.config()
+    bad = FU.refuse(cfg, cl, env)                     # the same account checks as the whale sleeve (key world, mode, no withdraw)
+    if bad:
+        res["why"] = bad
+        return res
+    ctx = FU.Ctx(cl, cfg, env)
     pos = ctx.positions(fresh=True)
     seq = 0
     # 02.12 20:04 (owner: the same account, «подписчиков нет»): lead instruments only while OKX says 0 copiers; checked hourly.
@@ -390,6 +463,23 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
         elif p["sz"] < float(b.get("sz") or 0) - 1e-12:
             b["sz"] = p["sz"]                         # the take profit partly filled — the rest stays on its order
         b["upl"] = p["upl"]
+        if not b.get("ladder_ok", True) and inst:      # a restart / an error mid-ladder: rebuild it once, never duplicated
+            try:
+                _cancel_all(ctx, b)
+                long = b["side"] == "L"
+                b["so_ids"] = []
+                for j, (p_, s_) in enumerate(b["ladder"][1:], start=1):
+                    if j < int(b.get("filled") or 1):
+                        continue
+                    seq += 1
+                    b["so_ids"].append(_place(ctx, _body(ctx, inst_id, "buy" if long else "sell", "limit", _sz(inst, s_),
+                                                         _cid(now, seq, "s"), _px(inst, p_, not long), long=long)))
+                seq += 1
+                _place_tp(ctx, b, inst, float(p["avgPx"] or b["entry"]), p["sz"], now, seq)
+                b["ladder_ok"] = True
+                log({"ev": "dca_ladder_rebuilt", "inst": inst_id, "so": len(b["so_ids"])}, log_path)
+            except Exception as e:  # noqa: BLE001
+                log({"ev": "dca_order_error", "inst": inst_id, "error": str(e)[:160]}, log_path)
         if b.get("soft") and b.get("tp") and inst:   # the watched take profit (lead instruments)
             last = float((ctx.ticker(inst_id) or {}).get("last") or 0)
             if last and ((b["side"] == "L" and last >= b["tp"]) or (b["side"] == "S" and last <= b["tp"])):
@@ -399,12 +489,39 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
                 res["closed"].append(_finish(ctx, st, inst_id, b, now, "тейк", log_path))
                 continue
 
+    # 1b. isolated, never topped up: a DCA position not isolated, or with more margin than its ladder → an alert (OKX auto-add?)
+    if st["bots"]:
+        try:
+            raw = {x.get("instId"): x for x in ctx.get("/api/v5/account/positions", {"instType": "SWAP"}) or []}
+        except Exception:  # noqa: BLE001
+            raw = {}
+        for inst_id, b in st["bots"].items():
+            x = raw.get(inst_id) or {}
+            mg = float(x.get("margin") or x.get("imr") or 0.0)
+            bad = None
+            if x and str(x.get("mgnMode") or "isolated") != "isolated":
+                bad = f"режим маржи {x.get('mgnMode')} вместо изолированной"
+            elif mg > float(b.get("ladder_usd_total") or BOT_MARGIN) * 1.1 + 1.0:
+                bad = f"маржа {mg:.2f}$ больше лестницы {float(b.get('ladder_usd_total') or BOT_MARGIN):.2f}$ — проверь автопополнение в OKX"
+            if bad and b.get("margin_alert") != bad:
+                b["margin_alert"] = bad
+                st.setdefault("alerts", []).append({"t": now, "text": f"DCA {inst_id}: {bad}"})
+                log({"ev": "dca_margin_alert", "inst": inst_id, "why": bad}, log_path)
+
     # 2. the sleeve kill
     upl = sum(float(b.get("upl") or 0.0) for b in st["bots"].values())
     st["upl"] = round(upl, 2)
-    eq = BUDGET + float(st.get("realized") or 0.0) + upl
-    st["equity"] = round(eq, 2)
-    if not st.get("killed") and (eq <= KILL_EQ or float(st.get("realized") or 0.0) <= -KILL_LOSS):
+    W = working(ov)
+    lg = ledger(st, W)
+    eq = lg["cash"] + upl
+    st["equity"], st["working"] = round(eq, 2), W
+    for lvl, txt in ((250.0, "DCA вернул свой бюджет: выведено в общий баланс ≥ $250"),
+                     (500.0, "DCA вывел ≥ $500 — можно поднять рабочий размер до $500 (только с вашего «да»: working_usd 500 в ключе)")):
+        if lg["swept"] >= lvl and lvl not in (st.get("swept_alerts") or []):
+            st.setdefault("swept_alerts", []).append(lvl)
+            st.setdefault("alerts", []).append({"t": now, "text": txt})
+            log({"ev": "dca_swept_alert", "swept": round(lg["swept"], 2), "level": lvl}, log_path)
+    if not st.get("killed") and (eq <= KILL_EQ or W - lg["cash"] >= KILL_LOSS):
         for inst_id, b in list(st["bots"].items()):
             inst = ctx.inst(inst_id)
             p = ctx.positions(fresh=True).get(inst_id)
@@ -425,9 +542,10 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
     if st.get("last_bar") != bar_t and not st.get("killed"):
         whale = {str(m.get("inst")) for m in (FU.load_state(env).get("trades") or {}).values()}
         fit_rep, fresh_n, seen_n, skips = {}, 0, 0, {}
+        new_n = 0
         for coin in COINS:
             inst_id = f"{coin}-USDT-SWAP"
-            if len(st["bots"]) >= N_BOTS:
+            if len(st["bots"]) >= N_BOTS or new_n >= MAX_NEW_PER_PASS:
                 break
             why = ("бот уже есть" if inst_id in st["bots"] else "монета копий" if inst_id in whale else "есть позиция" if inst_id in pos
                    else "инструмент копирования (lead), подписчики: " + str(st.get("followers"))
@@ -452,22 +570,33 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
             fresh_n += 1
             sig = signal_from(rows)
             px = rows[-1][4] * (1 + SLIP)             # sized at the worst fill the entry allows → the ladder stays ≤ $50 of margin
-            f = fit(inst, px, sig != "S")
+            f = fit(inst, px, sig != "S", W / N_BOTS)
             fit_rep[coin] = {"k": f[0], "ladder_usd": ladder_usd(inst, f[1])} if f else None
             if not sig or not f:
                 continue
-            k, L = f[0], ladder(inst, px, sig == "L", f[0])
+            k, L = f[0], ladder(inst, px, sig == "L", f[0], W / N_BOTS)
             plan = {"inst": inst_id, "side": sig, "k": k, "ladder": [[round(p, 8), s] for p, s in L], "ladder_usd": ladder_usd(inst, L),
                     "margin_usd": round(sum(ladder_usd(inst, L)), 2)}
             if not live:
                 log({"ev": "dca_dry_open", **plan}, log_path)
                 res["opened"].append({**plan, "dry": True})
                 continue
+            # the sleeve's own line: every open ladder (whole, filled or not) + this one ≤ the sleeve equity ($250 + its P/L)
+            committed = sum(float(x.get("ladder_usd_total") or W / N_BOTS) for x in st["bots"].values())
+            if committed + plan["margin_usd"] > eq + 1e-6:
+                skips[coin] = f"лимит рукава: занято {committed:.0f}$ из {eq:.0f}$"
+                continue
+            # the whale copies keep their margin: free USDT after this whole ladder ≥ the whale budget not yet in use
+            res_w = whale_reserve(ctx, env, pos)
+            avail = ctx.avail_usdt()
+            if avail - plan["margin_usd"] < res_w:
+                skips[coin] = f"резерв копий: свободно {avail:.0f}$, нужно оставить {res_w:.0f}$"
+                continue
             long = sig == "L"
             tk = ctx.ticker(inst_id) or {}
             bid = float(tk.get("bidPx") or tk.get("last") or px)
             ask = float(tk.get("askPx") or tk.get("last") or px)
-            f = fit(inst, max(ask, bid) * (1 + SLIP), long)          # the live price, the worst fill
+            f = fit(inst, max(ask, bid) * (1 + SLIP), long, W / N_BOTS)          # the live price, the worst fill
             if not f:
                 continue
             k, L = f
@@ -484,7 +613,9 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
                 log({"ev": "dca_not_filled", "inst": inst_id}, log_path)
                 continue
             avg = ent["avg_px"] or px
+            new_n += 1
             b = {"inst": inst_id, "side": sig, "opened": now, "entry": avg, "k": k, "sz": ent["filled"], "filled": 1, "so_ids": [],
+                 "ladder_usd_total": plan["margin_usd"], "ladder_ok": False,
                  "soft": _soft(ctx, inst_id),
                  "ladder": [[round(avg * (1 - (1 if long else -1) * STEP * j), 8), s] for j, (_, s) in enumerate(L)]}
             st["bots"][inst_id] = b
@@ -496,8 +627,11 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
                                                          _cid(now, seq, "s"), _px(inst, p_, not long), long=long)))
                 seq += 1
                 _place_tp(ctx, b, inst, avg, ent["filled"], now, seq)
+                b["ladder_ok"] = True
             except Exception as e:  # noqa: BLE001
                 log({"ev": "dca_order_error", "inst": inst_id, "error": str(e)[:160]}, log_path)
+                if _rate_limited(e):
+                    break
             ev = {"ev": "dca_open", "inst": inst_id, "side": sig, "sz": ent["filled"], "avg": avg, "k": k, "tp": b.get("tp"),
                   "ladder_usd": plan["ladder_usd"], "margin_usd": plan["margin_usd"]}
             log(ev, log_path)
@@ -513,7 +647,9 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
     day = time.strftime("%Y-%m-%d", time.gmtime(now / 1000))
     cl_ = st.get("closed") or []
     wins = sum(1 for c in cl_ if c["pnl"] > 0)
-    line = {"day": day, "trades": len(cl_), "win_pct": round(wins / len(cl_) * 100, 1) if cl_ else None,
+    line = {"day": day, "working": st.get("working"), "swept": st.get("swept"),
+            "returned_pct": round(float(st.get("swept") or 0.0) / BUDGET * 100, 1),
+            "trades": len(cl_), "win_pct": round(wins / len(cl_) * 100, 1) if cl_ else None,
             "closed_usd": round(sum(c["pnl"] for c in cl_), 2), "equity": st.get("equity"), "open": len(st["bots"]), "upl": st.get("upl")}
     if st.get("day") != day:
         log({"ev": "dca_day", **line}, log_path)
@@ -526,14 +662,16 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
 
 def write_status(st: dict, ov: dict, env=None, mode=None) -> None:
     doc = {"t": int(time.time() * 1000), "mode": mode, "key": {k: v for k, v in key(ov).items() if k in ("armed", "date", "reason", "budget")},
-           "budget": BUDGET, "rules": {"bots": N_BOTS, "bot_margin": BOT_MARGIN, "lev": LEV, "tp": TP, "k": K, "step": STEP, "mult": MULT,
+           "budget": BUDGET, "working": st.get("working"), "swept": st.get("swept"), "cash": st.get("cash"),
+           "returned_ru": f"бюджет возвращён: {float(st.get('swept') or 0.0) / BUDGET * 100:.0f}%",
+           "rules": {"bots": N_BOTS, "bot_margin": BOT_MARGIN, "lev": LEV, "tp": TP, "k": K, "step": STEP, "mult": MULT,
                                        "kill_equity": KILL_EQ, "kill_loss": KILL_LOSS},
            "line": st.get("line"), "equity": st.get("equity"), "realized": st.get("realized"), "upl": st.get("upl"),
            "killed": st.get("killed"), "fit": st.get("fit"), "skips": st.get("skips"), "lead": st.get("lead"),
            "followers": st.get("followers"), "followers_t": st.get("fol_t"), "followers_raw": st.get("fol_raw"), "followers_pause": st.get("fol_pause"), "alerts": (st.get("alerts") or [])[-10:],
            "bots": [{"inst": i, "side": b["side"], "entry": b.get("entry"), "k": b.get("k"), "filled": b.get("filled"), "tp": b.get("tp"),
                      "upl": b.get("upl"), "ladder": b.get("ladder")} for i, b in (st.get("bots") or {}).items()],
-           "closed": (st.get("closed") or [])[-20:][::-1]}
+           "closed": (st.get("closed") or [])[-20:][::-1], "events": (st.get("events") or [])[-15:][::-1]}
     p = status_path(env)
     try:
         os.makedirs(os.path.dirname(p) or ".", exist_ok=True)

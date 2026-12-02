@@ -28,7 +28,7 @@ class RestingFake(F.FakeOkx):
 
 def _setup(armed=True, whale=None, **kw):
     tmp = tempfile.mkdtemp()
-    e = F.env(tmp, OKX_DCA_STATE=os.path.join(tmp, "dca.json"), CNQ_DATA_DIR=tmp, CNQ_LIVE_TRADING="yes")
+    e = F.env(tmp, OKX_DCA_STATE=os.path.join(tmp, "dca.json"), CNQ_DATA_DIR=tmp)
     ov = {"dca_real_1202": {"armed": armed, "date": "2026-12-02", "reason": "владелец 02.12 16:59", "budget": 250}}
     json.dump(ov, open(e["CNQ_OWNER_OVERRIDES"], "w"))
     if whale:
@@ -187,3 +187,142 @@ def test_followers_appear_pause_new_bots_and_alert_until_the_owner_resumes():
         assert D.load_state(e)["fol_pause"]                                               # stays until the owner says so
     finally:
         D.followers = orig
+
+
+# ── 02.12 20:29 (owner): a whale copy on a coin a DCA bot holds ─────────────────────────────────────────────────────────────
+class UplFake(RestingFake):
+    upl = {}
+
+    def __call__(self, method, url, headers, body):
+        import urllib.parse
+        r = super().__call__(method, url, headers, body)
+        if urllib.parse.urlsplit(url).path == "/api/v5/account/positions":
+            for p in r["data"]:
+                p["upl"] = str(self.upl.get(p["instId"], 0.0))
+        return r
+
+
+def _whale_case(upl):
+    from cnq.execution import okx_dca as D, okx_autopilot as ap
+    e, ov, _, _, tmp = _setup(armed=True)
+    fk = UplFake(balances={"USDT": 100000.0})
+    fk.upl = {"SOL-USDT-SWAP": upl}
+    fk.pos["SOL-USDT-SWAP"] = 0.5                                                          # the DCA bot's long, 0.5 SOL contracts
+    D.save_state({"bots": {"SOL-USDT-SWAP": {"inst": "SOL-USDT-SWAP", "side": "L", "opened": F.NOW - 3_600_000, "entry": 200.0, "sz": 0.5,
+                                             "filled": 1, "ladder": [[200.0, 0.5]], "so_ids": []}}, "realized": 0.0}, e)
+    t = F.trade("W1", "SOL", entry=200.0, stop=190.0, tp=230.0, risk=50.0)
+    t.update({"copy_lev": 5, "whale_entry": 200.0})
+    cl = ap.connect(e, fk, {}, F.nosleep)
+    return e, fk, t, cl, tmp
+
+
+def test_dca_in_profit_gives_way_and_the_copy_opens():
+    from cnq.execution import okx_dca as D, okx_futures as FU
+    e, fk, t, cl, tmp = _whale_case(upl=5.0)
+    r = FU.step(e, desks=F.desks(t), now=F.NOW, sleep=F.nosleep, cl=cl, log_path=os.path.join(tmp, "f"))
+    assert r["opened"] == 1 and not D.load_state(e)["bots"]
+    ev = [json.loads(x) for x in open(os.path.join(tmp, "f"))]
+    assert any(x["ev"] == "dca_closed_for_copy" and x["upl"] == 5.0 for x in ev)
+    assert D.load_state(e)["events"][-1]["ev"] == "dca_closed_for_copy"
+
+
+def test_dca_at_a_loss_keeps_running_and_the_copy_is_deferred_never_netted():
+    from cnq.execution import okx_dca as D, okx_futures as FU
+    e, fk, t, cl, tmp = _whale_case(upl=-3.0)
+    n = len(fk.orders)
+    r = FU.step(e, desks=F.desks(t), now=F.NOW, sleep=F.nosleep, cl=cl, log_path=os.path.join(tmp, "f"))
+    assert r["opened"] == 0 and any(x["why"] == FU.DCA_DEFER for x in r["skipped"]) and len(fk.orders) == n
+    assert "SOL-USDT-SWAP" in D.load_state(e)["bots"] and fk.pos["SOL-USDT-SWAP"] == 0.5
+    assert "bal:W1" in FU.load_state(e)["dca_deferred"] and D.load_state(e)["events"][-1]["ev"] == "dca_deferred"
+
+
+def test_deferred_copy_enters_after_the_bot_closes_while_in_the_window():
+    from cnq.execution import okx_dca as D, okx_futures as FU
+    e, fk, t, cl, tmp = _whale_case(upl=-3.0)
+    FU.step(e, desks=F.desks(t), now=F.NOW, sleep=F.nosleep, cl=cl, log_path=os.path.join(tmp, "f"))
+    fk.pos.pop("SOL-USDT-SWAP")                                                            # the bot reached its take profit
+    D.save_state({**D.load_state(e), "bots": {}}, e)
+    r = FU.step(e, desks=F.desks(t), now=F.NOW + 60_000, sleep=F.nosleep, cl=cl, log_path=os.path.join(tmp, "f"))
+    assert r["opened"] == 1 and "bal:W1" not in FU.load_state(e)["dca_deferred"]
+    assert D.load_state(e)["events"][-1]["ev"] == "dca_deferred_entered"
+
+
+def test_deferred_copy_is_dropped_when_the_window_is_gone():
+    from cnq.execution import okx_dca as D, okx_futures as FU
+    e, fk, t, cl, tmp = _whale_case(upl=-3.0)
+    FU.step(e, desks=F.desks(t), now=F.NOW, sleep=F.nosleep, cl=cl, log_path=os.path.join(tmp, "f"))
+    fk.pos.pop("SOL-USDT-SWAP")
+    D.save_state({**D.load_state(e), "bots": {}}, e)
+    F.PX["SOL"] = 210.0                                                                    # +5 % past the whale's entry
+    try:
+        r = FU.step(e, desks=F.desks(t), now=F.NOW + 60_000, sleep=F.nosleep, cl=cl, log_path=os.path.join(tmp, "f"))
+    finally:
+        F.PX["SOL"] = 200.0
+    st = FU.load_state(e)
+    assert r["opened"] == 0 and st["skip"]["bal:W1"].startswith(FU.DCA_DROP) and "bal:W1" not in st["dca_deferred"]
+    assert D.load_state(e)["events"][-1]["ev"] == "dca_deferred_dropped"
+
+
+def test_restart_mid_ladder_rebuilds_once_without_duplicates():
+    from cnq.execution import okx_dca as D
+    e, ov, fk, cl, tmp = _setup(armed=True)
+    now = F.NOW
+    cf = lambda i: _rows(now, 0.06 if i.startswith("SOL") else None, F.PX.get(i.split("-")[0], 1.0))  # noqa: E731
+    D.step(e, cl=cl, now=now, ov=ov, sleep=F.nosleep, log_path=os.path.join(tmp, "l"), candles_fn=cf)
+    st = D.load_state(e)
+    st["bots"]["SOL-USDT-SWAP"]["ladder_ok"] = False                                       # as if the process died mid-ladder
+    D.save_state(st, e)
+    D.step(e, cl=cl, now=now + 60_000, ov=ov, sleep=F.nosleep, log_path=os.path.join(tmp, "l"), candles_fn=lambda i: [])
+    sol = [o for o in fk.pend if o["instId"] == "SOL-USDT-SWAP"]
+    assert len([o for o in sol if o["reduceOnly"] == "false"]) == 5 and D.load_state(e)["bots"]["SOL-USDT-SWAP"]["ladder_ok"]
+    D.step(e, cl=cl, now=now + 120_000, ov=ov, sleep=F.nosleep, log_path=os.path.join(tmp, "l"), candles_fn=lambda i: [])
+    assert len([o for o in fk.pend if o["instId"] == "SOL-USDT-SWAP" and o["reduceOnly"] == "false"]) == 5
+
+
+def test_whale_reserve_and_sleeve_line_block_new_bots():
+    from cnq.execution import okx_dca as D
+    e, ov, fk, cl, tmp = _setup(armed=True, balances={"USDT": 300.0})
+    json.dump({"budget": {"usd": 564.0, "how": "own", "t": F.NOW}, "trades": {}}, open(e["OKX_FUT_STATE"], "w"))
+    now = F.NOW
+    cf = lambda i: _rows(now, 0.06 if i.startswith("SOL") else None, F.PX.get(i.split("-")[0], 1.0))  # noqa: E731
+    r = D.step(e, cl=cl, now=now, ov=ov, sleep=F.nosleep, log_path=os.path.join(tmp, "l"), candles_fn=cf)
+    st = D.load_state(e)
+    assert not r["opened"] and st["skips"]["SOL"].startswith("резерв копий")               # $300 free < $314 reserve + ladder
+    e2, ov2, fk2, cl2, tmp2 = _setup(armed=True)
+    cs = ("BTC", "ETH", "XRP", "LINK")
+    for c in cs:
+        fk2.pos[f"{c}-USDT-SWAP"] = 1.0
+    st2 = {"bots": {f"{c}-USDT-SWAP": {"inst": f"{c}-USDT-SWAP", "side": "L", "ladder_usd_total": 50.0, "sz": 1.0, "entry": F.PX[c],
+                                       "ladder": [[F.PX[c], 1.0]], "ladder_ok": True} for c in cs}, "realized": -60.0}
+    D.save_state(st2, e2)
+    D.step(e2, cl=cl2, now=now, ov=ov2, sleep=F.nosleep, log_path=os.path.join(tmp2, "l"), candles_fn=cf)
+    assert D.load_state(e2)["skips"]["SOL"].startswith("лимит рукава")                     # 4 × $50 + $50 > $190 left
+
+
+def test_dca_losses_never_reach_the_whale_day_stop():
+    from cnq.execution import okx_dca as D, okx_futures as FU
+    e, ov, fk, cl, tmp = _setup(armed=True)
+    D.save_state({"bots": {"SOL-USDT-SWAP": {"inst": "SOL-USDT-SWAP", "side": "L", "opened": F.NOW - 1000}},
+                  "closed": [{"inst": "ETH-USDT-SWAP", "opened": F.NOW - 50_000, "closed": F.NOW - 10_000}]}, e)
+    fk.pos["SOL-USDT-SWAP"] = 1.0
+    fk.hist = [{"instId": "ETH-USDT-SWAP", "realizedPnl": "-40", "uTime": str(F.NOW - 10_000), "cTime": str(F.NOW - 50_000)}]
+    ctx = FU.Ctx(cl, cl.config(), e)
+    assert FU.day_pnl(ctx, F.NOW) == 0.0 and FU.week_pnl(ctx, F.NOW) == 0.0
+
+
+def test_fixed_working_size_sweeps_profit_never_refills_and_alerts():
+    from cnq.execution import okx_dca as D
+    st = {"realized": 300.0}
+    assert D.ledger(st, 250.0) == {"cash": 250.0, "swept": 300.0}
+    st["realized"] = 200.0                                                                 # a $100 loss after the sweep
+    assert D.ledger(st, 250.0) == {"cash": 150.0, "swept": 300.0}                          # not refilled from the swept total
+    assert D.working({}) == 250.0 and D.working({"dca_real_1202": {"working_usd": 500}}) == 500.0
+    assert D.working({"dca_real_1202": {"working_usd": 5000}}) == 250.0                    # not a step → the base size
+    e, ov, fk, cl, tmp = _setup(armed=True)
+    D.save_state({"bots": {}, "realized": 520.0}, e)
+    D.step(e, cl=cl, now=F.NOW, ov=ov, sleep=F.nosleep, log_path=os.path.join(tmp, "l"), candles_fn=lambda i: [])
+    s = D.load_state(e)
+    assert s["swept"] == 520.0 and s["cash"] == 250.0 and s["swept_alerts"] == [250.0, 500.0]
+    assert "вернул свой бюджет" in s["alerts"][0]["text"] and D.carve(e, ov) == 250.0
+    doc = json.load(open(os.path.join(tmp, "dca_real.json")))
+    assert doc["returned_ru"] == "бюджет возвращён: 208%" and doc["line"]["working"] == 250.0

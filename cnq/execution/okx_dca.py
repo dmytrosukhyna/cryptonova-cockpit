@@ -282,6 +282,18 @@ def followers(ctx) -> int | None:
             return len(lst)
     except Exception as e:  # noqa: BLE001
         FOL_RAW["copy_traders_error"] = type(e).__name__ + ": " + str(e)[:80]
+    try:                                              # the public list of this lead trader's copiers (no allowlist needed)
+        if not code:
+            raise ValueError("нет uniqueCode")
+        d = ctx.get("/api/v5/copytrading/public-copy-traders", {"instType": "SWAP", "uniqueCode": code, "limit": "100"}, signed=False) or []
+        c0 = d[0] if isinstance(d, list) and d else d if isinstance(d, dict) else {}
+        FOL_RAW["public_keys"] = sorted(c0.keys())[:12]
+        lst = c0.get("copyTraders")
+        if isinstance(lst, list):
+            FOL_RAW["public_n"] = len(lst)
+            return len(lst)
+    except Exception as e:  # noqa: BLE001
+        FOL_RAW["public_error"] = type(e).__name__ + ": " + str(e)[:80]
     return None
 
 

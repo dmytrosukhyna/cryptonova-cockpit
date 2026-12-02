@@ -352,15 +352,19 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
     bar_t = now // BAR * BAR - BAR
     if st.get("last_bar") != bar_t and not st.get("killed"):
         whale = {str(m.get("inst")) for m in (FU.load_state(env).get("trades") or {}).values()}
-        fit_rep, fresh_n, seen_n = {}, 0, 0
+        fit_rep, fresh_n, seen_n, skips = {}, 0, 0, {}
         for coin in COINS:
             inst_id = f"{coin}-USDT-SWAP"
             if len(st["bots"]) >= N_BOTS:
                 break
-            if inst_id in st["bots"] or inst_id in whale or inst_id in pos or (ctx.lead and inst_id in ctx.lead_insts):
+            why = ("бот уже есть" if inst_id in st["bots"] else "монета копий" if inst_id in whale else "есть позиция" if inst_id in pos
+                   else "инструмент копирования (lead)" if (ctx.lead and inst_id in ctx.lead_insts) else None)
+            if why:
+                skips[coin] = why
                 continue
             inst = ctx.inst(inst_id)
             if not inst:
+                skips[coin] = "нет свопа"
                 continue
             try:
                 rows = (candles_fn or (lambda i: candles(ctx, i)))(inst_id)
@@ -370,6 +374,7 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
                 continue
             seen_n += 1
             if rows[-1][0] != bar_t:                  # OKX has not confirmed the bar yet — this coin waits for the next pass
+                skips[coin] = "свеча ещё не закрыта"
                 continue
             fresh_n += 1
             sig = signal_from(rows)
@@ -425,6 +430,8 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
             res["opened"].append(ev)
             pos = ctx.positions(fresh=True)
         st["fit"] = fit_rep or st.get("fit")
+        st["skips"] = skips
+        st["lead"] = bool(ctx.lead)
         if seen_n and fresh_n * 2 >= seen_n:
             st["last_bar"] = bar_t
 
@@ -448,7 +455,7 @@ def write_status(st: dict, ov: dict, env=None, mode=None) -> None:
            "budget": BUDGET, "rules": {"bots": N_BOTS, "bot_margin": BOT_MARGIN, "lev": LEV, "tp": TP, "k": K, "step": STEP, "mult": MULT,
                                        "kill_equity": KILL_EQ, "kill_loss": KILL_LOSS},
            "line": st.get("line"), "equity": st.get("equity"), "realized": st.get("realized"), "upl": st.get("upl"),
-           "killed": st.get("killed"), "fit": st.get("fit"), "alerts": (st.get("alerts") or [])[-10:],
+           "killed": st.get("killed"), "fit": st.get("fit"), "skips": st.get("skips"), "lead": st.get("lead"), "alerts": (st.get("alerts") or [])[-10:],
            "bots": [{"inst": i, "side": b["side"], "entry": b.get("entry"), "k": b.get("k"), "filled": b.get("filled"), "tp": b.get("tp"),
                      "upl": b.get("upl"), "ladder": b.get("ladder")} for i, b in (st.get("bots") or {}).items()],
            "closed": (st.get("closed") or [])[-20:][::-1]}

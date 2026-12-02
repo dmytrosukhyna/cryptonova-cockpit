@@ -392,6 +392,8 @@ class Api:
                 res["dca_real"]["bots"] = [[b.get("inst"), b.get("side"), b.get("filled"), b.get("upl")] for b in d_.get("bots") or []]
                 res["dca_real"]["fit"] = {c: (v or {}).get("k") for c, v in (d_.get("fit") or {}).items()}
                 res["dca_real"]["alerts"] = (d_.get("alerts") or [])[-3:]
+                res["dca_real"]["skips"] = d_.get("skips")
+                res["dca_real"]["lead"] = d_.get("lead")
         except Exception:  # noqa: BLE001
             pass
         ds_ = getattr(self, "dca_safe", None)

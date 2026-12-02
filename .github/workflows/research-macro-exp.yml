@@ -21,6 +21,8 @@ jobs:
         run: python scripts/research/macro_expectations.py report macro.json 2
       - name: report rumour / next / edges / key cells
         run: python scripts/research/macro_expectations.py report macro.json 3
+      - name: report the next FOMC's cells
+        run: python scripts/research/macro_expectations.py report macro.json 4
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: macro-exp, path: macro.json }

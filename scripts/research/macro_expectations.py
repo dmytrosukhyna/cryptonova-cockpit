@@ -532,6 +532,16 @@ def report(path, part):
         txt = "%0A".join(rows)
         for j in range(0, min(len(txt), 4 * 3900), 3900):
             out.append((f"macro key cells {j // 3900 + 1}", txt[j:j + 3900]))
+    if part == 4:                                       # the cells the next FOMC falls into (an expected hike, the hiking regime)
+        sel = [c for c in d["cells"] if c["cell"] in ("FOMC action=hike", "FOMC regime=hiking", "FOMC hike+inline", "FOMC hike+hawkish",
+                                                      "FOMC hike+dovish", "NFP all", "CPI all")
+               and c["k"].split(":")[0] in ("BTC", "ETH", "ES", "NQ", "GOLD", "DXY")]
+        rows = [f"{c['cell']} {c['k']} n{c['n']} mean {c.get('mean')}% med {c.get('median')}% hit {c.get('hit')} t {c.get('t')}"
+                + (" (anecdotal)" if c["anecdotal"] else "") + (f" | H1 {c['h1'].get('mean')} H2 {c['h2'].get('mean')}" if "h1" in c else "")
+                for c in sel]
+        txt = "%0A".join(rows)
+        for j in range(0, min(len(txt), 10 * 3900), 3900):
+            out.append((f"macro next-cells {j // 3900 + 1}", txt[j:j + 3900]))
     for title, msg in out[:10]:
         print(f"::notice title={title}::{msg}", flush=True)
 

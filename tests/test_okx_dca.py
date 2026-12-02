@@ -146,3 +146,44 @@ def test_no_key_does_nothing_and_never_reads_the_desk_allow_list():
     r = D.step({}, cl=object(), now=F.NOW, ov={})
     assert r["why"] and r["mode"] is None
     assert "OKX_FUT_ALLOW_DESKS" not in inspect.getsource(D).split('"""', 2)[2]
+
+
+def test_lead_account_zero_followers_allows_lead_coins_soft_tp_closes_through_subpositions():
+    from cnq.execution import okx_dca as D
+    e, ov, fk, cl, tmp = _setup(armed=True, role="1", lead_insts=["SOL-USDT-SWAP", "ETH-USDT-SWAP"])
+    now = F.NOW
+    lp = os.path.join(tmp, "l")
+    cf = lambda i: _rows(now, 0.06 if i.startswith("SOL") else None, F.PX.get(i.split("-")[0], 1.0))  # noqa: E731
+    r = D.step(e, cl=cl, now=now, ov=ov, sleep=F.nosleep, log_path=lp, candles_fn=cf)
+    st = D.load_state(e)
+    assert st["followers"] == 0 and [o["inst"] for o in r["opened"]] == ["SOL-USDT-SWAP"]
+    b = st["bots"]["SOL-USDT-SWAP"]
+    assert b["soft"] and not [o for o in fk.orders if o.get("reduceOnly")]                # no TP order: watched instead
+    F.PX["SOL"] = b["tp"] * 1.001
+    try:
+        fk.hist = [{"instId": "SOL-USDT-SWAP", "type": "2", "realizedPnl": "0.4", "uTime": str(now + 70_000), "cTime": str(now)}]
+        r = D.step(e, cl=cl, now=now + 60_000, ov=ov, sleep=F.nosleep, log_path=lp, candles_fn=lambda i: [])
+    finally:
+        F.PX["SOL"] = 200.0
+    assert r["closed"][0]["why"] == "тейк" and any(c[0] == "close" for c in fk.lead_calls) and not D.load_state(e)["bots"]
+
+
+def test_followers_appear_pause_new_bots_and_alert_until_the_owner_resumes():
+    from cnq.execution import okx_dca as D
+    e, ov, fk, cl, tmp = _setup(armed=True, role="1", lead_insts=["SOL-USDT-SWAP"])
+    now = F.NOW
+    cf = lambda i: _rows(now, 0.06 if i.startswith("SOL") else None, F.PX.get(i.split("-")[0], 1.0))  # noqa: E731
+    orig = D.followers
+    D.followers = lambda ctx: 3
+    try:
+        r = D.step(e, cl=cl, now=now, ov=ov, sleep=F.nosleep, log_path=os.path.join(tmp, "l"), candles_fn=cf)
+        st = D.load_state(e)
+        assert st["fol_pause"]["n"] == 3 and "подписчики" in st["alerts"][-1]["text"]
+        assert "SOL-USDT-SWAP" not in [o["inst"] for o in r["opened"]]
+        D.followers = lambda ctx: None                                                    # unknown → still no lead coins
+        st["fol_t"] = 0
+        D.save_state(st, e)
+        D.step(e, cl=cl, now=now + 3_700_000, ov=ov, sleep=F.nosleep, log_path=os.path.join(tmp, "l"), candles_fn=cf)
+        assert D.load_state(e)["fol_pause"]                                               # stays until the owner says so
+    finally:
+        D.followers = orig

@@ -207,11 +207,35 @@ def _cancel_all(ctx, b: dict) -> None:
         pass
 
 
+def followers(ctx) -> int | None:
+    """the lead account's current copiers on swaps (OKX /api/v5/copytrading/config → details SWAP copyTraderNum); None = unknown"""
+    try:
+        d = ctx.get("/api/v5/copytrading/config", {}) or []
+    except Exception:  # noqa: BLE001
+        return None
+    c0 = d[0] if isinstance(d, list) and d else d if isinstance(d, dict) else {}
+    for x in c0.get("details") or []:
+        if str(x.get("instType") or "").upper() == "SWAP":
+            try:
+                return int(float(x.get("copyTraderNum")))
+            except (TypeError, ValueError):
+                return None
+    return None
+
+
+def _soft(ctx, inst_id: str) -> bool:
+    """a lead instrument: the take profit is watched every minute and closed at market through the lead sub-positions"""
+    return bool(ctx.lead and inst_id in ctx.lead_insts)
+
+
 def _place_tp(ctx, b: dict, inst: dict, avg: float, sz: float, now: int, seq: int) -> None:
     long = b["side"] == "L"
     _cancel(ctx, b["inst"], b.get("tp_id"))
     tp = avg * (1 + TP) if long else avg * (1 - TP)
     b["tp"] = float(_px(inst, tp, long))
+    if b.get("soft"):
+        b["tp_id"], b["tp_sz"] = None, sz
+        return
     b["tp_id"] = _place(ctx, _body(ctx, b["inst"], "sell" if long else "buy", "limit", _sz(inst, sz), _cid(now, seq, "t"),
                                    _px(inst, tp, long), reduce=True, long=long))
     b["tp_sz"] = sz
@@ -220,6 +244,13 @@ def _place_tp(ctx, b: dict, inst: dict, avg: float, sz: float, now: int, seq: in
 def _close_market(ctx, b: dict, sz: float, inst: dict, now: int, seq: int, sleep) -> dict:
     from . import okx_futures as FU
     long = b["side"] == "L"
+    if ctx.lead:                                      # lead sub-positions close through the copy-trading endpoint (whole)
+        subs = ctx.subs(b["inst"])
+        for x in subs:
+            ctx.post("/api/v5/copytrading/close-subposition", {"instType": "SWAP", "subPosId": x["subPosId"], "ordType": "market"})
+        if subs:
+            ctx.forget(b["inst"])
+            return {"filled": sz, "lead_subs": len(subs)}
     return FU.fill(ctx, _body(ctx, b["inst"], "sell" if long else "buy", "market", _sz(inst, sz), _cid(now, seq, "c"), reduce=True, long=long),
                    sleep)
 
@@ -302,6 +333,21 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
     ctx = FU.Ctx(cl, cl.config(), env)
     pos = ctx.positions(fresh=True)
     seq = 0
+    # 02.12 20:04 (owner: the same account, «подписчиков нет»): lead instruments only while OKX says 0 copiers; checked hourly.
+    # Copiers > 0 → no new bots (open ones finish), an alert, paused until the owner's key carries "resume_followers" after it.
+    lead_ok = False
+    if ctx.lead:
+        if now - int(st.get("fol_t") or 0) >= 3_600_000 or st.get("followers") is None:
+            n_ = followers(ctx)
+            st["followers"], st["fol_t"] = n_, now
+            log({"ev": "dca_followers", "n": n_}, log_path)
+            if n_ and not st.get("fol_pause"):
+                st["fol_pause"] = {"t": now, "n": n_}
+                st.setdefault("alerts", []).append({"t": now, "text": f"DCA: у счёта появились подписчики ({n_}) — новые боты DCA на паузе, "
+                                                                     "открытые доводятся до конца; нужен ответ владельца"})
+        if st.get("fol_pause") and O._ms(k_.get("resume_followers")) > int(st["fol_pause"]["t"]):
+            st.pop("fol_pause", None)
+        lead_ok = st.get("followers") == 0 and not st.get("fol_pause")
 
     # 1. the bots: gone (take profit / liquidation) or a safety order filled → a new take profit
     for inst_id, b in list(st["bots"].items()):
@@ -328,6 +374,14 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
         elif p["sz"] < float(b.get("sz") or 0) - 1e-12:
             b["sz"] = p["sz"]                         # the take profit partly filled — the rest stays on its order
         b["upl"] = p["upl"]
+        if b.get("soft") and b.get("tp") and inst:   # the watched take profit (lead instruments)
+            last = float((ctx.ticker(inst_id) or {}).get("last") or 0)
+            if last and ((b["side"] == "L" and last >= b["tp"]) or (b["side"] == "S" and last <= b["tp"])):
+                seq += 1
+                _cancel_all(ctx, b)
+                _close_market(ctx, b, p["sz"], inst, now, seq, sleep)
+                res["closed"].append(_finish(ctx, st, inst_id, b, now, "тейк", log_path))
+                continue
 
     # 2. the sleeve kill
     upl = sum(float(b.get("upl") or 0.0) for b in st["bots"].values())
@@ -360,7 +414,8 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
             if len(st["bots"]) >= N_BOTS:
                 break
             why = ("бот уже есть" if inst_id in st["bots"] else "монета копий" if inst_id in whale else "есть позиция" if inst_id in pos
-                   else "инструмент копирования (lead)" if (ctx.lead and inst_id in ctx.lead_insts) else None)
+                   else "инструмент копирования (lead), подписчики: " + str(st.get("followers"))
+                   if (ctx.lead and inst_id in ctx.lead_insts and not lead_ok) else None)
             if why:
                 skips[coin] = why
                 continue
@@ -414,6 +469,7 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
                 continue
             avg = ent["avg_px"] or px
             b = {"inst": inst_id, "side": sig, "opened": now, "entry": avg, "k": k, "sz": ent["filled"], "filled": 1, "so_ids": [],
+                 "soft": _soft(ctx, inst_id),
                  "ladder": [[round(avg * (1 - (1 if long else -1) * STEP * j), 8), s] for j, (_, s) in enumerate(L)]}
             st["bots"][inst_id] = b
             save_state(st, env)                       # the position exists now — never lose it to a crash below
@@ -457,7 +513,8 @@ def write_status(st: dict, ov: dict, env=None, mode=None) -> None:
            "budget": BUDGET, "rules": {"bots": N_BOTS, "bot_margin": BOT_MARGIN, "lev": LEV, "tp": TP, "k": K, "step": STEP, "mult": MULT,
                                        "kill_equity": KILL_EQ, "kill_loss": KILL_LOSS},
            "line": st.get("line"), "equity": st.get("equity"), "realized": st.get("realized"), "upl": st.get("upl"),
-           "killed": st.get("killed"), "fit": st.get("fit"), "skips": st.get("skips"), "lead": st.get("lead"), "alerts": (st.get("alerts") or [])[-10:],
+           "killed": st.get("killed"), "fit": st.get("fit"), "skips": st.get("skips"), "lead": st.get("lead"),
+           "followers": st.get("followers"), "followers_t": st.get("fol_t"), "followers_pause": st.get("fol_pause"), "alerts": (st.get("alerts") or [])[-10:],
            "bots": [{"inst": i, "side": b["side"], "entry": b.get("entry"), "k": b.get("k"), "filled": b.get("filled"), "tp": b.get("tp"),
                      "upl": b.get("upl"), "ladder": b.get("ladder")} for i, b in (st.get("bots") or {}).items()],
            "closed": (st.get("closed") or [])[-20:][::-1]}

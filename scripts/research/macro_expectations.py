@@ -76,9 +76,9 @@ def et_to_utc(d, hhmm):
 
 
 def get(url, binary=False):
-    for k in range(4):
+    for k in range(3):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=25) as r:
                 b = r.read()
                 return b if binary else b.decode("utf-8", "replace")
         except Exception:  # noqa: BLE001
@@ -96,6 +96,63 @@ def fred(series):
         try:
             out[row[0]] = float(row[1])
         except (ValueError, IndexError):
+            pass
+    return out
+
+
+def nyfed():
+    """NY Fed: EFFR daily with the target range (targetRateFrom / To) — the FRED CSV does not answer from a runner"""
+    out_t, out_e = {}, {}
+    y0 = 2017
+    while y0 <= dt.date.today().year:
+        txt = get(f"https://markets.newyorkfed.org/api/rates/unsecured/effr/search.json?startDate={y0}-01-01&endDate={y0}-12-31")
+        try:
+            for r in json.loads(txt or "{}").get("refRates") or []:
+                d = r.get("effectiveDate")
+                if r.get("targetRateTo") is not None:
+                    out_t[d] = float(r["targetRateTo"])
+                if r.get("percentRate") is not None:
+                    out_e[d] = float(r["percentRate"])
+        except ValueError:
+            pass
+        y0 += 1
+    return out_t, out_e
+
+
+def treasury_2y():
+    """US Treasury daily par yield curve CSVs, the 2-year column"""
+    out = {}
+    for y in range(2017, dt.date.today().year + 1):
+        txt = get(f"https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/{y}/all"
+                  f"?type=daily_treasury_yield_curve&field_tdr_date_value={y}&page&_format=csv")
+        if not txt:
+            continue
+        rows = list(csv.reader(io.StringIO(txt)))
+        if not rows:
+            continue
+        hd = rows[0]
+        if "2 Yr" not in hd:
+            continue
+        i2 = hd.index("2 Yr")
+        for r in rows[1:]:
+            try:
+                m, d, yy = r[0].split("/")
+                out[f"{yy}-{int(m):02d}-{int(d):02d}"] = float(r[i2])
+            except (ValueError, IndexError):
+                pass
+    return out
+
+
+def bls(series):
+    """BLS public API v1 (no key, ≤ 10 years a call): monthly values keyed YYYY-MM-01"""
+    out = {}
+    for a, b in ((2014, 2023), (2024, dt.date.today().year)):
+        txt = get(f"https://api.bls.gov/publicAPI/v1/timeseries/data/{series}?startyear={a}&endyear={b}")
+        try:
+            for x in json.loads(txt or "{}")["Results"]["series"][0]["data"]:
+                if x["period"].startswith("M") and x["period"] != "M13":
+                    out[f"{x['year']}-{x['period'][1:]}-01"] = float(x["value"])
+        except (ValueError, KeyError, IndexError, TypeError):
             pass
     return out
 
@@ -364,7 +421,12 @@ def rumour(ev):
 
 def main(outp):
     import tradfi_common as TC
-    F = {s: fred(s) for s in ("DFEDTARU", "DFF", "DGS2", "CPILFESL", "PAYEMS")}
+    F = {s: fred(s) for s in ("DFEDTARU", "DGS2")}
+    tg, ef = nyfed()
+    F["DFEDTARU"], F["DFF"] = (F["DFEDTARU"] or tg), ef
+    if not F["DGS2"]:
+        F["DGS2"] = treasury_2y()
+    F["CPILFESL"], F["PAYEMS"] = bls("CUSR0000SA0L1E"), bls("CES0000000001")
     zq = TC.yahoo("ZQ=F", "1d", period1=ms("2017-06-01") // 1000)
     F["ZQ"] = {day(t): c for t, o, h, l, c in zq}
     print(f"::notice title=macro data::FRED {', '.join(f'{k}:{len(v)}' for k, v in F.items())}", flush=True)

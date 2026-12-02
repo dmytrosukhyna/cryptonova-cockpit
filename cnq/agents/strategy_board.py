@@ -104,6 +104,9 @@ def collect(web: str, data: str) -> dict:
     dc = _load(os.path.join(data, "dca", "state.json")) or {}
     for v, d in sorted((dc.get("desks") or {}).items()):
         D[f"dca_{v}"] = (f"DCA-боты {v} (тест; только закрытые — открытые минусы на /v2/owner/dca)", norm(d.get("closed")), _f(d.get("start")) or START)
+    ds = _load(os.path.join(data, "dca_safe", "state.json")) or {}
+    for v, d in sorted((ds.get("desks") or {}).items()):
+        D[f"dcas_{v}"] = (f"DCA с защитой {v} (тест; только закрытые — честный капитал на /v2/owner/dca_safe)", norm(d.get("closed")), _f(d.get("start")) or START)
     mc = _load(os.path.join(data, "my_calls", "calls.json"))
     if mc:
         calls = mc if isinstance(mc, list) else mc.get("calls") or []

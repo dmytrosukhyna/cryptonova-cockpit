@@ -729,6 +729,20 @@ if __name__ == "__main__":
     m = sys.argv[1]
     if m == "prep":
         prep(*sys.argv[2:5])
+    elif m == "table":                                    # the passers, compact (re-reads the summary JSON; no new evaluation)
+        d = json.load(open(sys.argv[2]))
+        P = sorted([r for r in d["all"] if r["pass"]], key=lambda r: -min(r["h1"]["hon"]["cagr"], r["h2"]["hon"]["cagr"]))
+        rows = []
+        for r in P:
+            h1, h2 = r["h1"]["hon"], r["h2"]["hon"]
+            cr = min(v for v in {**r["h1"]["crash"], **r["h2"]["crash"]}.values())
+            rows.append(f"#{r['id']} {r['name']} | CAGR {h1['cagr']:+}/{h2['cagr']:+} | DD {h1['dd']}/{h2['dd']} | crash {cr:+} | trades "
+                        f"{r['h1']['adv']['trades']}/{r['h2']['adv']['trades']} | win {r['h1']['adv']['win']}/{r['h2']['adv']['win']} | liq {h1['liq']}/{h2['liq']}")
+        txt = "%0A".join(rows)
+        for j in range(0, len(txt), 3900):
+            print(f"::notice title=lab passers {j // 3900 + 1}::{txt[j:j + 3900]}")
+        for r in P:
+            print(f"::notice title=lab combo {r['id']}::{json.dumps(r['c'])}") if r["id"] in [x["id"] for x in P[:6]] else None
     elif m == "run":
         run(int(sys.argv[2]), int(sys.argv[3]), sys.argv[4], sys.argv[5])
     else:

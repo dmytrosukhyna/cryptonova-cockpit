@@ -1,0 +1,20 @@
+name: research-dca-lab-table
+# 02.12: print the safety lab's passers (from the lab-summary artifact of a finished research-dca-lab run) as annotations
+on:
+  workflow_dispatch:
+    inputs:
+      run_id: { description: "research-dca-lab run id", required: true }
+permissions:
+  contents: read
+  actions: read
+jobs:
+  table:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q numpy pandas
+      - uses: actions/download-artifact@v4
+        with: { name: lab-summary, run-id: "${{ inputs.run_id }}", github-token: "${{ github.token }}" }
+      - run: PYTHONPATH=scripts:. python scripts/research/dca_safety_lab.py table lab_summary.json

@@ -1,0 +1,11 @@
+{
+  "about": "DCA desks with a safety system (cnq/api/dca_safe.py), from the safety lab (scripts/research/dca_safety_lab.py, run 46863333226, 02.12.2026): 21 of 990 pre-registered combos passed every criterion in both halves (4.4 expected by luck). Three diverse passers: #547 (the best by the worse half, also the walk-forward pick), #526 (the FNG contrarian bias), #21 (the only top passer with the live kill switch S2). #547 and #526 carry no kill switch, so a 3 % minute switch runs for them in watch mode (logs, never closes). Paper only.",
+  "desks": {
+    "k547": {"label": "DCA d1 · страх/жадность 30–70 · тихий объём · только выходные · индекс шторма < 3,5", "status": "прошёл", "watch_s2": 3,
+             "c": {"base": "d1", "G1": "b30", "G2q": "on", "G5d": "weekends", "G8": "3.5"}},
+    "k526": {"label": "DCA d1 · против толпы (лонг при страхе < 25, шорт при жадности > 75) · без экстремального фандинга · азиатская сессия", "status": "прошёл", "watch_s2": 3,
+             "c": {"base": "d1", "G1": "bias", "G3f": "on", "G5s": "asia"}},
+    "k21": {"label": "DCA d3 · килл-свитч BTC 3 % (каждую минуту, пауза 4ч) · по тренду BTC 4ч · без экстремального фандинга · ±4ч от макро · только выходные", "status": "прошёл",
+            "c": {"base": "d3", "S2": "3", "S2h": 4, "S6": "on", "G3f": "on", "G5m": "4", "G5d": "weekends"}}
+  }
+}

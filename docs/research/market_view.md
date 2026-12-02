@@ -4,35 +4,34 @@
 счёт попаданий — docs/research/market_view_score.md. Данные бирж — workflow `research-market-view` (OKX, Hyperliquid, Deribit;
 Binance отвечает 451 и Bybit 403 с раннеров GitHub — их нет).
 
-## Сейчас — 01.12.2026 23:35 UTC, BTC $59 640
+## Сейчас — 02.12.2026 03:29 UTC, BTC $59 730
 
 | Срок | Склон | Уверенность |
 |---|---|---|
 | 24 ч | нейтрально (без изменений) | 50 |
-| 72 ч | **шорт** (было нейтрально) | 52 |
+| 72 ч | **шорт** (без изменений) | 52 |
 
-**Сработал записанный уровень 60.0k:** часовые закрытия 22:00 — 59.86k, 23:00 — 59.67k (минимум 59.27k). По правилу, записанному заранее, —
-шорт 52 на 72 ч. Уровень 58.9k не пробит. BTC $59.64k: −1.7% за 4 ч, ≈0% за сутки. ETH $1 662 (−1.7%), SOL $72.6. Страх ≈12, доминация ≈57.8% (утренние).
-Отдельной новости под снижение нет: днём акции США закрылись ростом (Nasdaq ≈+1.4%,
-[HDFC Sky](https://hdfcsky.com/news/nasdaq-rises-1-45percent-as-ai-rebound-drives-us-markets-higher-at-close-december-1-2026)), Азия открылась смешанно
-([KSAT/AP](https://www.ksat.com/business/2026/12/01/asian-shares-are-mixed-after-technology-stocks-led-gains-on-wall-street/)). Фон давит:
-рекордные оттоки спот-ETF за ноябрь $6.2 млрд ([Cointelegraph](https://cointelegraph.com/markets/btc-etf-november-worst-month-6-2-billion-outflow)),
-2026 идёт к первому году чистых оттоков ([CryptoDaily](https://cryptodaily.co.uk/2026/12/us-btc-etfs-shed-502m-in-2026-on-track-for-their-first-year-of-net-outflows)),
-≈95% на повышение ставки ФРС 9.12. 48 ч: ADP 02.12 13:15 UTC; NFP 04.12 13:30 UTC, ФРС 9.12.
+Ни один записанный уровень не сработал: после ночного пробоя 60.0k BTC 4 часа стоит в узком диапазоне 59.55–60.12k (58.9k не пробит,
+60.6k не возвращён). BTC $59.73k: +0.1% за 4 ч, −1.3% за сутки. ETH $1 662, SOL $72.3. Страх ≈12, доминация ≈57.8% (значения 01.12).
+Новой крупной новости за 4 ч нет. Фон: рекордные оттоки спот-ETF за ноябрь ≈$6.2 млрд ([CryptoBriefing](https://cryptobriefing.com/bitcoin-etf-outflows-need-buyers/)),
+2026 идёт к первому году чистых оттоков ([CryptoDaily](https://cryptodaily.co.uk/2026/12/us-btc-etfs-shed-502m-in-2026-on-track-for-their-first-year-of-net-outflows));
+акции США 01.12 закрылись ростом после худшего ноября с 2008, но доходность 10-летних выше 5% ([VistaP](https://vistapglobal.com/wall-street-opens-december-higher-as-ai-rebound-lifts-the-nasdaq-1-3-and-the-10-year-yield-tops-5-amd-ant-be-cbrs-eprx-hood-modd-nvda-pltr-ser-spcx-tsla/),
+[Motley Fool](https://www.fool.com/coverage/stock-market-today/2026/12/01/stock-market-today-dec-1-stocks-roar-back-after-a-brutal-november-is-wall-street-setting-up-for-a-december-rally/)); ≈95% на повышение ставки ФРС 9.12.
+48 ч: ADP 02.12 13:15 UTC; NFP 04.12 13:30 UTC (за пределами 48 ч чуть), ФРС 9.12.
 
 Причины:
-1. **72 ч → шорт 52.** Отскок 30.11–01.12 сломан: тейкеры продают (покупки за 4 ч: BTC 46%, ETH 45%, SOL 41%), ликвидированы лонги
-   ($1.30M BTC, $0.89M ETH, $0.33M SOL на OKX, шортов почти нет), медвежий режим (ниже SMA50 ≈72.5k и SMA200 ≈71.5k).
-2. **24 ч → нейтрально 50.** Падение идёт на закрытии позиций, а не на новых шортах: OI BTC −2.8% за 4 ч (ETH −4.9%); толпа по счетам выходит
-   из лонгов (L/S 3.39 → 2.35 за сутки), фандинг Hyperliquid отрицательный (OKX 7.7e-5 — ещё выше среднего 4.5e-5); спот-стакан OKX ±2% сильно
-   в покупках (+0.35). На истории ни R2 (рост OI на падении), ни R5 со стороной «шорт» не работали — уверенность низкая.
-3. **Уровни на следующий запуск:** закрытие часа ниже 58.9k — шорт 55 на оба срока; возврат выше 60.6k — снова нейтрально 50; выше 62.2k — лонг 54 на 24 ч.
-   Опционы спокойны: DVOL 49.8, путовый скью 10% ≈10, put/call по объёму 0.85.
+1. **72 ч → шорт 52.** Цена осталась под пробитым 60.0k, режим медвежий (ниже SMA50 ≈72.0k и SMA200 ≈71.4k), оттоки ETF, высокие доходности
+   и ожидание повышения ставки.
+2. **24 ч → нейтрально 50.** Продажи выдохлись: тейкеры за 4 ч снова в покупках (BTC 53%, ETH 54%, SOL 56%), OI BTC почти не меняется (−0.3% за 4 ч,
+   −1.7% за сутки), в ETH ликвидированы шорты ($0.40M против $0.07M лонгов), спот-стакан OKX ±2% сильно в покупках (BTC +0.46). Толпа по счетам
+   дальше выходит из лонгов (L/S BTC 2.80 → 2.63). Опционы спокойнее: DVOL 52.5 → 49.5, путовый скью 10% ≈11, put/call по объёму 0.82.
+3. **Уровни на следующий запуск (те же):** закрытие часа ниже 58.9k — шорт 55 на оба срока; возврат выше 60.6k — нейтрально 50 на 72 ч;
+   выше 62.2k — лонг 54 на 24 ч.
 
 Данных Binance/Bybit нет (451/403 с раннеров GitHub), потоков на биржи нет. Уверенность < 70 — уведомление не отправлялось.
 
-**Счёт попаданий:** 24 ч — 28 из 62 (45%); новый исход — «нейтрально» 30.11 23:30 при ходе +0.39% (верно). Ход по направлению −0.13% (22 оценки).
-72 ч — 35 из 50 (70%); новый исход — «шорт 54» 28.11 23:30 при ходе +0.86% (неверно); 9 направленных оценок — в среднем −0.78%.
+**Счёт попаданий:** 24 ч — 29 из 63 (46%); новый исход — «нейтрально» 01.12 03:30 при ходе −0.86% (верно). Ход по направлению −0.13% (22 оценки).
+72 ч — 35 из 51 (69%); новый исход — «шорт 54» 29.11 03:33 при ходе +0.80% (неверно); 10 направленных оценок — в среднем −0.78%.
 Оценок ≥ 70 не было. Соседние оценки перекрываются — до ~30 независимых дней выводов нет. Направленные оценки пока хуже монетки.
 
 ## Проверка на истории (20.11, 21.11; перепроверки 26.11, 27.11 и 29.11) — ни одно правило не прошло
@@ -86,14 +85,16 @@ ETH ≈ 0); R8 72 ч +1.7% / +0.07%; R2 — 39 эпизодов на 24 ч, 72 �
 
 ## Счёт попаданий
 
-Журнал начат 19.11 23:45 UTC. Разрешено на 24 ч: 28 из 62 верно (45%); средний ход по направлению −0.13% (22 оценки лонг/шорт). 72 ч: 35 из 50
-верно (70%); 9 направленных оценок — в среднем −0.78% по направлению (шорт-склоны 28.11 не сработали). Оценок с уверенностью ≥ 70 не было.
+Журнал начат 19.11 23:45 UTC. Разрешено на 24 ч: 29 из 63 верно (46%); средний ход по направлению −0.13% (22 оценки лонг/шорт). 72 ч: 35 из 51
+верно (69%); 10 направленных оценок — в среднем −0.78% по направлению (шорт-склоны 28–29.11 не сработали). Оценок с уверенностью ≥ 70 не было.
 Промахи — «нейтрально» при ходе больше полосы и шорт-склоны перед отскоком 30.11–01.12; правило не меняется задним числом. До ~30 независимых дней выводов нет.
 Таблица — [market_view_score.md](market_view_score.md).
 
 ## Что нужно от владельца
 
 Пока ничего. Реальные правила (размер, стопы, стороны копий) не меняются: ни правило направления, ни фильтр стороны проверку не прошли.
+
+Источники 02.12 03:29: [CryptoBriefing — оттоки ETF $6.2 млрд](https://cryptobriefing.com/bitcoin-etf-outflows-need-buyers/), [crypto.news — уровень $62.2K](https://crypto.news/bitcoin-etf-outflows-december-outlook/), [VistaP — Nasdaq +1.3%, 10-летние выше 5%](https://vistapglobal.com/wall-street-opens-december-higher-as-ai-rebound-lifts-the-nasdaq-1-3-and-the-10-year-yield-tops-5-amd-ant-be-cbrs-eprx-hood-modd-nvda-pltr-ser-spcx-tsla/), [Motley Fool — рынок 01.12](https://www.fool.com/coverage/stock-market-today/2026/12/01/stock-market-today-dec-1-stocks-roar-back-after-a-brutal-november-is-wall-street-setting-up-for-a-december-rally/), [CryptoDaily — 2026 к году оттоков](https://cryptodaily.co.uk/2026/12/us-btc-etfs-shed-502m-in-2026-on-track-for-their-first-year-of-net-outflows).
 
 Источники 01.12 23:35: [Cointelegraph — рекордные оттоки ETF за ноябрь](https://cointelegraph.com/markets/btc-etf-november-worst-month-6-2-billion-outflow), [CryptoDaily — 2026 к первому году чистых оттоков](https://cryptodaily.co.uk/2026/12/us-btc-etfs-shed-502m-in-2026-on-track-for-their-first-year-of-net-outflows), [FXStreet — BTC под давлением в начале декабря](https://www.fxstreet.com/cryptocurrencies/news/bitcoin-price-forecast-btc-enters-december-under-pressure-after-november-etf-outflows-hit-620-billion-202612010906), [KSAT/AP — Азия смешанно](https://www.ksat.com/business/2026/12/01/asian-shares-are-mixed-after-technology-stocks-led-gains-on-wall-street/), [HDFC Sky — Nasdaq +1.45%](https://hdfcsky.com/news/nasdaq-rises-1-45percent-as-ai-rebound-drives-us-markets-higher-at-close-december-1-2026).
 

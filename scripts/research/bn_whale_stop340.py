@@ -73,7 +73,7 @@ def main():
             print(f"candles {n + 1}/{len(syms)} {sym} {'ok' if S else 'none'}", flush=True)
         for e in es:
             a, b = e["open_t"] + F.DELAY, e["close_t"] + F.DELAY
-            e["r16"] = B.copy_ret(S, e["side"], a, b, S0) if S else None
+            e["r16"] = e["fw"] = B.copy_ret(S, e["side"], a, b, S0) if S else None   # "fw" feeds copy60 in R.snap
             e["r12"] = B.copy_ret(S, e["side"], a, b, S1) if S and e["r16"] is not None else None
     t0 = (min(e["open_t"] for e in allx) // D) * D
     t_end = max(e["open_t"] for e in allx)

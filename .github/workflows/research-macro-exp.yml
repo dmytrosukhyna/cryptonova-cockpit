@@ -1,0 +1,26 @@
+name: research-macro-exp
+# 03.12 (owner 00:26): macro events × what the market expected (scripts/research/macro_expectations.py; rules fixed in its docstring).
+# Research only; results as annotations (several steps: ≤ 10 annotations a step).
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: study
+        run: PYTHONPATH=scripts python scripts/research/macro_expectations.py macro.json
+      - name: report FOMC / CPI / NFP events
+        run: python scripts/research/macro_expectations.py report macro.json 1
+      - name: report cells
+        run: python scripts/research/macro_expectations.py report macro.json 2
+      - name: report rumour / next / edges / key cells
+        run: python scripts/research/macro_expectations.py report macro.json 3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: macro-exp, path: macro.json }

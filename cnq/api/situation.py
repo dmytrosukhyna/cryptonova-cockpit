@@ -140,7 +140,8 @@ class Situation:
         """«Пробой BTC → альты (тест)» on the same inputs: the variants of config/btcalts_desks.json"""
         from cnq.agents import btcalts_desk as BA
         try:
-            cfg = json.load(open(os.path.join(os.path.dirname(os.path.abspath(self.web)), "config", "btcalts_desks.json"), encoding="utf-8"))
+            cfg = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "config",
+                                              "btcalts_desks.json"), encoding="utf-8"))          # the repository's config (not the run dir)
         except (OSError, ValueError):
             cfg = {}
         S = self._load("btcalts_state.json") or {}

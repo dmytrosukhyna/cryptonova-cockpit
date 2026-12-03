@@ -1,0 +1,40 @@
+name: research-ta
+# 03.12 (owner 15:37 / 15:38): the standing TA program — the catalog's methods (Wyckoff first) re-tested, plus a pre-registered wild
+# batch, once a day; the catalog statuses and web/research_ta.json (the owner report block) are committed outside the posting slots.
+on:
+  schedule:
+    - cron: "47 2 * * *"          # 04:47 Kyiv — outside every posting slot
+  workflow_dispatch:
+    inputs:
+      data_run: { description: "research-dca-lab run id holding the lab-data artifact", required: true, default: "46863333226" }
+      commit: { description: "commit the catalog / web results", required: false, default: "true" }
+permissions:
+  contents: write
+  actions: read
+concurrency: { group: research-ta, cancel-in-progress: false }
+jobs:
+  batch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q numpy pandas
+      - uses: actions/download-artifact@v4
+        with: { name: lab-data, run-id: "${{ inputs.data_run || '46863333226' }}", github-token: "${{ github.token }}" }
+      - run: python -W ignore scripts/research/ta_lab.py lab.npz ta.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ta-batch, path: ta.json, if-no-files-found: ignore }
+      - name: catalog statuses + the owner report block (outside the posting slots only)
+        if: ${{ github.event_name == 'schedule' || inputs.commit == 'true' }}
+        run: |
+          python scripts/research/ta_update.py ta.json
+          h=$(TZ=Europe/Kyiv date +%H%M)
+          if { [ $h -ge 0800 ] && [ $h -lt 1000 ]; } || { [ $h -ge 1100 ] && [ $h -lt 1300 ]; } || { [ $h -ge 1500 ] && [ $h -lt 1700 ]; } || { [ $h -ge 2130 ] && [ $h -lt 2300 ]; }; then
+            echo "::notice title=ta commit::inside a posting slot (Kyiv $h) — not committed; the artifact holds the batch"; exit 0; fi
+          git config user.name "cnq-research"; git config user.email "research@users.noreply.github.com"
+          git add config/ta_catalog.json web/research_ta.json web/research_ta_history.json
+          git commit -q -m "research: TA batch $(date -u +%F) (statuses, report block)" || exit 0
+          for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done

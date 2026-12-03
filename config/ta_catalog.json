@@ -1,0 +1,560 @@
+{
+ "about": "TA catalog (owner 03.12.2026 15:37 / 15:38): every method with a testable definition, its source and a status (untested / tested / works-in-regime / fails). Wyckoff first. The standard: last 2 years, rolling fit 6m → test 3m, the last 3 and 6 months shown, honest costs (taker 0.05% + slippage 0.05% a side, alts slippage 0.10%), Bonferroni per batch, BTC/ETH/SOL and the 30 coins, results by BTC regime (up / down / range / high-vol). Statuses are updated by scripts/research/ta_lab.py (workflow research-ta). Paper only.",
+ "statuses": [
+  "untested",
+  "tested",
+  "works-in-regime",
+  "fails"
+ ],
+ "methods": [
+  {
+   "id": "wy_range",
+   "name": "Wyckoff: торговый диапазон (TR)",
+   "family": "wyckoff",
+   "source": "Wyckoff (Wyckoff / Pruden «The Three Skills of Top Trading»; Weis «Trades About to Happen»)",
+   "definition": "S = min low, R = max high of the last 40 bars before t (excl. the last 2); TR valid when 3 ≤ (R−S)/ATR14 ≤ 12 and each edge has ≥ 2 touches within 0.5 ATR. Context: the 60-bar return before the TR > +8% → distribution candidate, < −8% → accumulation candidate.",
+   "tfs": [
+    "4h",
+    "1h",
+    "15m"
+   ],
+   "status": "untested",
+   "batch": 1,
+   "result": null
+  },
+  {
+   "id": "wy_phases",
+   "name": "Wyckoff: фазы A–E",
+   "family": "wyckoff",
+   "source": "Wyckoff (Wyckoff / Pruden «The Three Skills of Top Trading»; Weis «Trades About to Happen»)",
+   "definition": "A: the TR's first climax bar (volume ≥ 2× the 20-bar mean and range ≥ 1.5 ATR) stops the trend; B: time inside the TR; C: a spring / UTAD; D: SOS / SOW and LPS / LPSY; E: the trend out of the TR. Descriptive labels — the events below are what is traded.",
+   "tfs": [
+    "4h",
+    "1h",
+    "15m"
+   ],
+   "status": "untested",
+   "batch": 1,
+   "result": null
+  },
+  {
+   "id": "wy_spring",
+   "name": "Wyckoff: spring → лонг",
+   "family": "wyckoff",
+   "source": "Wyckoff (Wyckoff / Pruden «The Three Skills of Top Trading»; Weis «Trades About to Happen»)",
+   "definition": "In a valid TR: low < S − 0.1 ATR and close > S; volume variants: any / ≤ 1.5× mean (a quiet spring); context: any / accumulation only. Long at the next open, stop = the spring low − 0.2 ATR, exits 2R / 24 bars / the opposite edge.",
+   "tfs": [
+    "4h",
+    "1h",
+    "15m"
+   ],
+   "status": "untested",
+   "batch": 1,
+   "result": null
+  },
+  {
+   "id": "wy_utad",
+   "name": "Wyckoff: UTAD → шорт",
+   "family": "wyckoff",
+   "source": "Wyckoff (Wyckoff / Pruden «The Three Skills of Top Trading»; Weis «Trades About to Happen»)",
+   "definition": "Mirror of the spring: high > R + 0.1 ATR and close < R; volume and context (distribution) variants. Short at the next open, stop = the high + 0.2 ATR.",
+   "tfs": [
+    "4h",
+    "1h",
+    "15m"
+   ],
+   "status": "untested",
+   "batch": 1,
+   "result": null
+  },
+  {
+   "id": "wy_sos_lps",
+   "name": "Wyckoff: SOS / LPS → лонг-продолжение",
+   "family": "wyckoff",
+   "source": "Wyckoff (Wyckoff / Pruden «The Three Skills of Top Trading»; Weis «Trades About to Happen»)",
+   "definition": "SOS: close > R + 0.1 ATR with volume ≥ 1.5× mean → long; LPS: within 12 bars after a SOS a bar with low ≤ R + 0.5 ATR, low ≥ R − 0.5 ATR, close > open → long; stop = R − 1 ATR.",
+   "tfs": [
+    "4h",
+    "1h",
+    "15m"
+   ],
+   "status": "untested",
+   "batch": 1,
+   "result": null
+  },
+  {
+   "id": "wy_sow_lpsy",
+   "name": "Wyckoff: SOW / LPSY → шорт",
+   "family": "wyckoff",
+   "source": "Wyckoff (Wyckoff / Pruden «The Three Skills of Top Trading»; Weis «Trades About to Happen»)",
+   "definition": "SOW: close < S − 0.1 ATR with volume ≥ 1.5× mean → short; LPSY: within 12 bars after a SOW a rally with high ≥ S − 0.5 ATR, high ≤ S + 0.5 ATR, close < open → short; stop = S + 1 ATR.",
+   "tfs": [
+    "4h",
+    "1h",
+    "15m"
+   ],
+   "status": "untested",
+   "batch": 1,
+   "result": null
+  },
+  {
+   "id": "wy_effort",
+   "name": "Wyckoff: усилие против результата",
+   "family": "wyckoff",
+   "source": "Wyckoff (Wyckoff / Pruden «The Three Skills of Top Trading»; Weis «Trades About to Happen»)",
+   "definition": "Volume ≥ 2× the 20-bar mean but range ≤ 0.7 ATR (absorption): in the TR's upper third → bearish, lower third → bullish; traded the next bar, stop 1.5 ATR.",
+   "tfs": [
+    "4h",
+    "1h",
+    "15m"
+   ],
+   "status": "untested",
+   "batch": 1,
+   "result": null
+  },
+  {
+   "id": "wy_acc_dist",
+   "name": "Wyckoff: накопление vs распределение",
+   "family": "wyckoff",
+   "source": "Wyckoff (Wyckoff / Pruden «The Three Skills of Top Trading»; Weis «Trades About to Happen»)",
+   "definition": "Prior trend (60-bar return) and the volume on down bars vs up bars inside the TR: uptrend + down-volume > up-volume → distribution; downtrend + up-volume > down-volume → accumulation. Used as the context filter of the events above.",
+   "tfs": [
+    "4h",
+    "1h",
+    "15m"
+   ],
+   "status": "untested",
+   "batch": 1,
+   "result": null
+  },
+  {
+   "id": "smc_bos",
+   "name": "SMC: BOS (продолжение)",
+   "family": "smc",
+   "source": "SMC / ICT (Inner Circle Trader; market structure)",
+   "definition": "Swings = pivots (3 bars each side). Down-structure (LH + LL) and a close below the last swing low → short; mirror long. Stop = the last swing high/low; exits 2R / 24 bars.",
+   "tfs": [
+    "4h",
+    "1h",
+    "15m"
+   ],
+   "status": "untested",
+   "batch": 1,
+   "result": null
+  },
+  {
+   "id": "smc_choch",
+   "name": "SMC: CHoCH (смена характера)",
+   "family": "smc",
+   "source": "SMC / ICT (Inner Circle Trader; market structure)",
+   "definition": "Up-structure (HH + HL) and a close below the last HL → short; mirror long.",
+   "tfs": [
+    "4h",
+    "1h",
+    "15m"
+   ],
+   "status": "untested",
+   "batch": 1,
+   "result": null
+  },
+  {
+   "id": "smc_sweep",
+   "name": "SMC: снятие ликвидности (sweep)",
+   "family": "smc",
+   "source": "SMC / ICT (Inner Circle Trader; market structure)",
+   "definition": "High > the last swing high (within 50 bars) and close back below it → short; mirror long. Stop beyond the wick + 0.2 ATR.",
+   "tfs": [
+    "4h",
+    "1h",
+    "15m"
+   ],
+   "status": "untested",
+   "batch": 1,
+   "result": null
+  },
+  {
+   "id": "smc_ob",
+   "name": "SMC: ордер-блок",
+   "family": "smc",
+   "source": "SMC / ICT (Inner Circle Trader; market structure)",
+   "definition": "The last opposite candle before a BOS; a return into it → trade in the BOS direction.",
+   "tfs": [
+    "4h",
+    "1h",
+    "15m"
+   ],
+   "status": "untested",
+   "batch": null,
+   "result": null
+  },
+  {
+   "id": "smc_fvg",
+   "name": "SMC: FVG (имбаланс)",
+   "family": "smc",
+   "source": "SMC / ICT (Inner Circle Trader; market structure)",
+   "definition": "Three-bar gap (low[i] > high[i−2]); a return into the gap → trade in the gap direction.",
+   "tfs": [
+    "4h",
+    "1h",
+    "15m"
+   ],
+   "status": "untested",
+   "batch": null,
+   "result": null
+  },
+  {
+   "id": "pat_desc_tri",
+   "name": "Нисходящий треугольник",
+   "family": "patterns",
+   "source": "Bulkowski «Encyclopedia of Chart Patterns»",
+   "definition": "cnq/agents/patterns.py: ≥ 3 lows within 0.6 ATR + ≥ 3 lower highs on a falling line; a close below → short, stop = the falling line, target = height.",
+   "tfs": [
+    "4h"
+   ],
+   "status": "untested",
+   "batch": 1,
+   "result": null
+  },
+  {
+   "id": "pat_asc_tri",
+   "name": "Восходящий треугольник",
+   "family": "patterns",
+   "source": "Bulkowski «Encyclopedia of Chart Patterns»",
+   "definition": "Mirror; a close above the flat resistance → long.",
+   "tfs": [
+    "4h"
+   ],
+   "status": "untested",
+   "batch": 1,
+   "result": null
+  },
+  {
+   "id": "pat_weak_sup",
+   "name": "Поддержка слабеет",
+   "family": "patterns",
+   "source": "Bulkowski «Encyclopedia of Chart Patterns»",
+   "definition": "≥ 3 touches with each bounce smaller; a close below → short.",
+   "tfs": [
+    "4h"
+   ],
+   "status": "untested",
+   "batch": 1,
+   "result": null
+  },
+  {
+   "id": "pat_hs",
+   "name": "Голова и плечи",
+   "family": "patterns",
+   "source": "Bulkowski «Encyclopedia of Chart Patterns»",
+   "definition": "Three pivots, the middle highest, the shoulders within 1 ATR; a neckline close → trade.",
+   "tfs": [
+    "4h",
+    "1h",
+    "15m"
+   ],
+   "status": "untested",
+   "batch": null,
+   "result": null
+  },
+  {
+   "id": "pat_double",
+   "name": "Двойная вершина / дно",
+   "family": "patterns",
+   "source": "Bulkowski «Encyclopedia of Chart Patterns»",
+   "definition": "Two pivots within 0.5 ATR, ≥ 10 bars apart; the middle pivot break → trade.",
+   "tfs": [
+    "4h",
+    "1h",
+    "15m"
+   ],
+   "status": "untested",
+   "batch": null,
+   "result": null
+  },
+  {
+   "id": "pat_flag",
+   "name": "Флаг / вымпел",
+   "family": "patterns",
+   "source": "Bulkowski «Encyclopedia of Chart Patterns»",
+   "definition": "An impulse ≥ 3 ATR then a ≤ 8-bar counter channel; a break in the impulse direction → trade.",
+   "tfs": [
+    "4h",
+    "1h",
+    "15m"
+   ],
+   "status": "untested",
+   "batch": null,
+   "result": null
+  },
+  {
+   "id": "pat_wedge",
+   "name": "Клин",
+   "family": "patterns",
+   "source": "Bulkowski «Encyclopedia of Chart Patterns»",
+   "definition": "Converging lines of pivots both rising (bearish) / falling (bullish).",
+   "tfs": [
+    "4h",
+    "1h",
+    "15m"
+   ],
+   "status": "untested",
+   "batch": null,
+   "result": null
+  },
+  {
+   "id": "ind_donchian",
+   "name": "Канал Дончиана 20",
+   "family": "indicators",
+   "source": "Murphy «Technical Analysis of the Financial Markets»; Wilder; Appel; Bollinger; Keltner; Donchian",
+   "definition": "Close beyond the 20-bar high/low → trade that way; stop 2 ATR.",
+   "tfs": [
+    "4h",
+    "1h",
+    "15m"
+   ],
+   "status": "untested",
+   "batch": 1,
+   "result": null
+  },
+  {
+   "id": "ind_supertrend",
+   "name": "SuperTrend (10, 3)",
+   "family": "indicators",
+   "source": "Murphy «Technical Analysis of the Financial Markets»; Wilder; Appel; Bollinger; Keltner; Donchian",
+   "definition": "A flip of SuperTrend → trade the new side; stop = the line.",
+   "tfs": [
+    "4h",
+    "1h",
+    "15m"
+   ],
+   "status": "untested",
+   "batch": 1,
+   "result": null
+  },
+  {
+   "id": "ind_ema_cross",
+   "name": "EMA 20/50",
+   "family": "indicators",
+   "source": "Murphy «Technical Analysis of the Financial Markets»; Wilder; Appel; Bollinger; Keltner; Donchian",
+   "definition": "A cross → trade the cross side; stop 2 ATR.",
+   "tfs": [
+    "4h",
+    "1h",
+    "15m"
+   ],
+   "status": "untested",
+   "batch": 1,
+   "result": null
+  },
+  {
+   "id": "ind_rsi",
+   "name": "RSI 14 (30/70) и RSI2",
+   "family": "indicators",
+   "source": "Murphy «Technical Analysis of the Financial Markets»; Wilder; Appel; Bollinger; Keltner; Donchian",
+   "definition": "Reversion from extremes; and the trend filter variant.",
+   "tfs": [
+    "4h",
+    "1h",
+    "15m"
+   ],
+   "status": "untested",
+   "batch": null,
+   "result": null
+  },
+  {
+   "id": "ind_rsi_div",
+   "name": "Дивергенции RSI / MACD",
+   "family": "indicators",
+   "source": "Murphy «Technical Analysis of the Financial Markets»; Wilder; Appel; Bollinger; Keltner; Donchian",
+   "definition": "Price LL with indicator HL (bullish) and mirror.",
+   "tfs": [
+    "4h",
+    "1h",
+    "15m"
+   ],
+   "status": "untested",
+   "batch": null,
+   "result": null
+  },
+  {
+   "id": "ind_macd",
+   "name": "MACD (12,26,9)",
+   "family": "indicators",
+   "source": "Murphy «Technical Analysis of the Financial Markets»; Wilder; Appel; Bollinger; Keltner; Donchian",
+   "definition": "Signal-line crosses with a zero-line filter.",
+   "tfs": [
+    "4h",
+    "1h",
+    "15m"
+   ],
+   "status": "untested",
+   "batch": null,
+   "result": null
+  },
+  {
+   "id": "ind_adx",
+   "name": "ADX / DMI",
+   "family": "indicators",
+   "source": "Murphy «Technical Analysis of the Financial Markets»; Wilder; Appel; Bollinger; Keltner; Donchian",
+   "definition": "ADX > 25 with +DI/−DI as the trend gate.",
+   "tfs": [
+    "4h",
+    "1h",
+    "15m"
+   ],
+   "status": "untested",
+   "batch": null,
+   "result": null
+  },
+  {
+   "id": "ind_bb",
+   "name": "Полосы Боллинджера",
+   "family": "indicators",
+   "source": "Murphy «Technical Analysis of the Financial Markets»; Wilder; Appel; Bollinger; Keltner; Donchian",
+   "definition": "Squeeze (width at a 120-bar low) then a break; and band reversion.",
+   "tfs": [
+    "4h",
+    "1h",
+    "15m"
+   ],
+   "status": "untested",
+   "batch": null,
+   "result": null
+  },
+  {
+   "id": "ind_keltner",
+   "name": "Канал Кельтнера",
+   "family": "indicators",
+   "source": "Murphy «Technical Analysis of the Financial Markets»; Wilder; Appel; Bollinger; Keltner; Donchian",
+   "definition": "Close beyond EMA20 ± 2 ATR → trend trade.",
+   "tfs": [
+    "4h",
+    "1h",
+    "15m"
+   ],
+   "status": "untested",
+   "batch": null,
+   "result": null
+  },
+  {
+   "id": "ind_ichimoku",
+   "name": "Ишимоку",
+   "family": "indicators",
+   "source": "Murphy «Technical Analysis of the Financial Markets»; Wilder; Appel; Bollinger; Keltner; Donchian",
+   "definition": "Price vs cloud, TK cross, Chikou confirmation.",
+   "tfs": [
+    "4h",
+    "1h",
+    "15m"
+   ],
+   "status": "untested",
+   "batch": null,
+   "result": null
+  },
+  {
+   "id": "ind_pivots",
+   "name": "Пивот-уровни (дневные)",
+   "family": "indicators",
+   "source": "Murphy «Technical Analysis of the Financial Markets»; Wilder; Appel; Bollinger; Keltner; Donchian",
+   "definition": "Reactions at the daily P / R1 / S1.",
+   "tfs": [
+    "4h",
+    "1h",
+    "15m"
+   ],
+   "status": "untested",
+   "batch": null,
+   "result": null
+  },
+  {
+   "id": "ind_vwap",
+   "name": "VWAP и anchored VWAP",
+   "family": "indicators",
+   "source": "Murphy «Technical Analysis of the Financial Markets»; Wilder; Appel; Bollinger; Keltner; Donchian",
+   "definition": "Reclaim / loss of the session VWAP; AVWAP from the last swing.",
+   "tfs": [
+    "4h",
+    "1h",
+    "15m"
+   ],
+   "status": "untested",
+   "batch": null,
+   "result": null
+  },
+  {
+   "id": "ind_volprofile",
+   "name": "Профиль объёма / VSA",
+   "family": "indicators",
+   "source": "Murphy «Technical Analysis of the Financial Markets»; Wilder; Appel; Bollinger; Keltner; Donchian",
+   "definition": "POC / value-area edges; VSA no-demand / no-supply bars.",
+   "tfs": [
+    "4h",
+    "1h",
+    "15m"
+   ],
+   "status": "untested",
+   "batch": null,
+   "result": null
+  },
+  {
+   "id": "ind_candles",
+   "name": "Свечные модели",
+   "family": "indicators",
+   "source": "Murphy «Technical Analysis of the Financial Markets»; Wilder; Appel; Bollinger; Keltner; Donchian",
+   "definition": "Engulfing, pin bar, morning/evening star at swing levels.",
+   "tfs": [
+    "4h",
+    "1h",
+    "15m"
+   ],
+   "status": "untested",
+   "batch": null,
+   "result": null
+  },
+  {
+   "id": "ind_fib",
+   "name": "Фибоначчи / Эллиотт",
+   "family": "indicators",
+   "source": "Murphy «Technical Analysis of the Financial Markets»; Wilder; Appel; Bollinger; Keltner; Donchian",
+   "definition": "Retracements 0.5 / 0.618 of the last impulse with a reversal bar.",
+   "tfs": [
+    "4h",
+    "1h",
+    "15m"
+   ],
+   "status": "untested",
+   "batch": null,
+   "result": null
+  },
+  {
+   "id": "ind_mtf",
+   "name": "Мульти-таймфрейм",
+   "family": "indicators",
+   "source": "Murphy «Technical Analysis of the Financial Markets»; Wilder; Appel; Bollinger; Keltner; Donchian",
+   "definition": "The 1d trend gates the 4h signal; the 4h gates the 1h.",
+   "tfs": [
+    "4h",
+    "1h",
+    "15m"
+   ],
+   "status": "untested",
+   "batch": null,
+   "result": null
+  },
+  {
+   "id": "ind_sessions",
+   "name": "Поведение сессий",
+   "family": "indicators",
+   "source": "Murphy «Technical Analysis of the Financial Markets»; Wilder; Appel; Bollinger; Keltner; Donchian",
+   "definition": "Asia range → London break; NY open reversal.",
+   "tfs": [
+    "4h",
+    "1h",
+    "15m"
+   ],
+   "status": "untested",
+   "batch": null,
+   "result": null
+  }
+ ]
+}

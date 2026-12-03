@@ -1,0 +1,17 @@
+name: research-hack
+# 03.12 (owner 17:15): «Взлом → шорт» per coin — the calibration (scripts/research/hack_cascade.py) + gold as a hedge (gold_shock.py)
+on: { workflow_dispatch: }
+permissions: { contents: read }
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python -W ignore scripts/research/hack_cascade.py hack.json
+      - run: python -W ignore scripts/research/gold_shock.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: hack, path: hack.json, if-no-files-found: ignore }

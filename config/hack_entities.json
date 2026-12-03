@@ -1,0 +1,307 @@
+{
+ "about": "Hack entity map (owner 03.12.2026 17:15: «Взлом → шорт» per coin across the top-100 OKX perps). An incident naming a chain, bridge, exchange or protocol → the coins to short: the named token, its chain's native token and ecosystem tokens, the exchange token. Protocol tokens come live from DefiLlama /protocols (name → symbol). Stablecoins are never shorted. Used by cnq/agents/hack_entities.py.",
+ "never": [
+  "USDT",
+  "USDC",
+  "DAI",
+  "FDUSD",
+  "TUSD",
+  "PYUSD",
+  "USDE",
+  "USDS",
+  "USD1",
+  "EUR",
+  "WETH",
+  "WBTC",
+  "STETH",
+  "WSTETH"
+ ],
+ "chains": {
+  "bitcoin": {
+   "native": "BTC",
+   "eco": []
+  },
+  "ethereum": {
+   "native": "ETH",
+   "eco": [
+    "LDO",
+    "UNI",
+    "AAVE",
+    "ENS"
+   ]
+  },
+  "solana": {
+   "native": "SOL",
+   "eco": [
+    "JUP",
+    "RAY",
+    "BONK",
+    "WIF",
+    "PYTH",
+    "JTO"
+   ]
+  },
+  "arbitrum": {
+   "native": "ARB",
+   "eco": [
+    "GMX"
+   ]
+  },
+  "optimism": {
+   "native": "OP",
+   "eco": []
+  },
+  "base": {
+   "native": null,
+   "eco": [
+    "AERO"
+   ]
+  },
+  "bsc": {
+   "native": "BNB",
+   "eco": [
+    "CAKE"
+   ]
+  },
+  "binance": {
+   "native": "BNB",
+   "eco": [
+    "CAKE"
+   ]
+  },
+  "sui": {
+   "native": "SUI",
+   "eco": [
+    "CETUS",
+    "DEEP"
+   ]
+  },
+  "aptos": {
+   "native": "APT",
+   "eco": []
+  },
+  "tron": {
+   "native": "TRX",
+   "eco": [
+    "SUN",
+    "JST"
+   ]
+  },
+  "ton": {
+   "native": "TON",
+   "eco": []
+  },
+  "avalanche": {
+   "native": "AVAX",
+   "eco": [
+    "JOE"
+   ]
+  },
+  "polygon": {
+   "native": "POL",
+   "eco": []
+  },
+  "near": {
+   "native": "NEAR",
+   "eco": []
+  },
+  "cosmos": {
+   "native": "ATOM",
+   "eco": [
+    "OSMO"
+   ]
+  },
+  "cardano": {
+   "native": "ADA",
+   "eco": []
+  },
+  "hyperliquid": {
+   "native": "HYPE",
+   "eco": []
+  },
+  "hyperevm": {
+   "native": "HYPE",
+   "eco": []
+  },
+  "starknet": {
+   "native": "STRK",
+   "eco": []
+  },
+  "sei": {
+   "native": "SEI",
+   "eco": []
+  },
+  "injective": {
+   "native": "INJ",
+   "eco": []
+  },
+  "mantle": {
+   "native": "MNT",
+   "eco": []
+  },
+  "zksync": {
+   "native": "ZK",
+   "eco": []
+  },
+  "zksync era": {
+   "native": "ZK",
+   "eco": []
+  },
+  "berachain": {
+   "native": "BERA",
+   "eco": []
+  },
+  "sonic": {
+   "native": "S",
+   "eco": []
+  },
+  "xrpl": {
+   "native": "XRP",
+   "eco": []
+  },
+  "ripple": {
+   "native": "XRP",
+   "eco": []
+  },
+  "stellar": {
+   "native": "XLM",
+   "eco": []
+  },
+  "polkadot": {
+   "native": "DOT",
+   "eco": []
+  },
+  "litecoin": {
+   "native": "LTC",
+   "eco": []
+  },
+  "dogecoin": {
+   "native": "DOGE",
+   "eco": []
+  },
+  "zcash": {
+   "native": "ZEC",
+   "eco": []
+  },
+  "filecoin": {
+   "native": "FIL",
+   "eco": []
+  },
+  "algorand": {
+   "native": "ALGO",
+   "eco": []
+  },
+  "hedera": {
+   "native": "HBAR",
+   "eco": []
+  },
+  "celestia": {
+   "native": "TIA",
+   "eco": []
+  },
+  "blast": {
+   "native": "BLAST",
+   "eco": []
+  },
+  "linea": {
+   "native": "LINEA",
+   "eco": []
+  },
+  "ronin": {
+   "native": "RON",
+   "eco": [
+    "AXS"
+   ]
+  },
+  "story": {
+   "native": "IP",
+   "eco": []
+  },
+  "kaia": {
+   "native": "KAIA",
+   "eco": []
+  }
+ },
+ "exchanges": {
+  "binance": "BNB",
+  "okx": "OKB",
+  "bybit": "MNT",
+  "bitget": "BGB",
+  "kucoin": "KCS",
+  "gate": "GT",
+  "gate.io": "GT",
+  "crypto.com": "CRO",
+  "htx": "HTX",
+  "huobi": "HTX",
+  "mexc": "MX",
+  "bitfinex": "LEO",
+  "woo x": "WOO",
+  "woox": "WOO",
+  "bingx": null,
+  "upbit": null,
+  "coinbase": null,
+  "kraken": null,
+  "phemex": null,
+  "coindcx": null,
+  "btcturk": null,
+  "bigone": null,
+  "nobitex": null,
+  "wazirx": null
+ },
+ "bridges": {
+  "wormhole": [
+   "W",
+   "SOL",
+   "ETH"
+  ],
+  "layerzero": [
+   "ZRO"
+  ],
+  "stargate": [
+   "STG",
+   "ZRO"
+  ],
+  "axelar": [
+   "AXL"
+  ],
+  "ronin bridge": [
+   "RON",
+   "AXS"
+  ],
+  "multichain": [],
+  "across": [
+   "ACX"
+  ],
+  "synapse": [
+   "SYN"
+  ],
+  "orbit": [],
+  "thorchain": [
+   "RUNE"
+  ],
+  "debridge": [
+   "DBR"
+  ],
+  "allbridge": []
+ },
+ "security": {
+  "quantum": [
+   "BTC",
+   "ETH",
+   "SOL",
+   "XRP",
+   "ADA",
+   "DOGE",
+   "LTC",
+   "BCH"
+  ],
+  "ecdsa": [
+   "BTC",
+   "ETH"
+  ],
+  "secp256k1": [
+   "BTC",
+   "ETH"
+  ]
+ }
+}

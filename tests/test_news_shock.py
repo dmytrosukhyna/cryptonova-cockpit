@@ -19,7 +19,8 @@ def test_dry_run_today_classify_confirm_decide_post_and_alert(tmp_path, monkeypa
                                                     "real_positions": [{"inst": "SOL-USDT-SWAP", "side": "long", "kind": "DCA", "lev": 5, "upnl_usd": -2}]})
     monkeypatch.setattr(q, "owner_chat", lambda: "1")
     sent_o, sent_c = [], []
-    q.tick(now=T - 120_000, fetched=([], {}), tickers={"BTC": 59400.0, "ETH": 1650.0})          # the first run only learns
+    q.tick(now=T - 120_000, fetched=([{"source": "coindesk", "title": "old story", "link": "https://cd/0", "published": T - 9e6}], {}),
+           tickers={"BTC": 59400.0, "ETH": 1650.0})                                    # the first run only learns
     st = q.tick(now=T, fetched=(_items(T), {"nsa": 2}), tickers={"BTC": 59357.0, "ETH": 1648.0},
                 send_owner=lambda txt, chat=None: sent_o.append(txt) or True, send_channel=lambda txt, parse_mode=None: sent_c.append(txt) or True)
     assert len(st["shocks"]) == 1 and st["shocks"][0]["category"] == "security" and st["shocks"][0]["severity"] >= 4

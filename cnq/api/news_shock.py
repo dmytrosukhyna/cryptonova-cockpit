@@ -229,9 +229,9 @@ class NewsShock:
                     st["ring"] = st["ring"][-40:]
                 new = NS.new_items(st, items, now)
                 imap = json.load(open(os.path.join(ROOT, "config", "news_impact_map.json"), encoding="utf-8"))
-                if first:                                   # the first run only learns what is already out there
+                if first and items:                          # the first run only learns what is already out there (no alerts on old news)
                     st["learned_at"] = now
-                    new = [x for x in new if x.get("published") and now - x["published"] < 3 * 3_600_000]
+                    new = []
                 for it in new:
                     if NS.attach(st, it, now):                  # the same story from another source: its lag, no new event
                         continue

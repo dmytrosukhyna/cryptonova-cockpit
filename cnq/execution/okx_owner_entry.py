@@ -84,7 +84,9 @@ def _open(ctx, FU, ap, st, k, coin: str, stop: float, tp: float | None, bud: flo
     if tp is None and stage == "3":
         tp = worst + 2 * (worst - stop)                     # stage 3: the first target at 2R
     s = {"sz": ap.fmt(sz, inst["lotSz"]), "stop": stop, "tp": FU._round_px(tp, tick, True) if tp and tp > worst else None}
-    FU.set_leverage(ctx, inst_id, lev, True)
+    lev = ensure_lev(ctx, FU, inst_id, lev, st, now, log)
+    if not lev:
+        return {"coin": coin, "skip": "плечо не выставилось (OKX 59668: висят чужие условные ордера на этом инструменте)"}
     f = FU.fill(ctx, FU.entry_body(ctx, inst_id, inst, True, s, SLIP, FU._cid("cnqow", now, seq), FU._cid("cnqos", now, seq), bid, ask), sleep)
     rec = {"coin": coin, "inst": inst_id, "stage": stage, "t": now, "sz": sz, "coins": round(sz * ct, 8), "filled": f["filled"],
            "avg_px": f["avg_px"], "stop": stop, "tp": s["tp"], "lev": lev, "risk_usd": round(f["filled"] * ct * max(0.0, f["avg_px"] - stop), 2),
@@ -92,6 +94,89 @@ def _open(ctx, FU, ap, st, k, coin: str, stop: float, tp: float | None, bud: flo
     st.setdefault("own", {}).setdefault("fills", []).append(rec)
     log({"ev": "owner_entry", **rec})
     return rec
+
+
+ALGO_TYPES = ("conditional", "oco", "move_order_stop", "trigger")
+OURS = ("cnqos", "cnqow", "cnqfs")            # the owner entries' attached stops / targets and the desk stops (ours only)
+
+
+def _cur_lev(ctx, inst_id: str, long: bool = True) -> int | None:
+    try:
+        rows = ctx.get("/api/v5/account/leverage-info", {"instId": inst_id, "mgnMode": "isolated"}) or []
+    except Exception:  # noqa: BLE001
+        return None
+    for r in rows:
+        if str(r.get("posSide") or "net") in ("long" if long else "short", "net"):
+            try:
+                return int(float(r.get("lever")))
+            except (TypeError, ValueError):
+                return None
+    return None
+
+
+def orphan_algos(ctx, inst_id: str, long: bool = True) -> tuple[list, list]:
+    """04.12 00:00 (OKX 59668 on set-leverage): the pending algo orders on this instrument → (ours with no position behind them,
+    everything else — reported, never touched)"""
+    try:
+        pos = ctx.positions(fresh=True) or {}
+    except Exception:  # noqa: BLE001
+        return [], []
+    p = pos.get(inst_id)
+    has_pos = bool(p and (p.get("long") == long))
+    mine, other = [], []
+    for typ in ALGO_TYPES:
+        try:
+            rows = ctx.get("/api/v5/trade/orders-algo-pending", {"ordType": typ, "instType": "SWAP", "instId": inst_id}) or []
+        except Exception:  # noqa: BLE001
+            continue
+        for a in rows:
+            if a.get("instId") != inst_id or not a.get("algoId"):
+                continue
+            cid = str(a.get("algoClOrdId") or "")
+            ps = str(a.get("posSide") or "net")
+            same_side = ps == ("long" if long else "short") or (ps == "net" and str(a.get("side")) == ("sell" if long else "buy"))
+            rec = {"algoId": a["algoId"], "type": typ, "cid": cid, "posSide": ps, "side": a.get("side"), "sl": a.get("slTriggerPx"),
+                   "tp": a.get("tpTriggerPx"), "sz": a.get("sz")}
+            (mine if cid.startswith(OURS) and same_side and not has_pos else other).append(rec)
+    return mine, other
+
+
+def ensure_lev(ctx, FU, inst_id: str, lev: int, st: dict, now: int, log) -> int:
+    """the leverage for a new owner long → the leverage used (0 = do not open). Already at ≤ lev → no call at all. OKX 59668 (pending
+    algo orders block a leverage change) → cancel ONLY our orphaned ones (no position behind them) and try once more; a non-ours or
+    a live one is reported and the entry skipped rather than opened above the approved leverage."""
+    own = st.setdefault("own", {})
+    cur = _cur_lev(ctx, inst_id)
+    if cur is not None and cur == lev:
+        return lev
+    try:
+        FU.set_leverage(ctx, inst_id, lev, True)
+        return lev
+    except Exception as e:  # noqa: BLE001
+        if "59668" not in str(e):
+            raise
+    mine, other = orphan_algos(ctx, inst_id)
+    if mine:
+        try:
+            ctx.post("/api/v5/trade/cancel-algos", [{"instId": inst_id, "algoId": a["algoId"]} for a in mine])
+        except Exception as e:  # noqa: BLE001
+            log({"ev": "owner_orphan_cancel_error", "inst": inst_id, "error": str(e)[:200]})
+        try:
+            ctx.forget(inst_id)
+        except Exception:  # noqa: BLE001
+            pass
+    log({"ev": "owner_orphan_algos", "inst": inst_id, "cancelled": mine, "left": other})
+    own.setdefault("alerts", []).append({"t": now, "text": f"{inst_id.split('-')[0]}: плечо блокировали условные ордера — отменено наших "
+                                         f"«сирот» (без позиции) {len(mine)}" + (f"; не тронуто чужих / живых {len(other)}: "
+                                         + ", ".join(f"{a['type']} {a['cid'] or a['algoId']} sl {a['sl']} tp {a['tp']}" for a in other[:4]) if other else "")})
+    try:
+        FU.set_leverage(ctx, inst_id, lev, True)
+        return lev
+    except Exception as e:  # noqa: BLE001
+        if cur is not None and cur <= lev:
+            return cur                     # the leverage already in place is not above the approved one → keep it
+        log({"ev": "owner_lev_failed", "inst": inst_id, "error": str(e)[:200]})
+        return 0
 
 
 def open_risk(ctx, st: dict) -> float:
@@ -338,6 +423,98 @@ def _ms(iso: str) -> int:
     return int(_dt.datetime.fromisoformat(str(iso).replace("Z", "+00:00")).timestamp() * 1000)
 
 
+def open_1204(ctx, FU, ap, st: dict, k: dict, coin: str, pos: dict, bud: float, now: int, seq: int, sleep, log) -> list:
+    """one coin of owner_entries_1204: two halves (target 1 / the trailed rest) → the fill records"""
+    from ..agents import reentry as RE
+    cond = k.get("condition") or {}
+    bar_from, last_bar = _ms(cond["bar_from_utc"]), _ms(cond["last_1h_bar_utc"])
+    inst_id = f"{coin}-USDT-SWAP"
+    p = pos.get(inst_id)
+    if p and p.get("long"):          # a long of the 16:55 plan is still open: its stops would mix with the new one on OKX
+        return [{"coin": coin, "skip": "прежний лонг ещё открыт — новый не открываю (стопы смешались бы)"}]
+    recs = []
+    try:
+        h1 = _closed(ctx, inst_id, "1H", 48)
+        a = RE.atr(h1)
+        lows = [r[3] for r in h1 if bar_from <= r[0] <= last_bar]
+        stop = min(lows) - float(k.get("stop_buffer_atr", 0.2)) * a if lows and a else None
+        px = float((ctx.ticker(inst_id) or {}).get("last") or 0)
+        if not stop or not px or stop >= px:
+            return [{"coin": coin, "skip": f"нет стопа (минимум {min(lows) if lows else '—'}, цена {px})"}]
+        if (px - stop) / px > float(k.get("max_stop_pct", 8)) / 100:
+            return [{"coin": coin, "skip": f"стоп дальше {k.get('max_stop_pct', 8)} %"}]
+        tp = (k.get("tp") or {}).get(coin)
+        if tp is None:
+            pk_from = _ms(k.get("peak_from_utc") or cond["bar_from_utc"])
+            tp = max([r[2] for r in h1 if r[0] >= pk_from] or [0])
+        tp = float(tp or 0)
+        if tp <= px * 1.003:
+            tp = px + 2 * (px - stop)                       # the peak is already behind the price → 2R
+        for part, t_ in (("цель", tp), ("остаток", None)):
+            seq += 1
+            r = _open(ctx, FU, ap, st, k, coin, stop, t_, bud, now, seq, sleep, log, "1204", 0.5)
+            r["part"] = part
+            if part == "цель":
+                r["tp1"] = round(tp, 6)
+            recs.append(r)
+            if r.get("skip") and not r.get("filled"):
+                break                                       # the leverage / cap refused this coin: not the second half either
+    except Exception as e:  # noqa: BLE001
+        recs.append({"coin": coin, "error": str(e)[:200]})
+        log({"ev": "owner_entry_error", "coin": coin, "stage": "1204", "error": str(e)[:200]})
+    return recs
+
+
+def retry_1204(ctx, FU, ap, st: dict, k: dict, S: dict, bud: float, now: int, sleep, log) -> dict | None:
+    """04.12 00:00 (coordinator, the owner's approval covers BTC): a coin whose entry failed is retried once the blocking orders are
+    cleared — only while the price is above the level, at most «max_above_close_pct» over the 22:00 UTC close, and before its own expiry"""
+    rt = k.get("retry") or {}
+    own = st.setdefault("own", {})
+    out = {}
+    for coin, r in rt.items():
+        fs = [f for f in S.get("fills") or [] if f.get("coin") == coin]
+        if any(f.get("filled") for f in fs) or S.get(f"retry_{coin}_done"):
+            continue
+        inst_id = f"{coin}-USDT-SWAP"
+        px = float((ctx.ticker(inst_id) or {}).get("last") or 0)
+        lo, hi = float(r["min_px"]), float(r["close_ref"]) * (1 + float(r.get("max_above_close_pct", 2)) / 100)
+        why = None
+        if now >= _ms(r["until_utc"]):
+            why = f"срок повтора вышел ({r.get('until_ru') or r['until_utc']}), цена {px:g}"
+        elif not px:
+            continue
+        elif px <= lo:
+            why = None if now < _ms(r["until_utc"]) else f"цена {px:g} не выше {lo:g}"
+            if why is None:
+                out[coin] = f"ждём: цена {px:g} ≤ {lo:g}"
+                continue
+        elif px > hi:
+            out[coin] = f"ждём: цена {px:g} выше {hi:.0f} (не догоняем)"
+            continue
+        if why:
+            S[f"retry_{coin}_done"] = now
+            own.setdefault("alerts", []).append({"t": now, "text": f"{coin} пропущен: {why}."})
+            out[coin] = why
+            continue
+        try:
+            pos = ctx.positions(fresh=True) or {}
+        except Exception:  # noqa: BLE001
+            pos = {}
+        recs = open_1204(ctx, FU, ap, st, k, coin, pos, bud, now, 1300 + int(S.get(f"retry_{coin}_n", 0)) * 10, sleep, log)
+        S[f"retry_{coin}_n"] = int(S.get(f"retry_{coin}_n", 0)) + 1
+        if any(f.get("filled") for f in recs):
+            S["fills"] = [f for f in S.get("fills") or [] if f.get("coin") != coin] + recs
+            S[f"retry_{coin}_done"] = now
+            own.setdefault("alerts", []).append({"t": now, "text": f"{coin} открыт повторно (после снятия блокирующих ордеров): " + "; ".join(
+                f"({f.get('part')}) {f.get('filled', 0)} контр. по {f.get('avg_px')}, стоп {f.get('stop')}, цель {f.get('tp') or 'трейлинг 1,5 ATR'}, риск {f.get('risk_usd')} $"
+                for f in recs if f.get("filled"))})
+        elif S[f"retry_{coin}_n"] >= int(r.get("tries", 3)):
+            S[f"retry_{coin}_done"] = now
+            own.setdefault("alerts", []).append({"t": now, "text": f"{coin} пропущен: " + "; ".join(str(f.get("skip") or f.get("error") or f.get("state")) for f in recs)})
+        out[coin] = recs
+    return out or None
+
+
 def step_1204(ctx, FU, ap, st: dict, k: dict, bud: float, now: int, sleep, log) -> dict:
     from ..agents import reentry as RE
     own = st.setdefault("own", {})
@@ -368,40 +545,8 @@ def step_1204(ctx, FU, ap, st: dict, k: dict, bud: float, now: int, sleep, log) 
             pos = {}
         recs, seq = [], 1200
         for coin in k.get("coins") or ["BTC", "ETH", "SOL"]:
-            inst_id = f"{coin}-USDT-SWAP"
-            p = pos.get(inst_id)
-            if p and p.get("long"):          # a long of the 16:55 plan is still open: its stops would mix with the new one on OKX
-                recs.append({"coin": coin, "skip": "прежний лонг ещё открыт — новый не открываю (стопы смешались бы)"})
-                continue
-            try:
-                h1 = _closed(ctx, inst_id, "1H", 48)
-                a = RE.atr(h1)
-                lows = [r[3] for r in h1 if bar_from <= r[0] <= last_bar]
-                stop = min(lows) - float(k.get("stop_buffer_atr", 0.2)) * a if lows and a else None
-                px = float((ctx.ticker(inst_id) or {}).get("last") or 0)
-                if not stop or not px or stop >= px:
-                    recs.append({"coin": coin, "skip": f"нет стопа (минимум {min(lows) if lows else '—'}, цена {px})"})
-                    continue
-                if (px - stop) / px > float(k.get("max_stop_pct", 8)) / 100:
-                    recs.append({"coin": coin, "skip": f"стоп дальше {k.get('max_stop_pct', 8)} %"})
-                    continue
-                tp = (k.get("tp") or {}).get(coin)
-                if tp is None:
-                    pk_from = _ms(k.get("peak_from_utc") or cond["bar_from_utc"])
-                    tp = max([r[2] for r in h1 if r[0] >= pk_from] or [0])
-                tp = float(tp or 0)
-                if tp <= px * 1.003:
-                    tp = px + 2 * (px - stop)                       # the peak is already behind the price → 2R
-                for part, t_ in (("цель", tp), ("остаток", None)):
-                    seq += 1
-                    r = _open(ctx, FU, ap, st, k, coin, stop, t_, bud, now, seq, sleep, log, "1204", 0.5)
-                    r["part"] = part
-                    if part == "цель":
-                        r["tp1"] = round(tp, 6)
-                    recs.append(r)
-            except Exception as e:  # noqa: BLE001
-                recs.append({"coin": coin, "error": str(e)[:200]})
-                log({"ev": "owner_entry_error", "coin": coin, "stage": "1204", "error": str(e)[:200]})
+            seq += 10
+            recs += open_1204(ctx, FU, ap, st, k, coin, pos, bud, now, seq, sleep, log)
         stages["1204"] = {"t": now, "c4": c4, "fills": recs}
         own.setdefault("alerts", []).append({"t": now, "text": f"Лонги 04.12 открыты (4ч 20:00–24:00 Киев закрылась на {c4:g} > {lvl:g}): " + "; ".join(
             f"{r['coin']} ({r.get('part')}) {r.get('filled', 0)} контр. по {r.get('avg_px')}, стоп {r.get('stop')}, цель {r.get('tp') or 'трейлинг 1,5 ATR'}"
@@ -410,6 +555,9 @@ def step_1204(ctx, FU, ap, st: dict, k: dict, bud: float, now: int, sleep, log) 
         return out
     if not S.get("fills"):
         return {**out, "skip": S.get("skip")}
+    rr = retry_1204(ctx, FU, ap, st, k, S, bud, now, sleep, log)
+    if rr:
+        out["retry"] = rr
     out["runners"] = runners(ctx, FU, ap, st, k, now, log, stage="1204", rkey="runners1204")
     pn = k.get("pre_nfp") or {}
     if pn.get("t_utc") and now >= _ms(pn["t_utc"]) and not S.get("pre_nfp_done"):

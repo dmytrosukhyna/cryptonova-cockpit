@@ -243,3 +243,94 @@ def test_1204_pre_nfp_tightens_every_open_stop(monkeypatch):
     moved = {e["coin"]: e["stop"] for e in logs if e.get("ev") == "owner_pre_nfp_stop"}
     assert moved and all(moved[c] > s0[c] for c in moved)
     assert any("перед NFP" in a["text"] for a in st["own"]["alerts"])
+
+
+class _LevCtx:
+    """a minimal ctx for the leverage / orphan-algo path"""
+    def __init__(self, lev, algos, pos=None):
+        self.lev, self.al, self.pos, self.posted = lev, algos, pos or {}, []
+
+    def get(self, path, params=None):
+        if path.endswith("leverage-info"):
+            return [{"posSide": "long", "lever": str(self.lev)}]
+        if path.endswith("orders-algo-pending"):
+            return [a for a in self.al if a["ordType"] == params["ordType"]]
+        return []
+
+    def post(self, path, body):
+        self.posted.append((path, body))
+        if path.endswith("cancel-algos"):
+            ids = {b["algoId"] for b in body}
+            self.al = [a for a in self.al if a["algoId"] not in ids]
+
+    def positions(self, fresh=False):
+        return self.pos
+
+    def forget(self, inst):
+        pass
+
+
+def test_59668_cancels_only_our_orphans_then_sets_the_leverage():
+    """04.12 00:00: OKX 59668 on BTC — leftover algo orders block set-leverage; only OUR orders with no position behind are cancelled"""
+    algos = [{"ordType": "conditional", "instId": "BTC-USDT-SWAP", "algoId": "1", "algoClOrdId": "cnqos1796314829801", "posSide": "long", "side": "sell"},
+             {"ordType": "move_order_stop", "instId": "BTC-USDT-SWAP", "algoId": "2", "algoClOrdId": "someoneelse", "posSide": "long", "side": "sell"}]
+    ctx = _LevCtx(5, algos)
+    calls = []
+
+    class FUx:
+        @staticmethod
+        def set_leverage(c, inst, lev, long):
+            calls.append(lev)
+            if any(a["algoId"] == "1" for a in c.al):
+                raise RuntimeError("OKX /api/v5/account/set-leverage: 59668 Cancel isolated margin TP/SL, trailing, trigger…")
+    st, logs = {}, []
+    assert OE.ensure_lev(ctx, FUx, "BTC-USDT-SWAP", 3, st, NOW, logs.append) == 3
+    cancelled = [b for p, b in ctx.posted if p.endswith("cancel-algos")]
+    assert cancelled == [[{"instId": "BTC-USDT-SWAP", "algoId": "1"}]] and [a["algoId"] for a in ctx.al] == ["2"]   # «someoneelse» untouched
+    assert "не тронуто" in st["own"]["alerts"][-1]["text"] and calls == [3, 3]
+    # already at ×3 → no set-leverage call at all
+    calls.clear()
+    assert OE.ensure_lev(_LevCtx(3, []), FUx, "BTC-USDT-SWAP", 3, {}, NOW, logs.append) == 3 and calls == []
+    # a position behind our order → it is NOT an orphan; still blocked at ×5 → the entry is skipped (never above the approved ×3)
+    live = _LevCtx(5, algos[:1], pos={"BTC-USDT-SWAP": {"long": True, "sz": 1}})
+    assert OE.ensure_lev(live, FUx, "BTC-USDT-SWAP", 3, {}, NOW, logs.append) == 0 and not [p for p, b in live.posted if p.endswith("cancel-algos")]
+
+
+def test_1204_btc_retry_within_the_price_band_and_expiry(monkeypatch):
+    fk, ctx = ctx_with(monkeypatch, 1, 1)
+    _bars1h(monkeypatch, 99500.0)
+    real = FU.set_leverage
+    state = {"block": True}
+
+    def setlev(c, inst, lev, long):
+        if inst == "BTC-USDT-SWAP" and state["block"]:
+            raise RuntimeError("59668 Cancel isolated margin TP/SL, trailing, trigger and chase orders")
+        return real(c, inst, lev, long)
+    monkeypatch.setattr(FU, "set_leverage", setlev)
+    monkeypatch.setattr(OE, "_cur_lev", lambda c, i, long=True: 5)
+    monkeypatch.setattr(OE, "orphan_algos", lambda c, i, long=True: ([], []))
+    k = _k1204()
+    k["owner_entries_1204"]["retry"] = {"BTC": {"min_px": 99000, "close_ref": 99500.0, "max_above_close_pct": 2, "until_utc": _iso(NOW + 45 * 60_000), "tries": 3}}
+    st = {}
+    OE.step(ctx, FU, ap, st, k, 10000.0, NOW + 60_000, F.nosleep, lambda *_: None)
+    S = st["own"]["stages"]["1204"]
+    assert not any(f.get("filled") for f in S["fills"] if f["coin"] == "BTC") and any(f.get("filled") for f in S["fills"] if f["coin"] == "ETH")
+    state["block"] = False
+    OE.step(ctx, FU, ap, st, k, 10000.0, NOW + 120_000, F.nosleep, lambda *_: None)
+    btc = [f for f in S["fills"] if f["coin"] == "BTC" and f.get("filled")]
+    assert len(btc) == 2 and S.get("retry_BTC_done") and "BTC открыт повторно" in st["own"]["alerts"][-1]["text"]
+    n = len(fk.orders)
+    OE.step(ctx, FU, ap, st, k, 10000.0, NOW + 180_000, F.nosleep, lambda *_: None)
+    assert len([o for o in fk.orders[n:] if o.get("attachAlgoOrds")]) == 0
+
+
+def test_1204_btc_retry_skips_when_chasing_or_expired(monkeypatch):
+    fk, ctx = ctx_with(monkeypatch, 1, 1)
+    _bars1h(monkeypatch, 99500.0)
+    k = _k1204()
+    k["owner_entries_1204"]["retry"] = {"BTC": {"min_px": 99000, "close_ref": 90000.0, "max_above_close_pct": 2, "until_utc": _iso(NOW + 45 * 60_000)}}
+    st = {"own": {"stages": {"1204": {"t": NOW, "c4": 99500.0, "fills": [{"coin": "BTC", "error": "59668"}, {"coin": "ETH", "filled": 1, "avg_px": 3000, "stop": 2900}]}}}}
+    r = OE.step(ctx, FU, ap, st, k, 10000.0, NOW + 60_000, F.nosleep, lambda *_: None)
+    assert "не догоняем" in r["1204"]["retry"]["BTC"] and not fk.orders                 # 100 000 > 90 000 × 1.02
+    OE.step(ctx, FU, ap, st, k, 10000.0, NOW + 46 * 60_000, F.nosleep, lambda *_: None)
+    assert st["own"]["alerts"][-1]["text"].startswith("BTC пропущен: срок повтора вышел") and not fk.orders

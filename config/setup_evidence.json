@@ -1,6 +1,89 @@
 {
-  "about": "Evidence gate for the setups the system may PROPOSE to the owner (lead decision 03.12): only setups with n ≥ 30 and a positive net expectancy on the last 2 years go to the owner. Filled by the research runs.",
+  "about": "Evidence gate for the setups the system may PROPOSE to the owner (lead decision 03.12): only setups with n ≥ 30 and a positive net expectancy on the last 2 years go to the owner. Filled by the research runs. 03.12 21:20 UTC: post-crash and NFP-plan setups added (148 post-crash variants: 2 pass, both weak).",
   "setups": {
-    "rebound_reclaim_1h": {"n": 533, "exp_R": -0.088, "win": 0.44, "max_dd_R": -58.4, "source": "scripts/research/be_test.py, run 47176394888", "allowed": false}
+    "rebound_reclaim_1h": {
+      "n": 533,
+      "exp_R": -0.088,
+      "win": 0.44,
+      "max_dd_R": -58.4,
+      "source": "scripts/research/be_test.py, run 47176394888",
+      "allowed": false
+    },
+    "post_crash_retest_low_fundneg": {
+      "n": 36,
+      "events": 17,
+      "exp_R": 0.217,
+      "t": 0.79,
+      "win": 0.47,
+      "max_dd_R": -6.7,
+      "halves": [
+        0.337,
+        0.096
+      ],
+      "stop_pct_med": 3.09,
+      "rule_ru": "после дня BTC ≤ −5 % (72 ч): монета топ-10 отскочила ≥ 1,5 ATR 1ч от минимума окна, вернулась к нему (≤ 0,6 %), закрыла 1ч зелёной выше минимума, фандинг монеты < 0 → вход на открытии следующего часа; стоп = минимум − 0,3 ATR 1ч; половина на 2R, остаток — трейлинг 1,5 ATR 1ч",
+      "source": "scripts/research/post_crash_setups.py + nfp_scenarios.py, run 47204727065 (lab 2022-11 → 2026-11, 30 coins)",
+      "allowed": true,
+      "caution_ru": "проходит порог (n ≥ 30, ожидание > 0, обе половины > 0), но t 0,79 — не отличить от случая: 1 из 148 вариантов; маленький размер"
+    },
+    "post_crash_fund_flip_6": {
+      "n": 47,
+      "events": 8,
+      "exp_R": 0.049,
+      "t": 0.23,
+      "win": 0.34,
+      "max_dd_R": -10.8,
+      "source": "scripts/research/post_crash_setups.py + nfp_scenarios.py, run 47204727065 (lab 2022-11 → 2026-11, 30 coins)",
+      "allowed": true,
+      "caution_ru": "проходит порог формально (+0,05R), по сути ноль — предлагать только как наблюдение"
+    },
+    "post_crash_day_open": {
+      "n": 236,
+      "exp_R": -0.491,
+      "win": 0.24,
+      "max_dd_R": -122.7,
+      "source": "scripts/research/post_crash_setups.py + nfp_scenarios.py, run 47204727065 (lab 2022-11 → 2026-11, 30 coins)",
+      "allowed": false
+    },
+    "post_crash_reclaim_4h_low": {
+      "n": 269,
+      "exp_R": -0.424,
+      "win": 0.26,
+      "max_dd_R": -120.2,
+      "source": "scripts/research/post_crash_setups.py + nfp_scenarios.py, run 47204727065 (lab 2022-11 → 2026-11, 30 coins)",
+      "allowed": false
+    },
+    "post_crash_retest_low_any": {
+      "n": 156,
+      "exp_R": -0.237,
+      "win": 0.33,
+      "max_dd_R": -38.2,
+      "source": "scripts/research/post_crash_setups.py + nfp_scenarios.py, run 47204727065 (lab 2022-11 → 2026-11, 30 coins)",
+      "allowed": false
+    },
+    "spring_7d_low_1h": {
+      "n": 809,
+      "exp_R": -0.245,
+      "win": 0.32,
+      "max_dd_R": -205.6,
+      "btc": {
+        "n": 84,
+        "exp_R": -0.553
+      },
+      "source": "scripts/research/post_crash_setups.py + nfp_scenarios.py, run 47204727065 (lab 2022-11 → 2026-11, 30 coins)",
+      "allowed": false
+    },
+    "reclaim_5d_high_retest": {
+      "n": 684,
+      "exp_R": -0.131,
+      "win": 0.36,
+      "max_dd_R": -108.8,
+      "btc": {
+        "n": 74,
+        "exp_R": -0.61
+      },
+      "source": "scripts/research/post_crash_setups.py + nfp_scenarios.py, run 47204727065 (lab 2022-11 → 2026-11, 30 coins)",
+      "allowed": false
+    }
   }
 }

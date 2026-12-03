@@ -55,11 +55,38 @@ class Hacks:
                 self._save("state.json", st)
                 doc = HD.public(st, now)
                 self._save("hacks_desk.json", doc)
+                try:                                          # 03.12 17:15: «Взлом → шорт по монете» (paper) on the same incidents + the news unit
+                    self.tick_coin(now, st, idx, swap_set, HD)
+                except Exception as e:  # noqa: BLE001
+                    self.coin_err = f"{type(e).__name__}: {str(e)[:80]}"
                 self.last_err = None
                 return doc
             except Exception as e:  # noqa: BLE001
                 self.last_err = type(e).__name__
                 return None
+
+    def tick_coin(self, now, hd_state, idx, swap_set, HD, news_path=None, px=None, bars=None):
+        from cnq.agents import hack_coin as HC
+        incs = [{"key": f"hd:{i.get('source')}:{i.get('t_seen')}:{i.get('name')}", "text": f"{i.get('name') or ''}", "source": i.get("source"),
+                 "t_seen": i.get("t_seen")} for i in (hd_state.get("incidents") or []) if now - int(i.get("t_seen") or 0) < 15 * 60_000]
+        np_ = news_path or os.path.join(os.path.dirname(self.dir), "news_shock", "state.json")
+        try:
+            with open(np_, encoding="utf-8") as f:
+                ns = json.load(f)
+        except (OSError, ValueError):
+            ns = {}
+        for s in ns.get("shocks") or []:
+            if s.get("category") in ("hack", "security") and int(s.get("severity") or 0) >= 3 and now - int(s.get("seen_t") or 0) < 15 * 60_000:
+                incs.append({"key": f"ns:{s.get('id')}", "text": f"{s.get('title') or ''} {s.get('title_ru') or ''}", "source": s.get("source"),
+                             "t_seen": s.get("seen_t")})
+        def _bars(inst, since):
+            d = HD.okx("/api/v5/market/candles", instId=inst, bar="5m", limit=100)
+            return sorted((int(r[0]), float(r[2]), float(r[3]), float(r[4])) for r in d if int(r[0]) + 300_000 > since)
+        st = HC.step(self._load("coin_state.json"), now, incs, HC.protos_from(idx), swap_set, px or HD.last_px, bars or _bars)
+        self._save("coin_state.json", st)
+        self._save("hack_coin.json", HC.public(st))
+        self.coin_err = None
+        return st
 
     def desk(self):
         d = self._load("hacks_desk.json")

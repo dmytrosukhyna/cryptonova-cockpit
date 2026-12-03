@@ -1,0 +1,6 @@
+{
+  "about": "«Взлом → шорт по монете» (owner 03.12.2026 17:15). paper: the paper desk's parameters (cnq/agents/hack_coin.py); real: the PROPOSAL for the real account (cnq/execution/okx_hack_short.py) — it acts only when config/owner_overrides.json «hack_short_1203».armed is true (the owner's yes). The calibration (scripts/research/hack_cascade.py, workflow research-hack) sets the trail / stop / delay.",
+  "paper": {"trail": 0.05, "stop": 0.15, "hold_h": 72, "size_first": 2000, "size_rel": 1000, "max_coins": 6},
+  "real": {"risk_pct_event": 0.005, "max_events_day": 2, "max_coins": 4, "lev_max": 3, "stop": 0.12, "trail": 0.05, "trail_activate": 0.03,
+           "max_age_min": 30, "min_severity": 4}
+}

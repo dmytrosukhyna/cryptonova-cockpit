@@ -449,6 +449,11 @@ class Api:
                                       "fills": {k: [[f.get("coin"), f.get("part"), f.get("filled"), f.get("avg_px"), f.get("stop"), f.get("tp"), f.get("lev"),
                                                      f.get("risk_usd"), f.get("state") or f.get("skip") or f.get("error")] for f in (v or {}).get("fills") or []]
                                                 for k, v in (oe_.get("stages") or {}).items()}}
+            hc_ = self._read(os.path.join(os.path.dirname(os.path.abspath(self.web)), "data", "hacks", "hack_coin.json")) if hasattr(self, "web") else None
+            if hc_:
+                res["hack_coin"] = {"err": getattr(getattr(self, "hacks", None), "coin_err", None), "eq": hc_.get("equity"), "trades": hc_.get("trades"),
+                                    "open": [[o.get("coin"), o.get("role")] for o in hc_.get("open") or []],
+                                    "events": [[e.get("t"), e.get("coins"), e.get("opened")] for e in (hc_.get("events") or [])[:5]]}
             i_ = self._read(os.path.join(vw.dir, "impulse_desk.json")) or {}
             res["impulse"] = {"err": getattr(vw, "impulse_err", None), "t": i_.get("t"),
                               **{k: {"tr": x.get("trades"), "eq": x.get("equity"), "r": x.get("sum_r"), "open": [[p.get("coin"), p.get("side")] for p in x.get("open") or []]}
@@ -876,6 +881,9 @@ class Api:
             return self.experiments.factory()
         if path == "/v2/owner/hacks":                                  # 20.11: «Взломы → шорт (тест)», owner only
             return self.hacks.desk()
+        if path == "/v2/owner/hack_coin":                              # 03.12: «Взлом → шорт по монете (тест)», owner only
+            d_ = self._read(os.path.join(self.hacks.dir, "hack_coin.json"))
+            return (200, {"name": "hack_coin", "data": d_}) if d_ else (503, {"error": "no_data", "last_error": getattr(self.hacks, "coin_err", None)})
         if path == "/v2/owner/peter":                                  # 11.11: «Питер» (MT5), owner only
             return self.peter.desk()
         if path == "/v2/owner/peter/token":

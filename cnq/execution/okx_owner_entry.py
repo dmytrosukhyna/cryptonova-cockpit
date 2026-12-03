@@ -42,7 +42,8 @@ def _stage3_stop(ctx, inst_id: str, px: float) -> float | None:
     return max(stop, px * 0.94)
 
 
-def _open(ctx, FU, ap, st, k, coin: str, stop: float, tp: float | None, bud: float, now: int, seq: int, sleep, log, stage: str) -> dict:
+def _open(ctx, FU, ap, st, k, coin: str, stop: float, tp: float | None, bud: float, now: int, seq: int, sleep, log, stage: str,
+          frac: float = 1.0) -> dict:
     inst_id = f"{coin}-USDT-SWAP"
     inst = ctx.inst(inst_id)
     if not inst:
@@ -57,7 +58,7 @@ def _open(ctx, FU, ap, st, k, coin: str, stop: float, tp: float | None, bud: flo
     if worst <= stop * 1.002:
         return {"coin": coin, "skip": f"цена {ask} у стопа {stop}"}
     lev = max(1, min(int(k.get("lev_max") or 3), int(float(inst.get("lever") or 3))))
-    risk_usd = float(k.get("risk_pct") or 0.005) * bud
+    risk_usd = float(k.get("risk_pct") or 0.005) * bud * frac
     coins = risk_usd / (worst - stop)
     avail = ctx.avail_usdt()
     if coins * worst > avail * 0.9 * lev:
@@ -79,10 +80,63 @@ def _open(ctx, FU, ap, st, k, coin: str, stop: float, tp: float | None, bud: flo
     return rec
 
 
+def _atr_stop(ctx, coin: str, mult: float = 1.5) -> float | None:
+    """today's (UTC) low − mult × the 1h ATR"""
+    from ..agents import reentry as RE
+    rows = _closed(ctx, f"{coin}-USDT-SWAP", "1H", 48)
+    if len(rows) < 20:
+        return None
+    day0 = rows[-1][0] // 86_400_000 * 86_400_000
+    lo = min(r[3] for r in rows if r[0] >= day0) if any(r[0] >= day0 for r in rows) else rows[-1][3]
+    return lo - mult * RE.atr(rows)
+
+
+def step_now(ctx, FU, ap, st: dict, k: dict, bud: float, now: int, sleep, log) -> dict | None:
+    """03.12 16:55 (owner, real money: «Возвращаем наши позиции лонговые»): every coin at once, ONCE — half with the first target
+    (BTC tp_btc-equivalent) attached, half as the runner on the stop only"""
+    own = st.setdefault("own", {})
+    stages = own.setdefault("stages", {})
+    nw = k.get("now") or {}
+    if not nw or "now" in stages:
+        return None
+    btc_last = float((ctx.ticker("BTC-USDT-SWAP") or {}).get("last") or 0)
+    tp_btc = float(k.get("tp_btc") or 54000)
+    recs, seq = [], 800
+    coins = [(c, float(x)) for c, x in (nw.get("stops") or {}).items()]
+    for c in nw.get("atr_coins") or []:
+        try:
+            sp = _atr_stop(ctx, c, float(nw.get("atr_mult") or 1.5))
+        except Exception:  # noqa: BLE001
+            sp = None
+        if sp:
+            coins.append((c, sp))
+        else:
+            recs.append({"coin": c, "skip": "нет свечей 1ч для стопа"})
+    for coin, stop in coins:
+        px = float((ctx.ticker(f"{coin}-USDT-SWAP") or {}).get("last") or 0)
+        tp = (tp_btc if coin == "BTC" else px * tp_btc / btc_last) if px and btc_last else None
+        for part, t_ in (("цель", tp), ("остаток", None)):
+            seq += 1
+            try:
+                r = _open(ctx, FU, ap, st, k, coin, stop, t_, bud, now, seq, sleep, log, "now", 0.5)
+                r["part"] = part
+                recs.append(r)
+            except Exception as e:  # noqa: BLE001
+                recs.append({"coin": coin, "part": part, "error": str(e)[:200]})
+                log({"ev": "owner_entry_error", "coin": coin, "stage": "now", "error": str(e)[:200]})
+    stages["now"] = {"t": now, "btc": btc_last, "fills": recs}
+    own.setdefault("alerts", []).append({"t": now, "text": "Возврат в лонги по приказу владельца: " + "; ".join(
+        f"{r['coin']} ({r.get('part')}) {r.get('filled', 0)} контр. по {r.get('avg_px')} стоп {r.get('stop')} цель {r.get('tp')}" if r.get("filled")
+        else f"{r['coin']}: {r.get('skip') or r.get('error') or r.get('state')}" for r in recs)})
+    return {"opened": recs}
+
+
 def step(ctx, FU, ap, st: dict, ov: dict, bud: float, now: int, sleep, log) -> dict | None:
     k = cfg(ov)
     if not k:
         return None
+    if k.get("now"):
+        return step_now(ctx, FU, ap, st, k, bud, now, sleep, log)
     own = st.setdefault("own", {})
     stages = own.setdefault("stages", {})
     btc = ctx.ticker("BTC-USDT-SWAP") or {}

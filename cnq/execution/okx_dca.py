@@ -622,7 +622,7 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
     # 3. new bots at a new closed 15m bar
     bar_t = now // BAR * BAR - BAR
     paused = bool(k_.get("pause"))
-    long_only = False
+    long_only = bool(k_.get("long_only"))             # 03.12 16:55 (owner): the pilot restarts long-only
     if paused:                                        # 03.12 16:42 (owner): the staged re-entry's stage 2 lifts the pause, long-only
         try:
             from . import okx_owner_entry as OE

@@ -48,6 +48,26 @@ def test_copies_stay_paused_for_the_real_sleeve():
     import json
     ov = json.load(open("config/owner_overrides.json", encoding="utf-8"))
     assert ov["fut_pause_1203"]["on"] is True and ov["owner_entries_1203"]["on"] is True
-    assert ov["owner_entries_1203"]["stage1"]["stops"] == {"BTC": 51300, "ETH": 1500, "SOL": 63.0} and ov["owner_entries_1203"]["lev_max"] == 3
+    oe = ov["owner_entries_1203"]
+    assert oe["now"]["stops"] == {"BTC": 50700, "ETH": 1475, "SOL": 62.2} and oe["lev_max"] == 3 and oe["risk_pct"] == 0.005
+    assert ov["dca_real_1202"]["pause"] is False and ov["dca_real_1202"]["long_only"] is True
     a = O.active(ov, 1_796_320_000_000, real=True)
     assert O.blocked(a, "ETH", "LONG", 1_796_320_000_000)
+
+
+def test_now_mode_opens_every_coin_once_in_two_halves(monkeypatch):
+    fk, ctx = ctx_with(monkeypatch, 1, 1)
+    monkeypatch.setattr(OE, "_atr_stop", lambda c, coin, mult=1.5: F.PX[coin] * 0.95)
+    k = {"owner_entries_1203": {"on": True, "risk_pct": 0.005, "lev_max": 3, "tp_btc": 104000,
+                                "now": {"stops": {"BTC": 97000, "ETH": 2900}, "atr_coins": ["DOT"]}}}
+    st, logs = {}, []
+    OE.step(ctx, FU, ap, st, k, 2000.0, NOW, F.nosleep, logs.append)
+    ent = [o for o in fk.orders if o.get("attachAlgoOrds")]
+    assert len(ent) == 6 and {o["instId"] for o in ent} == {"BTC-USDT-SWAP", "ETH-USDT-SWAP", "DOT-USDT-SWAP"}
+    with_tp = [o for o in ent if o["attachAlgoOrds"][0].get("tpTriggerPx")]
+    assert len(with_tp) == 3 and all(o["attachAlgoOrds"][0]["slTriggerPx"] for o in ent)
+    risk = sum(f.get("risk_usd", 0) for f in st["own"]["stages"]["now"]["fills"])
+    assert risk <= 2000 * 0.005 * 3 * 1.02
+    n = len(fk.orders)
+    OE.step(ctx, FU, ap, st, k, 2000.0, NOW + 60_000, F.nosleep, logs.append)
+    assert len(fk.orders) == n

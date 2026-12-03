@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install -q numpy pillow pytest cryptography pyjwt
+      - run: pip install -q numpy pandas pillow pytest cryptography pyjwt
       - name: tests/run.py against the known failures
         run: |
           # 14.11: owner_health reads origin/main under GITHUB_ACTIONS; the tests that need it set it themselves

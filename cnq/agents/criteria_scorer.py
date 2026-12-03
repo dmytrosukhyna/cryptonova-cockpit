@@ -17,7 +17,7 @@ def library() -> dict:
         return json.load(f)
 
 
-def _one(c: dict, I: dict, now: int):
+def _one(c: dict, I: dict, now: int, coin: str = "BTC"):
     """→ (active, side, note) for one criterion"""
     r = c.get("rule") or {}
     k = r.get("kind")
@@ -41,7 +41,7 @@ def _one(c: dict, I: dict, now: int):
         return False, 0, None, 1.0
     if k == "pattern":
         for p in I.get("patterns") or []:
-            if p.get("coin") == "BTC" and p.get("kind") in r["kinds"] and p.get("status") in ("forming", "near", "broken_down", "broken_up"):
+            if p.get("coin") == coin and p.get("kind") in r["kinds"] and p.get("status") in ("forming", "near", "broken_down", "broken_up"):
                 side = -1 if (p["kind"] != "ascending_triangle" or p["status"] == "broken_down") else 1
                 if p["status"] == "broken_up" and p["kind"] == "descending_triangle":
                     side = 1
@@ -64,12 +64,20 @@ def _one(c: dict, I: dict, now: int):
     return False, 0, None, 1.0
 
 
-def evaluate(I: dict, now: int, lib: dict | None = None) -> dict:
+def evaluate(I: dict, now: int, lib: dict | None = None, coin: str = "BTC") -> dict:
+    """the board for `coin` (BTC / ETH / SOL): patterns are the coin's own; news, speed, flows, sentiment are market-wide;
+    for ETH the ETH/BTC trend counts as its own criterion"""
     lib = lib or library()
     rows = []
-    for c in lib.get("criteria") or []:
+    crit = list(lib.get("criteria") or [])
+    if coin == "ETH":
+        crit.append({"id": "eth_btc_trend", "name_ru": "ETH/BTC за неделю", "category": "flows", "status": "untested", "weight": 0.3,
+                     "rule": {"kind": "factor_lean", "key": "eth_btc"}})
+    for c in crit:
+        if coin == "ETH" and c["id"] == "dominance_alts_hold":
+            continue
         try:
-            act, side, note, mult = _one(c, I, now)
+            act, side, note, mult = _one(c, I, now, coin)
         except Exception as e:  # noqa: BLE001
             act, side, note, mult = False, 0, f"ошибка: {type(e).__name__}", 1.0
         w = float(c.get("weight") or 0) * mult
@@ -81,7 +89,7 @@ def evaluate(I: dict, now: int, lib: dict | None = None) -> dict:
     conf = abs(score) / tw if tw else 0.0
     lean = "bull" if score >= 0.3 else "bear" if score <= -0.3 else "neutral"
     top = sorted(act, key=lambda r: -r["weight"])[:3]
-    return {"t": now, "coin": "BTC", "score": round(score, 2), "confidence": round(conf, 2), "lean": lean,
+    return {"t": now, "coin": coin, "score": round(score, 2), "confidence": round(conf, 2), "lean": lean,
             "pro": [r for r in act if r["side"] > 0], "contra": [r for r in act if r["side"] < 0],
             "drivers": [{"name": r["name"], "side": "за рост" if r["side"] > 0 else "за падение", "weight": r["weight"], "note": r["note"]} for r in top],
             "inactive": [r["id"] for r in rows if not r["active"]], "n_criteria": len(rows)}
@@ -89,5 +97,5 @@ def evaluate(I: dict, now: int, lib: dict | None = None) -> dict:
 
 def short_ru(b: dict) -> str:
     s = {"bull": "за рост", "bear": "за падение", "neutral": "нейтрально"}[b["lean"]]
-    return (f"Критерии BTC: {s} (счёт {b['score']:+.2f}, уверенность {b['confidence']:.0%}); главные: " +
-            "; ".join(f"{d['name']} ({d['side']})" for d in b["drivers"])) if b["drivers"] else "Критерии BTC: активных нет"
+    return (f"Критерии {b.get('coin', 'BTC')}: {s} (счёт {b['score']:+.2f}, уверенность {b['confidence']:.0%}); главные: " +
+            "; ".join(f"{d['name']} ({d['side']})" for d in b["drivers"])) if b["drivers"] else f"Критерии {b.get('coin', 'BTC')}: активных нет"

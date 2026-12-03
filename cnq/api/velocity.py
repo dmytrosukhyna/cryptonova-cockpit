@@ -422,10 +422,31 @@ class Velocity:
                 I = inputs
             b = CS.evaluate(I, now)
             b["short_ru"] = CS.short_ru(b)
+            others = {c: CS.evaluate(I, now, None, c) for c in ("ETH", "SOL")}     # 03.12: the ETH / SOL boards
+            for c, x in others.items():
+                x["short_ru"] = CS.short_ru(x)
+            b["others"] = others
             self._save("criteria.json", b)
+            try:                                       # 03.12: the «прогноз» object (every 15 min; once a day into the inbox)
+                from cnq.agents import forecast as FC
+                fc = FC.build(b, now, I.get("btc"), st.get("levels") or (self._load_json("velocity.json") or {}).get("levels"),
+                              I.get("patterns"), I.get("factors"), others)
+                self._save("forecast.json", fc)
+                day = time.strftime("%Y-%m-%d", time.gmtime(now / 1000 + 2 * 3600))
+                if time.gmtime(now / 1000 + 2 * 3600).tm_hour >= 7 and (st.get("forecast_inbox") or "") != day:
+                    q = os.path.join(os.path.dirname(self.dir), "inbox_queue.jsonl")
+                    with open(q, "a", encoding="utf-8") as f:
+                        f.write(json.dumps({"id": f"forecast:{day}", "t": now, "source": "прогноз дня", "level": "обычно", "text": fc["text_ru"]},
+                                           ensure_ascii=False) + "\n")
+                    st["forecast_inbox"] = day
+            except Exception as e:  # noqa: BLE001
+                self.criteria_err = f"forecast {type(e).__name__}: {str(e)[:60]}"
+            fi = st.get("forecast_inbox")
             with self.lock:
                 st = self._load()
                 st["criteria"] = {"t": now, "score": b["score"]}
+                if fi:
+                    st["forecast_inbox"] = fi
                 self._save("state.json", st)
             self.criteria_err = None
             return b
@@ -475,6 +496,17 @@ class Velocity:
         except Exception as e:  # noqa: BLE001
             self.criteria_err = f"gen {type(e).__name__}: {str(e)[:60]}"
             return None
+
+    def _load_json(self, name):
+        try:
+            with open(os.path.join(self.dir, name), encoding="utf-8") as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return None
+
+    def forecast(self):
+        d = self._load_json("forecast.json")
+        return (200, {"name": "forecast", "data": d}) if d else (503, {"error": "no_data", "last_error": getattr(self, "criteria_err", None)})
 
     def criteria(self):
         try:

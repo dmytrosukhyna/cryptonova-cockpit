@@ -31,3 +31,16 @@ def test_weekly_generator_adds_untested_candidates(tmp_path):
     out = vw.tick_criteria_gen(now=T, llm=L())
     saved = json.load(open(tmp_path / "vel" / "criteria_candidates.json"))
     assert [c["id"] for c in saved] == ["oi_spike_down"] and saved[0]["status"] == "untested" and out
+
+
+def test_eth_sol_boards_and_the_forecast(tmp_path):
+    from cnq.agents import criteria_scorer as CS, forecast as FC
+    I = {"patterns": [{"coin": "ETH", "kind": "descending_triangle", "status": "near", "tf": "4h", "level": 1500, "line_now": 1650, "target": 1300},
+                      {"coin": "BTC", "kind": "descending_triangle", "status": "broken_down", "tf": "4h", "level": 58000, "line_now": 60500, "target": 52000}],
+         "factors": {"factors": {"eth_btc": {"lean": "bull"}, "onchain": {"btc_realized_price": 52900}}}, "btc": 54300}
+    e = CS.evaluate(I, T, None, "ETH")
+    assert e["coin"] == "ETH" and any(r["id"] == "eth_btc_trend" for r in e["pro"]) and any(r["id"] == "pat_desc_tri" for r in e["contra"])
+    b = CS.evaluate(I, T)
+    fc = FC.build(b, T, 54300, {"low": 50810, "high": 60180}, I["patterns"], I["factors"], {"ETH": e})
+    assert fc["support"][0]["px"] < 54300 < fc["resistance"][0]["px"] and "Отмена взгляда" in fc["text_ru"] and "ETH" in fc["text_ru"]
+    assert any(s["name"] == "реализованная цена" for s in fc["support"])

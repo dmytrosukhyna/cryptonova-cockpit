@@ -1,0 +1,32 @@
+name: research-factors
+# 03.12 (owner 16:48 / 17:21): the weekly factor scorecard → config/factor_weights.json and the criteria weights (outside the posting slots)
+on:
+  schedule:
+    - cron: "23 3 * * 0"          # Sunday 05:23 Kyiv
+  workflow_dispatch:
+    inputs:
+      commit: { description: "commit the weights", required: false, default: "true" }
+permissions:
+  contents: write
+concurrency: { group: research-factors, cancel-in-progress: false }
+jobs:
+  scorecard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q numpy pandas
+      - run: python -W ignore scripts/research/factor_scorecard.py factors.json
+      - name: weights → config (outside the posting slots only)
+        if: ${{ github.event_name == 'schedule' || inputs.commit == 'true' }}
+        run: |
+          python scripts/research/factor_update.py factors.json
+          h=$(TZ=Europe/Kyiv date +%H%M)
+          if { [ $h -ge 0800 ] && [ $h -lt 1000 ]; } || { [ $h -ge 1100 ] && [ $h -lt 1300 ]; } || { [ $h -ge 1500 ] && [ $h -lt 1700 ]; } || { [ $h -ge 2130 ] && [ $h -lt 2300 ]; }; then
+            echo "::notice title=factors commit::inside a posting slot (Kyiv $h) — not committed"; exit 0; fi
+          git config user.name "cnq-research"; git config user.email "research@users.noreply.github.com"
+          git add config/factor_weights.json config/criteria.json
+          git commit -q -m "research: factor scorecard $(date -u +%F) (weights, criteria)" || exit 0
+          for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done

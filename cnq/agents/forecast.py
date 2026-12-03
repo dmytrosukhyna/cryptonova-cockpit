@@ -1,0 +1,56 @@
+"""The daily «прогноз» for the lead manager (owner 03.12.2026 16:48 / 17:21): lean and confidence (the criteria board), the key levels
+(24 h range, the pattern levels and targets, the realized price), the 3 strongest causal drivers now with their direction, and the
+invalidation level — the 4h close that would flip the view. Built from what the server already has; no new data. Owner-only."""
+from __future__ import annotations
+
+
+def _n(x) -> str:
+    return f"{float(x):,.0f}".replace(",", " ") if x else "—"
+
+
+def build(board: dict, now: int, btc: float | None, levels: dict | None, patterns: list | None, factors: dict | None,
+          others: dict | None = None) -> dict:
+    lv = levels or {}
+    sup, res = [], []
+    if lv.get("low"):
+        sup.append(("минимум 24 ч", float(lv["low"])))
+    if lv.get("high"):
+        res.append(("максимум 24 ч", float(lv["high"])))
+    for p in patterns or []:
+        if p.get("coin") != "BTC":
+            continue
+        if p["kind"] in ("descending_triangle", "weakening_support"):
+            (sup if not str(p["status"]).startswith("broken_down") else res).append((f"{p['tf']} поддержка фигуры", float(p["level"])))
+            if p.get("line_now"):
+                res.append((f"{p['tf']} линия максимумов", float(p["line_now"])))
+            if str(p["status"]) == "broken_down":
+                sup.append((f"{p['tf']} цель фигуры", float(p["target"])))
+        elif p["kind"] == "ascending_triangle":
+            res.append((f"{p['tf']} сопротивление фигуры", float(p["level"])))
+    rp = (((factors or {}).get("factors") or {}).get("onchain") or {}).get("btc_realized_price")
+    if rp:
+        sup.append(("реализованная цена", float(rp)))
+    px = float(btc or 0)
+    sup = sorted({round(v): (n, v) for n, v in sup if not px or v < px}.values(), key=lambda x: -x[1])[:3]
+    res = sorted({round(v): (n, v) for n, v in res if not px or v > px}.values(), key=lambda x: x[1])[:3]
+    lean = board.get("lean") or "neutral"
+    if lean == "bear":
+        inv = f"закрытие 4 ч выше {_n(res[0][1])} ({res[0][0]})" if res else "закрытие 4 ч выше максимума 24 ч"
+    elif lean == "bull":
+        inv = f"закрытие 4 ч ниже {_n(sup[0][1])} ({sup[0][0]})" if sup else "закрытие 4 ч ниже минимума 24 ч"
+    else:
+        inv = (f"выход из диапазона {_n(sup[0][1]) if sup else '—'} – {_n(res[0][1]) if res else '—'} закрытием 4 ч")
+    word = {"bull": "рост", "bear": "падение", "neutral": "нейтрально"}[lean]
+    drivers = board.get("drivers") or []
+    text = (f"Прогноз BTC: {word}, уверенность {float(board.get('confidence') or 0):.0%} (счёт критериев {float(board.get('score') or 0):+.2f}). "
+            f"Цена {_n(px)}. Поддержки: " + (", ".join(f"{_n(v)} ({n})" for n, v in sup) or "—") +
+            ". Сопротивления: " + (", ".join(f"{_n(v)} ({n})" for n, v in res) or "—") +
+            ". Причины: " + ("; ".join(f"{d['name']} — {d['side']}" for d in drivers) or "активных критериев нет") +
+            f". Отмена взгляда: {inv}.")
+    if others:
+        text += " " + " ".join(f"{c}: {({'bull': 'рост', 'bear': 'падение', 'neutral': 'нейтрально'})[b.get('lean') or 'neutral']} ({float(b.get('score') or 0):+.2f})."
+                                for c, b in others.items())
+    return {"t": now, "coin": "BTC", "lean": lean, "confidence": board.get("confidence"), "score": board.get("score"), "price": px,
+            "support": [{"name": n, "px": round(v, 2)} for n, v in sup], "resistance": [{"name": n, "px": round(v, 2)} for n, v in res],
+            "drivers": drivers, "invalidation": inv, "text_ru": text,
+            "others": {c: {"lean": b.get("lean"), "score": b.get("score"), "drivers": b.get("drivers")} for c, b in (others or {}).items()}}

@@ -864,6 +864,8 @@ class Api:
             return self.velocity.impulse()
         if path == "/v2/owner/criteria":                               # 03.12: the «за / против» criteria board, owner only
             return self.velocity.criteria()
+        if path == "/v2/owner/forecast":                               # 03.12: the daily «прогноз» object, owner only
+            return self.velocity.forecast()
         if path == "/v2/owner/btcalts":                                # 03.12: «Пробой BTC → альты (тест)», owner only
             return self.situation.btcalts()
         if path == "/v2/owner/situation":                              # 03.12: «Ситуация сейчас (тест)», owner only

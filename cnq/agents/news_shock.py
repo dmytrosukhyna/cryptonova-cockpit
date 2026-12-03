@@ -53,6 +53,11 @@ KEYS = [  # (regex, category, direction, base severity)
     (r"vulnerab|zero.day|cve-\d|backdoor|supply.chain attack|security (flaw|bug|incident|advisory)", "security", "bear", 3),   # 03.12 17:18: default bearish
     (r"insolven|bankrupt|withdrawals? (halt|paus|suspend)|halts? withdraw", "exchange", "bear", 4),
     (r"depeg|de-peg|loses? (its )?peg|usdt.*(below|under) \$?0\.9|usdc.*(below|under) \$?0\.9", "depeg", "bear", 4),
+    # 03.12 17:36 (owner: Binance / Iran): enforcement against an exchange — mapped to its token, a general crypto-bearish lean
+    (r"(launder|money.laundering|sanction|ofac|\bdoj\b|department of justice|state department|indict|charged|subpoena|"
+     r"terror(ist)? financ|\biran|north korea|lazarus|congress(ional)? probe).{0,120}(binance|okx|coinbase|bybit|bitget|kucoin|htx|huobi|kraken|tether)|"
+     r"(binance|okx|coinbase|bybit|bitget|kucoin|htx|huobi|kraken|tether).{0,120}(launder|sanction|ofac|\bdoj\b|state department|indict|charged|"
+     r"subpoena|terror(ist)? financ|\biran|probe|investigat)", "enforcement", "bear", 4),
     (r"\bban(s|ned)?\b|prohibit|crackdown|outlaw|lawsuit against|sues", "regulation", "bear", 3),
     (r"etf (approv|inflow)|approves? .*etf|strategic (bitcoin )?reserve|buys? bitcoin", "flows", "bull", 3),
     (r"etf (outflow|reject|den)", "flows", "bear", 2),
@@ -188,10 +193,11 @@ def keywords(it: dict) -> dict:
     return best
 
 
-LLM_SYS = ("Ты классифицируешь новости для крипторынка. Верни JSON: {\"category\": security|hack|exchange|depeg|regulation|flows|macro|other, "
+LLM_SYS = ("Ты классифицируешь новости для крипторынка. Верни JSON: {\"category\": security|hack|exchange|depeg|regulation|enforcement|flows|macro|other, "
            "\"direction\": bear|bull|neutral, \"severity\": 1-5, \"coins\": [тикеры], \"title_ru\": краткий заголовок по-русски, "
            "\"summary_ru\": одно предложение по-русски — что случилось}. Severity 4–5 только для угроз безопасности крипты (криптография, "
-           "квантовые атаки, взлом биржи или моста > $50M, отвязка стейблкоина), запретов, банкротства крупной биржи. Не выдумывай фактов.")
+           "квантовые атаки, взлом биржи или моста > $50M, отвязка стейблкоина), запретов, банкротства крупной биржи и действий властей США "
+           "(Минюст, Минфин/OFAC, Госдеп, SEC) против крупной биржи — это enforcement, bear. Не выдумывай фактов.")
 
 
 def classify_voice(it: dict, v: dict, llm=None) -> dict:

@@ -41,8 +41,9 @@ def step(st: dict | None, now: int, incidents: list, protos: dict, swap_set: set
             continue
         seen.add(inc["key"])
         ents = [(c, r) for c, r in E.extract(inc.get("text") or "", protos, chain_hint=[inc["chain"]] if inc.get("chain") else None)
-                if f"{c}-USDT-SWAP" in swap_set][:P["max_coins"]]
-        ev = {"key": inc["key"], "t": now, "source": inc.get("source"), "text": str(inc.get("text") or "")[:200], "coins": [c for c, _ in ents], "opened": []}
+                if f"{c}-USDT-SWAP" in swap_set and (not inc.get("roles") or r in inc["roles"])][:P["max_coins"]]
+        ev = {"key": inc["key"], "t": now, "source": inc.get("source"), "text": str(inc.get("text") or "")[:200], "coins": [c for c, _ in ents], "opened": [],
+              "kind": inc.get("kind") or "hack"}
         for k, (coin, role) in enumerate(ents):
             inst = f"{coin}-USDT-SWAP"
             if any(o["inst"] == inst and now - o["opened_t"] < 24 * H for o in st["open"] + st["closed"][-200:]):
@@ -53,7 +54,7 @@ def step(st: dict | None, now: int, incidents: list, protos: dict, swap_set: set
                 p = None
             if not p:
                 continue
-            st["open"].append({"inst": inst, "coin": coin, "role": role, "entry": p, "best": p, "stop": p * (1 + P["stop"]),
+            st["open"].append({"inst": inst, "coin": coin, "role": role, "kind": inc.get("kind") or "hack", "entry": p, "best": p, "stop": p * (1 + P["stop"]),
                                "size": P["size_first"] if k == 0 else P["size_rel"], "opened_t": now, "last_chk": now, "event": inc["key"]})
             ev["opened"].append(coin)
         st["events"] = (st.get("events") or []) + [ev]

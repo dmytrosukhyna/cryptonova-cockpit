@@ -33,3 +33,16 @@ def test_real_version_is_off_until_armed():
     import json
     ov = json.load(open("config/owner_overrides.json", encoding="utf-8"))
     assert ov["hack_short_1203"]["armed"] is False
+
+
+def test_enforcement_shock_maps_to_the_exchange_token_and_dca_excludes_bnb():
+    from cnq.agents import news_shock as NS
+    c = NS.classify({"title": "US State Department accuses Binance of laundering $37B of Iranian money", "summary": ""})
+    assert c["category"] == "enforcement" and c["direction"] == "bear" and c["severity"] >= 4
+    assert [x for x, r in E.extract("State Department accuses Binance of laundering", {}) if r == "exchange"] == ["BNB"]
+    st = HC.step(None, T, [{"key": "enf:1", "text": "Binance laundering Iran", "roles": ["exchange"], "kind": "enforcement"}], {},
+                 {"BNB-USDT-SWAP", "ETH-USDT-SWAP"}, lambda i: 600.0, lambda i, s: [])
+    assert [o["coin"] for o in st["open"]] == ["BNB"] and st["open"][0]["kind"] == "enforcement"
+    import json
+    ov = json.load(open("config/owner_overrides.json", encoding="utf-8"))
+    assert ov["dca_real_1202"]["exclude"] == ["BNB"] and "Иран" in ov["dca_real_1202"]["exclude_reason"]

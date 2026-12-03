@@ -667,6 +667,9 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
             if sig == "L" and st.get("guard"):
                 skips[coin] = "защитный режим новостей — новые лонги на паузе"
                 continue
+            if coin in set(k_.get("exclude") or []):          # 03.12 17:36 (owner): coins kept out of NEW bots
+                skips[coin] = f"исключено владельцем: {k_.get('exclude_reason') or ''}"
+                continue
             if sig == "S" and long_only:
                 skips[coin] = "после возврата (этап 2) — только лонги"
                 continue

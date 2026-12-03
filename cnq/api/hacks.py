@@ -79,6 +79,27 @@ class Hacks:
             if s.get("category") in ("hack", "security") and int(s.get("severity") or 0) >= 3 and now - int(s.get("seen_t") or 0) < 15 * 60_000:
                 incs.append({"key": f"ns:{s.get('id')}", "text": f"{s.get('title') or ''} {s.get('title_ru') or ''}", "source": s.get("source"),
                              "t_seen": s.get("seen_t")})
+        # 03.12 17:36 (owner: Binance / Iran): «Регуляторный удар → шорт» — an enforcement shock against an exchange, confirmed by
+        # price: its token −2% vs BTC within 60 min of our first sight → a paper short on the exchange token only
+        from cnq.agents import hack_entities as E
+        for s in ns.get("shocks") or []:
+            if s.get("category") != "enforcement" or not (0 <= now - int(s.get("seen_t") or 0) <= 60 * 60_000):
+                continue
+            text = f"{s.get('title') or ''} {s.get('title_ru') or ''}"
+            toks = [c for c, r in E.extract(text, {}) if r == "exchange"]
+            if not toks:
+                continue
+            try:
+                def ret(inst):
+                    d = sorted(HD.okx("/api/v5/market/candles", instId=inst, bar="5m", limit=20), key=lambda r: int(r[0]))
+                    base = next((float(r[1]) for r in d if int(r[0]) + 300_000 > int(s["seen_t"])), None)
+                    return (float(d[-1][4]) / base - 1) if base else None
+                rt, rb = ret(f"{toks[0]}-USDT-SWAP"), ret("BTC-USDT-SWAP")
+            except Exception:  # noqa: BLE001
+                continue
+            if rt is not None and rb is not None and rt - rb <= -0.02:
+                incs.append({"key": f"enf:{s.get('id')}", "text": text, "source": s.get("source"), "t_seen": s.get("seen_t"),
+                             "roles": ["exchange"], "kind": "enforcement"})
         def _bars(inst, since):
             d = HD.okx("/api/v5/market/candles", instId=inst, bar="5m", limit=100)
             return sorted((int(r[0]), float(r[2]), float(r[3]), float(r[4])) for r in d if int(r[0]) + 300_000 > since)

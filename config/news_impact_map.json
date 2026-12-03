@@ -1,6 +1,9 @@
 {
   "about": "News impact map (owner 03.12.2026 13:53) used by cnq/agents/news_shock.py: per category the usual direction, size, duration, the coins hit hardest and the default response. INITIAL PRIORS from well-known episodes; the calibration on dated events of the last 2 years (scripts/research/news_impact_calib.py) overwrites «calib» fields. Documented in docs/research/news_impact_map.md.",
   "categories": {
+    "enforcement": {"direction": "bear", "size_pct": [2, 15], "duration_h": [4, 168], "coins": ["the exchange token (BNB, OKB, …)", "all"],
+                 "response": "действие властей против биржи (отмывание, санкции, Иран, Минюст/OFAC/Госдеп/SEC): токен биржи — шорт на бумаге после подтверждения ценой (−2% к BTC за час); новые лонги в токене биржи — пауза; рынок — осторожность", "critical_from": 4,
+                 "examples": "11.2023 Binance/DOJ $4.3B: BNB −8% за день; 01.12.2026 NYT: потоки Binance–Иран, проверки Конгресса"},
     "pattern_break": {"direction": "by the break", "size_pct": [3, 10], "duration_h": [12, 120], "coins": ["BTC", "all"],
                  "response": "пробой фигуры (нисходящий треугольник / слабеющая поддержка) закрытием 4ч: защита сначала — без новых лонгов, подтянуть стопы; цель — высота фигуры от пробоя", "critical_from": 4,
                  "examples": "03.12.2026: BTC 4ч, поддержка ~58k с 19.11 под падающими максимумами 64k → 61k, пробой → цель ~52k (минимум 50 810)"},

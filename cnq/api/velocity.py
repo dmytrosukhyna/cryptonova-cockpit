@@ -446,6 +446,12 @@ class Velocity:
                 day = time.strftime("%Y-%m-%d", time.gmtime(now / 1000 + 2 * 3600))
                 lean_prev = st.get("forecast_lean")
                 st["forecast_lean"] = fc["lean"]
+                if st.get("forecast_ver") != FC.VERSION:       # the forecast logic changed → one recomputed block
+                    q = os.path.join(os.path.dirname(self.dir), "inbox_queue.jsonl")
+                    with open(q, "a", encoding="utf-8") as f:
+                        f.write(json.dumps({"id": f"forecast-ver:{FC.VERSION}", "t": now, "source": "прогноз пересчитан", "level": "обычно",
+                                            "text": fc["text_ru"]}, ensure_ascii=False) + "\n")
+                    st["forecast_ver"] = FC.VERSION
                 if lean_prev and lean_prev != fc["lean"]:      # 03.12: a changed lean is news for the lead manager
                     q = os.path.join(os.path.dirname(self.dir), "inbox_queue.jsonl")
                     with open(q, "a", encoding="utf-8") as f:
@@ -459,7 +465,7 @@ class Velocity:
                     st["forecast_inbox"] = day
             except Exception as e:  # noqa: BLE001
                 self.criteria_err = f"forecast {type(e).__name__}: {str(e)[:60]}"
-            fi, fl = st.get("forecast_inbox"), st.get("forecast_lean")
+            fi, fl, fv = st.get("forecast_inbox"), st.get("forecast_lean"), st.get("forecast_ver")
             with self.lock:
                 st = self._load()
                 st["criteria"] = {"t": now, "score": b["score"]}
@@ -467,6 +473,8 @@ class Velocity:
                     st["forecast_inbox"] = fi
                 if fl:
                     st["forecast_lean"] = fl
+                if fv:
+                    st["forecast_ver"] = fv
                 self._save("state.json", st)
             self.criteria_err = None
             return b

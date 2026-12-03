@@ -3,6 +3,8 @@
 invalidation level — the 4h close that would flip the view. Built from what the server already has; no new data. Owner-only."""
 from __future__ import annotations
 
+VERSION = "2026-12-03b"          # a new version posts one «пересчёт» block to the lead manager's inbox
+
 
 def _n(x) -> str:
     return f"{float(x):,.0f}".replace(",", " ") if x else "—"

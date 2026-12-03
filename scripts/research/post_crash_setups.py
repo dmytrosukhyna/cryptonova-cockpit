@@ -73,6 +73,10 @@ def events(t, c, x):
 
 
 def run_exit(i, e, stop, h, l, c, a, kind):
+    return float(_run_exit(i, float(e), float(stop), h, l, c, float(a), kind))
+
+
+def _run_exit(i, e, stop, h, l, c, a, kind):
     risk = e - stop
     tgt = e + 2 * risk
     half, s, best, out = False, stop, e, 0.0

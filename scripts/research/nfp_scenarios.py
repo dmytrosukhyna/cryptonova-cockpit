@@ -111,7 +111,7 @@ def spot_back(D, cc="BTC"):
         if c[i] <= lvl * 0.99:
             res["n"] += 1
             for d in (3, 7, 14):
-                res["at_once"][d].append(c[i + d * 24] / o[i + 1] - 1)
+                res["at_once"][d].append(float(c[i + d * 24] / o[i + 1] - 1))
             back = None
             for j in range(i + 1, min(i + 14 * 24, len(t) - 14 * 24)):
                 if (int(t[j]) + H) % (4 * H) == 0 and c[j] > lvl:
@@ -121,8 +121,8 @@ def spot_back(D, cc="BTC"):
                 res["never_back"] += 1
             else:
                 for d in (3, 7, 14):
-                    res["reclaim_4h"][d].append(c[back + d * 24] / o[back + 1] - 1)
-                res.setdefault("reclaim_vs_break_px", []).append(o[back + 1] / c[i] - 1)
+                    res["reclaim_4h"][d].append(float(c[back + d * 24] / o[back + 1] - 1))
+                res.setdefault("reclaim_vs_break_px", []).append(float(o[back + 1] / c[i] - 1))
             i += 7 * 24
         else:
             i += 1
@@ -142,7 +142,7 @@ def weekdays(D):
         d0 = int(t[b_]) - int(t[b_]) % (24 * H)
         if d0 < T0:
             continue
-        rows.append((d0, c[b_] / c[a_] - 1))
+        rows.append((d0, float(c[b_] / c[a_] - 1)))
     names = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"]
     wd = {}
     for d0, r in rows:
@@ -157,7 +157,7 @@ def weekdays(D):
             nfp.append(r)
             a_, b_ = tix.get(d0 + 12 * H), tix.get(d0 + 16 * H)
             if a_ is not None and b_ is not None:
-                nfp_win.append(c[b_] / o[a_] - 1)
+                nfp_win.append(float(c[b_] / o[a_] - 1))
     other_fri = [r for d0, r in rows if dt.datetime.fromtimestamp(d0 / 1000, dt.timezone.utc).weekday() == 4
                  and dt.datetime.fromtimestamp(d0 / 1000, dt.timezone.utc).day > 7]
     f = lambda x: {"n": len(x), "down": round(sum(1 for r in x if r < 0) / len(x), 2), "mean_pct": round(100 * statistics.mean(x), 2),  # noqa: E731

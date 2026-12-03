@@ -95,3 +95,15 @@ def test_runner_stop_goes_to_break_even_then_trails(monkeypatch):
     OE.step(ctx, FU, ap, st, k, 2000.0, NOW + 21 * 3_600_000, F.nosleep, logs.append)
     assert st["own"]["runners"]["BTC"]["stop"] >= prev
     F.PX["BTC"] = 100000.0
+
+
+def test_owner_sizing_is_half_a_percent_of_the_whole_equity_and_keys_are_not_armed():
+    import json
+    ov = json.load(open("config/owner_overrides.json", encoding="utf-8"))
+    s = ov["owner_sizing_1203"]
+    assert s["risk_pct_of_equity"] == 0.5 and s["max_total_risk_pct"] == 3 and "20:21" in s["approved"]
+    base = OE.risk_base(ov, {"usd": 250.0, "total": 10_000.0})
+    assert abs(base * 0.005 - 50.0) < 1e-6                                        # $50 at risk per coin at $10k equity
+    assert OE.risk_base({}, {"usd": 250.0, "total": 10_000.0}) == 250.0             # without the key: the futures budget as before
+    assert ov["whale_resume_1203"]["armed"] is False and ov["reentry_auto_1203"]["armed"] is False
+    assert ov["fut_pause_1203"]["on"] is True and ov["spot_plan_1121"]["usdt_floor_pct"] == 0.07

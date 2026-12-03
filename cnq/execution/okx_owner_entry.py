@@ -19,6 +19,15 @@ SLIP = 0.004
 H4, M15 = 4 * 3_600_000, 15 * 60_000
 
 
+def risk_base(ov: dict | None, bud: dict) -> float:
+    """03.12 20:21 (owner: «как сейчас слишком мелкие»): with owner_sizing_1203 the per-coin risk is measured from the WHOLE account
+    equity (bud «total»), else from the futures budget (bud «usd»). The per-coin share stays risk_pct of the key (0.005)."""
+    s = (ov or {}).get("owner_sizing_1203") or {}
+    if s.get("risk_pct_of_equity") and float(bud.get("total") or 0) > 0:
+        return float(bud["total"]) * float(s["risk_pct_of_equity"]) / 100 / 0.005     # → risk_pct 0.005 × base = 0.5% of equity
+    return float(bud.get("usd") or 0)
+
+
 def cfg(ov: dict | None) -> dict | None:
     k = (ov or {}).get(KEY)
     return k if isinstance(k, dict) and k.get("on") else None

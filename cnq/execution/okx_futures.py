@@ -1343,7 +1343,7 @@ def step(env=None, opener=None, desks: list | None = None, now: int | None = Non
         from . import okx_owner_entry as OE
         ova_ = ov.load(env=env)
         if OE.cfg(ova_):
-            res["owner_entry"] = OE.step(ctx, sys.modules[__name__], ap, st, ova_, budget(cl, st, env, now)["usd"], now, sleep,
+            res["owner_entry"] = OE.step(ctx, sys.modules[__name__], ap, st, ova_, OE.risk_base(ova_, budget(cl, st, env, now)), now, sleep,
                                          lambda e: log(e, log_path))
             OE.status(st, env, now)
         from . import okx_hack_short as HS               # 03.12 17:15: «Взлом → шорт» on the real account — OFF unless hack_short_1203 armed

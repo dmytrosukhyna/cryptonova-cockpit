@@ -1,0 +1,13 @@
+name: research-whales-crash
+# 03.12 (owner 20:32): the whale crash-day scorecard (scripts/research/whale_crashday.py) — who caught the waves
+on: { workflow_dispatch: }
+permissions: { contents: read }
+jobs:
+  scorecard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python -W ignore scripts/research/whale_crashday.py crash.json

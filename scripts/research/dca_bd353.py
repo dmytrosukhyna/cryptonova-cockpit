@@ -166,6 +166,12 @@ def run(path, outp):
         return bool(ok and strict)
     res["verdict"] = {"B_vs_A": helps("B", "A"), "E_vs_C": helps("E", "C")}
     print("VERDICT", res["verdict"], flush=True)
+    print("FLAGS", res["flags"], res["flag_hours_active_pct"], res["flags_by_window"], flush=True)
+    for k, v in res["longs_after_flag"].items():
+        print("LONGS", k, json.dumps(v, ensure_ascii=False), flush=True)
+    for k, v in res["runs"].items():
+        h = v["hon"]
+        print("RUN", k, v["adv"], h["cagr"], f"{h['mpos']}/{h['mtot']}", h["worst_m"], flush=True)
     with open(outp, "w") as fh:
         json.dump(res, fh, ensure_ascii=False, default=str)
 

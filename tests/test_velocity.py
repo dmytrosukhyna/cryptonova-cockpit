@@ -68,3 +68,35 @@ def test_tick_T1_then_T2_runs_the_full_analysis(tmp_path, monkeypatch):
     assert NS.guard({"CNQ_NEWS_SHOCK": str(tmp_path / "ns" / "state.json")}, {"news_guard_1203": {"armed": True}}, T + 242 * 60_000)
     hits = [json.loads(x) for x in open(tmp_path / "vel" / "hits.jsonl")]
     assert [h["tier"] for h in hits] == ["T1", "T2"] and all("owner_alert" in h["steps"] for h in hits)
+
+
+def test_impulse_desk_paper_short_on_a_btc_drop(tmp_path):
+    from cnq.agents import impulse_desk as ID
+    from cnq.api import velocity as VA
+    import random
+    random.seed(3)
+    def bars(path, scale=1.0):
+        c = [p for _, p in _closes(path)]
+        out = []
+        for i, x in enumerate(c):
+            x = x * scale * (1 + random.uniform(-2e-4, 2e-4))
+            out.append((T + i * 60_000, x, x * 1.0003, x * 0.9997, x))
+        return out
+    path = [(0, 60000), (200, 60000), (205, 59300), (300, 58500)]           # −1.17% in 5 min, then it keeps falling
+    B = {"BTC": bars(path), "ETH": bars(path, 1 / 30), "SOL": bars(path, 1 / 800)}
+    v = {"id": "t", "kind": "pct", "x": 1.0, "w": 5, "dir": "both", "inst": "BTC", "stop": "origin", "exit": "1h"}
+    r = ID.replay(B, [v, {**v, "id": "e", "inst": "ETH"}], [], T + 190 * 60_000)
+    assert r["t"]["trades"] == 1 and r["t"]["entries"][0][1] == "S" and r["t"]["last"][0]["pnl"] > 0
+    assert r["e"]["entries"][0][0] == "ETH"
+    json.dump({"variants": [v], "top5": [], "label": "не доказано"}, open(tmp_path / "c.json", "w"))
+    vw = VA.Velocity(str(tmp_path / "vel"))
+    cut = {c: rows[:206] for c, rows in B.items()}
+    import cnq.api.velocity as mod
+    orig = mod.os.path.join
+    out = None
+    try:
+        mod.os.path.join = lambda *a: str(tmp_path / "c.json") if a and a[-1] == "impulse_desks.json" else orig(*a)
+        out = vw.tick_impulse(now=T + 206 * 60_000, bars=cut)
+    finally:
+        mod.os.path.join = orig
+    assert out and out["desks"]["t"]["open"][0]["side"] == "S"

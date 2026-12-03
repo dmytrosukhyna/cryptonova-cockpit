@@ -58,6 +58,8 @@ KEYS = [  # (regex, category, direction, base severity)
     (r"rate (cut|hike)|fomc|inflation|cpi|payrolls|tariff", "macro", "", 2),
 ]
 SEVERE_USD = 50_000_000
+DIGEST = re.compile(r"starting block|newsletter|digest|daily briefing|week(ly)? (in )?review|recap|roundup|round-up|what happened|top stories|"
+                    r"the daily\b|morning (brief|minute)|this week in", re.I)
 
 
 def _id(link: str, title: str) -> str:
@@ -179,8 +181,10 @@ def classify(it: dict, llm=None) -> dict:
             out.update({"category": r.get("category") or k["category"], "direction": {"bear": "bear", "bull": "bull"}.get(r.get("direction"), ""),
                         "severity": max(1, min(5, sev)), "coins": [str(c).upper() for c in (r.get("coins") or [])][:8],
                         "title_ru": r.get("title_ru"), "summary_ru": r.get("summary_ru"), "by": "llm"})
-            if k["severity"] >= 4 and k["category"] == "security":
-                out["severity"] = max(out["severity"], 4)         # the keyword floor for a cryptography threat stays
+            if k["severity"] >= 4 and k["category"] == "security" and out["direction"] == "bear":
+                out["severity"] = max(out["severity"], 4)         # the keyword floor for a cryptography threat stays (bearish reading only)
+    if DIGEST.search(f"{it.get('title') or ''}"):
+        out["severity"] = min(out["severity"], 2)                 # 03.12: newsletters / digests / recaps are never a shock (a false alarm on day 1)
     return out
 
 

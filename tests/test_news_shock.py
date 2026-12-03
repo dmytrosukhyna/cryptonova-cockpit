@@ -58,3 +58,16 @@ def test_no_chase_and_the_guard_is_off_unless_armed(tmp_path):
     assert NS.guard(env, {"news_guard_1203": {"armed": True}}, T + 7 * 3_600_000) is None
     raw = json.load(open(os.path.join(NA.ROOT, "config", "owner_overrides.json")))
     assert raw["news_guard_1203"]["armed"] is False
+
+
+def test_digest_and_bull_llm_reading_are_not_shocks():
+    from cnq.agents import news_shock as NS
+    class L:
+        available = True
+        def json(self, *a, **k):
+            return {"category": "security", "direction": "bull", "severity": 2, "coins": []}
+    it = {"source": "treeofalpha", "title": "The Block (@TheBlockCo): THE STARTING BLOCK: Fireblocks VP of Research on post-quantum cryptography", "summary": ""}
+    assert NS.classify(it, L())["severity"] <= 2
+    assert NS.classify(it, None)["severity"] <= 2
+    it2 = {"source": "x", "title": "Researchers say quantum progress is good news for bitcoin's post-quantum upgrade", "summary": ""}
+    assert NS.classify(it2, L())["severity"] == 2

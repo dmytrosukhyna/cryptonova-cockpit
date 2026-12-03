@@ -1,0 +1,15 @@
+name: news-probe
+# 03.12: probe the news-shock feeds (dead sources on the server: coindesk, CISA, NSA 0 items)
+on: { workflow_dispatch: }
+permissions: { contents: read }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python scripts/diag/news_probe.py | head -24
+      - run: python scripts/diag/news_probe.py | tail -n +25 | head -24
+      - run: python scripts/diag/news_probe.py | tail -n +49

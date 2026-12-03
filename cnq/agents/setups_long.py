@@ -49,6 +49,10 @@ def find(coin: str, rows1h: list, rows4h: list | None = None, patterns: list | N
             "stop": round(stop, 6), "target": round(target, 6), "R": round(R, 2), "stop_pct": round(risk / level * 100, 2), "counter": counter}
 
 
+EVIDENCE_RU = ("Правило входа на истории не доказано: 2 года, топ-10, 533 сделки — в среднем −0,07…−0,10R на сделку при любом выходе "
+               "(docs/research/be_test_2026-12-03.md).")
+
+
 def text(s: dict) -> str:
     t = (f"{s['coin']}: лонг при {s['trigger']}; стоп {s['stop']:.6g} (−{s['stop_pct']}%), цель {s['target']:.6g}, R {s['R']:.1f}. Цена сейчас {s['price']:.6g}.")
     if s.get("counter"):

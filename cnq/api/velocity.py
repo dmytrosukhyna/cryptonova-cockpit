@@ -575,7 +575,7 @@ class Velocity:
                 q = os.path.join(os.path.dirname(self.dir), "inbox_queue.jsonl")
                 with open(q, "a", encoding="utf-8") as f:
                     f.write(json.dumps({"id": f"setups:{now // 3_600_000}", "t": now, "source": "точки входа", "level": "обычно",
-                                        "text": "Лонги владельца сейчас закрыты. Предложения (не авто-вход): " + " ".join(SL.text(x) for x in out)},
+                                        "text": "Лонги владельца сейчас закрыты. Предложения (не авто-вход): " + " ".join(SL.text(x) for x in out) + " " + SL.EVIDENCE_RU},
                                        ensure_ascii=False) + "\n")
             with self.lock:
                 st = self._load()

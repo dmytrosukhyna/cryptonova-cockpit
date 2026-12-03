@@ -1,0 +1,14 @@
+name: market-peek
+# 03.12: a quick public-data look at coins (funding, OI, 4h structure, a structural stop) — no keys, no orders
+on:
+  workflow_dispatch:
+    inputs:
+      coins: { description: "coins", required: true, default: "ZEC" }
+permissions: { contents: read }
+jobs:
+  peek:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python scripts/diag/peek.py ${{ inputs.coins }}

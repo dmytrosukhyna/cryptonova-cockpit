@@ -155,6 +155,7 @@ def simulate(D, variant, coins_ok=None):
 
 
 def st(xs):
+    xs = [float(x) for x in xs if x == x and abs(float(x)) != float("inf")]
     if len(xs) < 2:
         return {"n": len(xs)}
     m = sum(xs) / len(xs)

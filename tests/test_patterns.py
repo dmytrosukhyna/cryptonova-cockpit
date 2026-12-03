@@ -52,3 +52,21 @@ def test_server_alerts_once_and_the_break_feeds_the_paper_desks(tmp_path, monkey
     st = json.load(open(tmp_path / "ns" / "state.json"))
     assert NS.active(st, T + 7_300_000, 6.0, "bear", True)["source"] == "patterns"
     assert NS.news_score(st, T + 7_300_000) == -1.0
+
+
+def test_the_0312_shape_is_flagged_before_the_break():
+    """the 58k triangle: highs 64k → 62.2k → (61.0k, a minor counter-pivot) → 61.5k → 60.7k over a ~58k floor — flagged while forming"""
+    from cnq.agents import patterns as P
+    random.seed(2)
+    pts = [(0, 61000), (6, 64000), (14, 58200), (22, 62200), (30, 57900), (36, 60990), (40, 58600), (46, 61490), (52, 58150), (58, 60730),
+           (64, 58300), (68, 58500)]
+    c = []
+    for (a, pa), (b, pb) in zip(pts, pts[1:]):
+        c += [pa + (pb - pa) * (i - a) / (b - a) for i in range(a, b)]
+    c.append(pts[-1][1])
+    rows = []
+    for i, x in enumerate(c):
+        x2 = x * (1 + random.uniform(-0.002, 0.002))
+        rows.append((T + i * H4, x2, x2 * 1.006, x2 * 0.994, x2))
+    seen = [p["status"] for k in range(56, len(rows) + 1) for p in P.detect(rows[:k]) if p["kind"] == "descending_triangle"]
+    assert "forming" in seen and "near" in seen

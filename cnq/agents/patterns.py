@@ -57,6 +57,30 @@ def _line(pts: list) -> tuple[float, float]:
     return b, my - b * mx
 
 
+def _chain(pts: list, down: bool) -> list:
+    """03.12 (the 58k triangle was missed): the longest strictly falling (down) / rising (up) chain of pivots in time order that
+    ENDS at the latest pivot — a minor counter-pivot no longer breaks the line (64k → 62.2k → 61.5k → 60.7k)"""
+    n = len(pts)
+    if n == 0:
+        return []
+    best = [1] * n
+    prev = [-1] * n
+    tot = [p for _, p in pts]                     # tie-break: the outer envelope (the higher highs / lower lows)
+    sg = 1 if down else -1
+    for i in range(n):
+        for j in range(i):
+            ok = pts[j][1] > pts[i][1] if down else pts[j][1] < pts[i][1]
+            if ok and (best[j] + 1 > best[i] or (best[j] + 1 == best[i] and sg * (tot[j] + pts[i][1]) > sg * tot[i])):
+                best[i], prev[i] = best[j] + 1, j
+                tot[i] = tot[j] + pts[i][1]
+    i = n - 1
+    out = []
+    while i >= 0:
+        out.insert(0, pts[i])
+        i = prev[i]
+    return out
+
+
 def _run(pts: list, down: bool) -> list:
     """the longest strictly monotone tail of pivots (lower highs if down, higher lows if not)"""
     out = [pts[-1]] if pts else []
@@ -91,10 +115,16 @@ def detect(rows: list, tf: str = "4h", coin: str = "BTC", lookback: int = 120) -
         # the flat level must hold on closes from its first touch to the bar before the last
         if any((down and r[4] < level * (1 - BREAK_BUF) - tol) or (not down and r[4] > level * (1 + BREAK_BUF) + tol) for r in body[first:]):
             continue
-        seq = _run([q for q in other if q[0] >= first - 12], down)
+        cand = [q for q in other if q[0] >= first - 12]
+        seq = _chain(cand, down)
         if len(seq) < MIN_TOUCH:
             continue
-        b, c0 = _line(seq)
+        (i0, p0), (i1, p1) = seq[0], seq[-1]                  # the line as drawn: through the first and the last pivot of the chain
+        b = (p1 - p0) / max(1, i1 - i0)
+        c0 = p0 - b * i0
+        # no pivot of the other side clearly beyond the line (the line really caps / floors the price)
+        if any((down and p > b * i + c0 + 1.5 * tol) or (not down and p < b * i + c0 - 1.5 * tol) for i, p in cand if i >= seq[0][0]):
+            continue
         if (down and b >= 0) or (not down and b <= 0):
             continue
         if any((down and p <= level + tol) or (not down and p >= level - tol) for _, p in seq):

@@ -430,8 +430,14 @@ class Api:
                                                                     for h in (d_.get("hits") or [])[-5:]]}
             sp_ = self._read(vw.protect_path() or "") if vw.protect_path() else None
             if sp_:
-                res["spot_protect"] = {k: sp_.get(k) for k in ("t", "core_stops_wanted", "core_stops", "missing", "protect", "qty")}
-                res["spot_protect"]["alerts"] = (sp_.get("alerts") or [])[-3:]
+                # the pulse is public (/v2/diag): no order ids — the trigger, how many orders and the quantity they cover
+                cs = sp_.get("core_stops") or {}
+                res["spot_protect"] = {"t": sp_.get("t"), "wanted": sp_.get("core_stops_wanted"),
+                                       "on_okx": {c: {"px": v.get("px"), "orders": (1 if v.get("algoId") else 0) + len(v.get("lead") or {}),
+                                                      "sz": v.get("sz")} for c, v in cs.items()},
+                                       "qty": sp_.get("qty"), "missing": sp_.get("missing"),
+                                       "fired": {c: {k: r.get(k) for k in ("fired_t", "stop_px")} for c, r in (sp_.get("protect") or {}).items()},
+                                       "alerts_n": len(sp_.get("alerts") or [])}
             i_ = self._read(os.path.join(vw.dir, "impulse_desk.json")) or {}
             res["impulse"] = {"err": getattr(vw, "impulse_err", None), "t": i_.get("t"),
                               **{k: {"tr": x.get("trades"), "eq": x.get("equity"), "r": x.get("sum_r"), "open": [[p.get("coin"), p.get("side")] for p in x.get("open") or []]}

@@ -53,6 +53,13 @@ jobs:
         run: |
           pp=$(curl -sS -m 20 https://app.crypto-capital.app/v2/diag | jq -c '.paper_pulse' 2>/dev/null || echo "not JSON")
           echo "::notice title=paper pulse::$(echo "$pp" | cut -c1-3800)"
+      - name: watchdogs pulse (03.12 — velocity, impulse, spot protection, news shock, DCA)
+        run: |
+          pp=$(curl -sS -m 20 https://app.crypto-capital.app/v2/diag | jq -c '.paper_pulse' 2>/dev/null || echo "{}")
+          for k in velocity impulse spot_protect dca_real; do
+            echo "::notice title=pulse $k::$(echo "$pp" | jq -c --arg k "$k" '.[$k]' 2>/dev/null | cut -c1-3800)"
+          done
+          echo "::notice title=pulse news_shock::$(echo "$pp" | jq -c '.news_shock | {err, t, sources, latency, shocks: [.shocks[]? | .[0:6]]}' 2>/dev/null | cut -c1-3800)"
       - name: build 46 home (a step of its own — GitHub keeps 10 notices a step)
         run: |
           # 28.10 (build 46): the PUBLIC mode's real account, the market in plain words, the spot actions, the demo stats

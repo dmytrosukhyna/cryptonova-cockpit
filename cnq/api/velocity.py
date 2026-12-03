@@ -458,7 +458,10 @@ class Velocity:
                 from cnq.agents import forecast as FC
                 fc = FC.build(b, now, I.get("btc"), st.get("levels") or (self._load_json("velocity.json") or {}).get("levels"),
                               I.get("patterns"), I.get("factors"), others, (I.get("bars4h") or {}).get("BTC"), (I.get("bars1h") or {}).get("BTC"))
+                fc["sanity"] = FC.sanity(fc)
                 self._save("forecast.json", fc)
+                if fc["sanity"]:                       # 03.12 (coordinator): an insane forecast never reaches the inbox
+                    raise ValueError("forecast sanity: " + "; ".join(fc["sanity"])[:120])
                 day = time.strftime("%Y-%m-%d", time.gmtime(now / 1000 + 2 * 3600))
                 lean_prev = st.get("forecast_lean")
                 st["forecast_lean"] = fc["lean"]

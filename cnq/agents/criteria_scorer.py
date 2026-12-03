@@ -68,13 +68,13 @@ def _one(c: dict, I: dict, now: int, coin: str = "BTC"):
         hl = len(lo) >= 2 and lo[-1][1] > lo[-2][1]
         lh = len(hi) >= 2 and hi[-1][1] < hi[-2][1]
         if hl and hi and c > hi[-1][1]:
-            return True, 1, f"выше минимум {lo[-1][1]:.0f} > {lo[-2][1]:.0f} и закрытие {c:.0f} выше пика {hi[-1][1]:.0f}", 1.0
+            return True, 1, f"минимум выше прежнего {lo[-1][1]:.0f} > {lo[-2][1]:.0f}, закрытие {c:.0f} выше пика {hi[-1][1]:.0f}", 1.0
         if lh and lo and c < lo[-1][1]:
-            return True, -1, f"ниже пик {hi[-1][1]:.0f} < {hi[-2][1]:.0f} и закрытие {c:.0f} ниже минимума {lo[-1][1]:.0f}", 1.0
+            return True, -1, f"пик ниже прежнего {hi[-1][1]:.0f} < {hi[-2][1]:.0f}, закрытие {c:.0f} ниже минимума {lo[-1][1]:.0f}", 1.0
         if hl and not lh:
-            return True, 1, f"выше минимум {lo[-1][1]:.0f} > {lo[-2][1]:.0f}", 0.5
+            return True, 1, f"минимум выше прежнего {lo[-1][1]:.0f} > {lo[-2][1]:.0f}", 0.5
         if lh and not hl:
-            return True, -1, f"ниже пик {hi[-1][1]:.0f} < {hi[-2][1]:.0f}", 0.5
+            return True, -1, f"пик ниже прежнего {hi[-1][1]:.0f} < {hi[-2][1]:.0f}", 0.5
         return False, 0, None, 1.0
     if k == "pattern":
         for p in I.get("patterns") or []:
@@ -128,7 +128,8 @@ def evaluate(I: dict, now: int, lib: dict | None = None, coin: str = "BTC") -> d
     top = sorted(act, key=lambda r: -r["weight"])[:3]
     return {"t": now, "coin": coin, "score": round(score, 2), "confidence": round(conf, 2), "lean": lean,
             "pro": [r for r in act if r["side"] > 0], "contra": [r for r in act if r["side"] < 0],
-            "drivers": [{"name": r["name"], "side": "за рост" if r["side"] > 0 else "за падение", "weight": r["weight"], "note": r["note"]} for r in top],
+            "drivers": [{"name": r["name"] + (f" ({r['note']})" if r["category"] == "TA" and r.get("note") else ""),
+                         "side": "за рост" if r["side"] > 0 else "за падение", "weight": r["weight"], "note": r["note"]} for r in top],
             "inactive": [r["id"] for r in rows if not r["active"]], "n_criteria": len(rows)}
 
 

@@ -3,7 +3,7 @@
 invalidation level — the 4h close that would flip the view. Built from what the server already has; no new data. Owner-only."""
 from __future__ import annotations
 
-VERSION = "2026-12-03c"          # a new version posts one «пересчёт» block to the lead manager's inbox
+VERSION = "2026-12-03d"          # a new version posts one «пересчёт» block to the lead manager's inbox
 
 
 def _n(x) -> str:
@@ -48,8 +48,9 @@ def build(board: dict, now: int, btc: float | None, levels: dict | None, pattern
     if rp:
         sup.append(("реализованная цена", float(rp)))
     px = float(btc or 0)
-    sup = sorted({round(v): (n, v) for n, v in sup if not px or v < px}.values(), key=lambda x: -x[1])[:3]
-    res = sorted({round(v): (n, v) for n, v in res if not px or v > px}.values(), key=lambda x: x[1])[:3]
+    near = lambda v: not px or abs(v / px - 1) <= 0.10          # noqa: E731 — 03.12: only levels within ±10 % of the price
+    sup = sorted({round(v): (n, v) for n, v in sup if (not px or v < px) and near(v)}.values(), key=lambda x: -x[1])[:3]
+    res = sorted({round(v): (n, v) for n, v in res if (not px or v > px) and near(v)}.values(), key=lambda x: x[1])[:3]
     lean = board.get("lean") or "neutral"
     if lean == "bear":
         inv = f"закрытие 4 ч выше {_n(res[0][1])} ({res[0][0]})" if res else "закрытие 4 ч выше максимума 24 ч"
@@ -71,3 +72,28 @@ def build(board: dict, now: int, btc: float | None, levels: dict | None, pattern
             "support": [{"name": n, "px": round(v, 2)} for n, v in sup], "resistance": [{"name": n, "px": round(v, 2)} for n, v in res],
             "drivers": drivers, "invalidation": inv, "text_ru": text,
             "others": {c: {"lean": b.get("lean"), "score": b.get("score"), "drivers": b.get("drivers")} for c, b in (others or {}).items()}}
+
+
+BULL_WORDS = ("рост", "отскок", "успокоен", "минимум выше", "выше пика", "приток", "минт")
+BEAR_WORDS = ("падени", "сброс", "медвеж", "пик ниже", "ниже минимума", "отток", "взлом", "уязвим", "предупрежд")
+
+
+def sanity(fc: dict) -> list:
+    """03.12 (coordinator): a forecast goes to the inbox only if its drivers read the way they vote and its levels are near the price"""
+    bad = []
+    px = float(fc.get("price") or 0)
+    for d in fc.get("drivers") or []:
+        n = str(d.get("name") or "").lower()
+        bull = d.get("side") == "за рост"
+        if bull and any(w in n for w in BEAR_WORDS) and not any(w in n for w in BULL_WORDS):
+            bad.append(f"«{d['name']}» голосует за рост")
+        if not bull and any(w in n for w in BULL_WORDS) and not any(w in n for w in BEAR_WORDS):
+            bad.append(f"«{d['name']}» голосует за падение")
+    if not fc.get("support"):
+        bad.append("нет поддержек")
+    if not fc.get("resistance"):
+        bad.append("нет сопротивлений")
+    for x in (fc.get("support") or []) + (fc.get("resistance") or []):
+        if px and abs(x["px"] / px - 1) > 0.10:
+            bad.append(f"уровень {x['px']} дальше 10% от цены")
+    return bad

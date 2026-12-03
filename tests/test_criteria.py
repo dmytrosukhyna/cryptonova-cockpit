@@ -74,3 +74,27 @@ def test_the_1h_structure_sees_the_rebound_and_the_levels_are_near():
     assert any(r["id"] == "structure_1h" and r["side"] == 1 for r in b["pro"])
     fc = FC.build(b, T, 53100, {"low": 50810, "high": 59829}, [], {}, None, None, rows)
     assert fc["support"] and fc["support"][0]["px"] < 53100 and fc["resistance"][0]["px"] < 56000
+
+
+def test_forecast_sanity_names_signs_and_levels():
+    from cnq.agents import criteria_scorer as CS, forecast as FC
+    H = 3_600_000
+    # (1) a T2 down 7 h old is gone; a fresh one counts — decay by the hit's own time
+    assert "vel_t2_down" not in {r["id"] for r in CS.evaluate({"vel_hits": [[T - 7 * H, "T2", "down"]]}, T)["contra"]}
+    assert "vel_t2_down" in {r["id"] for r in CS.evaluate({"vel_hits": [[T - 10 * 60_000, "T2", "down"]]}, T)["contra"]}
+    # (2) a bearish 4h structure is named for what it is, never «higher low»
+    down = [61000, 60500, 61400, 59000, 57800, 59500, 60700, 58500, 56000, 54000, 52000, 51000, 52500, 53000]
+    rows = [[T + i * 4 * H, p, p * 1.003, p * 0.997, p] for i, p in enumerate(down)]
+    b = CS.evaluate({"bars4h": {"BTC": rows}}, T)
+    st = [d for d in b["drivers"] if d["name"].startswith("Структура 4ч")]
+    assert st and st[0]["side"] == "за падение" and "минимум выше" not in st[0]["name"]
+    # (3) levels near the price only; empty supports / bad signs fail the sanity check
+    p1 = [55000, 54000, 53000, 52000, 51000, 50810, 51500, 52200, 52600, 52300, 51900, 51600, 51305, 51700, 52300, 52900, 53300, 53000, 52500,
+          52000, 51700, 51410, 51900, 52500, 53200, 53800, 54400, 54600, 54300, 54100, 53900, 53700, 53500, 53300, 53200, 53000]
+    r1 = [[T + i * H, p, p * 1.002, p * 0.998, p] for i, p in enumerate(p1)]
+    fc = FC.build(b, T, 53000, {"low": 50810, "high": 59829}, [], {}, None, rows, r1)
+    assert all(abs(x["px"] / 53000 - 1) <= 0.10 for x in fc["support"] + fc["resistance"]) and fc["support"] and fc["resistance"]
+    assert fc["resistance"][0]["px"] < 55000 and FC.sanity(fc) == []
+    assert "нет сопротивлений" in FC.sanity(FC.build(b, T, 53000, {"low": 50810, "high": 59829}, [], {}, None, rows))   # far levels only → refused
+    bad = dict(fc, support=[], drivers=[{"name": "Резкое падение BTC (T2)", "side": "за рост"}])
+    assert len(FC.sanity(bad)) == 2

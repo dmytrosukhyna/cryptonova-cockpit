@@ -11,19 +11,20 @@
  "real": {
   "risk_pct_event": 0.005,
   "max_events_day": 2,
-  "max_coins": 4,
+  "max_coins": 1,
   "lev_max": 3,
   "stop": 0.15,
   "trail": 0.08,
   "trail_activate": 0.03,
-  "max_age_min": 30,
+  "max_age_min": 240,
   "min_severity": 4,
   "roles": [
    "protocol",
    "exchange",
    "ticker"
   ],
-  "hold_note": "24h"
+  "hold_note": "24h",
+  "max_predrop": 0.25
  },
  "calibration_ru": "03.12, research-hack: 100 событий (76 DeFi ≥ $5M + 8 CEX с временем). Работает только шорт НАЗВАННОГО токена протокола: +4,3…+5,3% за 24 ч после издержек (n 17, t 2,7–3,0), лучший трейлинг 8% / стоп 15% (+2,9%, t 2,1); задержка входа до 4 ч не вредит; сквиз +5% за 24 ч — 6–18%. Токены сети и экосистемы: ≈0 или минус (n 79 / 232) — в реальной версии не шортим, на бумаге — для замера. CEX-взломы: шорт ETH и токенов сети без преимущества.",
  "enforcement_real_proposal": {

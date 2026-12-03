@@ -237,7 +237,8 @@ class Velocity:
 
     def relay(self, path=None, send=None):
         n = 0
-        for p in ([path] if path else [self.protect_path(), os.path.join(os.environ.get("CNQ_OKX_HOME") or "/var/lib/cnq-okx", "data", "owner_entry.json")]):
+        for p in ([path] if path else [self.protect_path(), os.path.join(os.environ.get("CNQ_OKX_HOME") or "/var/lib/cnq-okx", "data", "owner_entry.json"),
+                                               os.path.join(os.environ.get("CNQ_OKX_HOME") or "/var/lib/cnq-okx", "data", "hack_short.json")]):
             if p and os.path.exists(p):
                 n += self._relay_one(p, send)
         return n

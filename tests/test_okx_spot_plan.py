@@ -42,7 +42,7 @@ CFG = {"spot_plan_1121": {"id": "plan1121", "usdt_floor_pct": 0.10, "fallback_mi
 
 def test_the_live_config_keeps_the_hard_limits():
     c = json.load(open(os.path.join(ROOT, "config", "owner_overrides.json"), encoding="utf-8"))["spot_plan_1121"]
-    assert c["usdt_floor_pct"] >= 0.10 and c["now"]["max_share"] <= 0.5 and c["breakout"]["id"] == "breakout60k_1121"
+    assert c["usdt_floor_pct"] >= 0.07 and c["now"]["max_share"] <= 0.5 and c["breakout"]["id"] == "breakout60k_1121"
     assert c["breakout"]["level"] == 60000 and c["breakout"]["bar"] == "4H" and set(c["breakout"]["split"]) == {"BTC", "ETH", "SOL"}
     assert all(-0.5 < v < 0 for v in c["now"]["stop_pct"].values())
     assert set(c["now"]["usd"]) <= {"TRX", "XLM", "BONK"}

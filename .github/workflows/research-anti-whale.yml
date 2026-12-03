@@ -1,0 +1,17 @@
+name: research-anti-whale
+# 03.12 (coordinator): the factory's «против китов» specs replayed on every whale copy since the desk started (scripts/research/anti_whale_oos.py)
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python -W ignore scripts/research/anti_whale_oos.py anti_whale.json
+      - name: per-trade rows (s16)
+        run: python -c "import json; r=json.load(open('anti_whale.json'))['s16']['rows']; [print(x) for x in r]"

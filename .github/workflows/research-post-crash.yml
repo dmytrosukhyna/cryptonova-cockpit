@@ -1,0 +1,25 @@
+name: research-post-crash
+# 03.12 (lead decision): post-crash LONG setups — only n ≥ 30 and a positive expectancy after fees go to the owner (scripts/research/post_crash_setups.py)
+on:
+  workflow_dispatch:
+    inputs:
+      data_run: { description: "research-dca-lab run id holding the lab-data artifact", required: true, default: "46863333226" }
+permissions:
+  contents: read
+  actions: read
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q numpy
+      - uses: actions/download-artifact@v4
+        with: { name: lab-data, run-id: "${{ inputs.data_run }}", github-token: "${{ github.token }}" }
+      - run: python -W ignore scripts/research/post_crash_setups.py lab.npz post_crash.json
+      - name: NFP plan evidence (spring / reclaim / spot after the stops / weekdays)
+        run: python -W ignore scripts/research/nfp_scenarios.py lab.npz nfp.json
+      - name: the full table (top 40 by expectancy)
+        run: python -c "import json; r=json.load(open('post_crash.json'))['res']; [print(x['x'],x['trig'],x['filt'],x['exit'],x['uni'],'n',x['n'],'ev',x['events'],'exp',x['exp_R'],'t',x['t'],'win',x['win'],'dd',x['max_dd_R'],'h',x['exp_h1'],x['exp_h2'],'stop%',x['stop_pct_med'],'pass',x['pass']) for x in sorted(r,key=lambda x:-x['exp_R'])[:40]]"

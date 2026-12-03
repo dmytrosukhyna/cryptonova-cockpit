@@ -190,7 +190,7 @@ def desk_events(desk: dict, src: str) -> list:
         out.append({"key": f"{src}|{o.get('whale') or o.get('id')}|{coin}|{t}", "src": src, "coin": coin, "side": side, "t": t,
                     "entry": float(o.get("entry") or 0) or None, "agree": agree, "side_open": side_open, "whale": str(o.get("whale") or ""),
                     "targets_x": o.get("targets_x") or [], "targets_px": o.get("targets_px") or [],
-                    **({"sub": str(o.get("whale"))} if src in ("hlw", "wsw", "tgf") else {}),
+                    **({"sub": str(o.get("whale"))} if src in ("hlw", "wsw", "tgf", "tmp") else {}),
                     **({"stop_px": o.get("stop_px"), "zone": o.get("zone")} if src == "tgf" else {})})
     return out
 
@@ -597,6 +597,35 @@ def macro_bias(events: list, c4: list, now: int) -> dict:
     flip = any(c4[i][4] < E[c4[i][0]] and c4[i][2] < c4[i - 1][2] for i in range(1, len(c4))
                if ev[0] - 24 * H <= c4[i][0] + 4 * H <= min(ev[0], now))
     return {"active": bool(flip), "event": ev}
+
+
+def tempo_specs(addrs: list) -> list:
+    """03.12 (lead decision): the «киты-темп» paper desk — the whales that caught the crash-day waves, each on its own: his own exits
+    with the 16 % catastrophe stop, and our 2 × ATR1h stop (the way a real copy would run). PAPER ONLY (src «tmp» has no copy-signal id)."""
+    out = []
+    for a in addrs:
+        out.append({"src": "tmp", "sub": a, "family": "киты-темп", "stop": 16})
+        out.append({"src": "tmp", "sub": a, "family": "киты-темп", "stop": "atr2"})
+    return out
+
+
+def tempo_line(st: dict, now: int, names: dict | None = None) -> str:
+    """the daily journal line of the «киты-темп» desk: per spec — closed today / all, the result in $, open now"""
+    d0 = now - now % DAY
+    parts = []
+    for s in st.get("specs") or []:
+        if s.get("src") != "tmp":
+            continue
+        cl = [c for c in st.get("closed") or [] if c["spec"] == s["id"]]
+        td = [c for c in cl if c["closed_t"] >= d0]
+        op = [p for p in st.get("open") or [] if p["spec"] == s["id"]]
+        win = sum(1 for c in cl if c["usd"] > 0)
+        nm = (names or {}).get(s.get("sub"), s.get("sub"))
+        st_ = "стоп 2 ATR" if s.get("stop") == "atr2" else f"стоп {s.get('stop')} %"
+        parts.append(f"{nm} ({st_}): сегодня {len(td)} сделок {sum(c['usd'] for c in td):+.2f} $; всего {len(cl)} сделок "
+                     f"{sum(c['usd'] for c in cl):+.2f} $, прибыльных {win}/{len(cl) or 0}; открыто {len(op)}"
+                     + (" (" + ", ".join(f"{p['coin']} {p['side']}" for p in op[:4]) + ")" if op else ""))
+    return "Киты-темп (бумага): " + ("; ".join(parts) if parts else "столов нет")
 
 
 def ensure_specs(st: dict, specs: list, now: int, tag: str) -> list:

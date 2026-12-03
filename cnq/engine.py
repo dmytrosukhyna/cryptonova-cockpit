@@ -310,7 +310,7 @@ def inbox_append(items: list) -> list[str]:
     paths = []
     for x in items:
         k = _kyiv(int(x.get("t") or time.time() * 1000))
-        rel = f"docs/inbox/{k:%Y-%m-%d}.md"
+        rel = f"docs/{'journal' if x.get('dest') == 'journal' else 'inbox'}/{k:%Y-%m-%d}.md"     # 03.12: «киты-темп» → the journal
         p = os.path.join(REPO, rel)
         os.makedirs(os.path.dirname(p), exist_ok=True)
         block = f"\n## {k:%H:%M} Киев · {x.get('source') or 'система'} · {x.get('level') or 'СРОЧНО'}\n\n{str(x.get('text') or '').strip()}\n"
@@ -462,8 +462,11 @@ def cycle(n: int, env: dict) -> dict:
     # Never the 11-minute full check here — it would stop the minute loop (start.sh runs it once before the service starts).
     # 11.11 (cycle at its 60 s budget; coordinator: option 2): the lab coins (demo desks only) every 10 minutes — a fifth of them on
     # every EVEN cycle, none on odd ones; the 18 core coins every cycle as before
+    # 03.12 (cycle 57.6 s, candles 28.8 s): a budget of 9 kline requests a cycle (≈ 10 s) — the core coins' closed bars first, their
+    # open bar every ≥ 2 min, the lab coins once per 15m bar (scripts/ci_refresh.plan); CNQ_REFRESH_BUDGET="" → the old way
     steps["candles"] = sh([py, "scripts/ci_refresh.py"], RUN, 120,
-                          {**env, "CNQ_REFRESH": "quick", "CNQ_REFRESH_EXTRA": lab_slice(n)})
+                          {**env, "CNQ_REFRESH": "quick", "CNQ_REFRESH_EXTRA": lab_slice(n),
+                           "CNQ_REFRESH_BUDGET": env.get("CNQ_REFRESH_BUDGET", "9")})
     if n % 10 == 5:                          # 11.11: the hourly funding (+ daily bars) in 6 slices, one every 10 cycles (~4 s, not ~25 s)
         steps["funding"] = sh([py, "scripts/ci_refresh.py"], RUN, 120,
                               {**env, "CNQ_REFRESH": "funding", "CNQ_REFRESH_SLICE": f"{(n // 10) % 6}/6"})

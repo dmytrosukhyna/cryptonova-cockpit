@@ -144,6 +144,14 @@ class Experiments:
             if st.get("specs"):
                 F.ensure_watch_specs(st, ws, now, src="wsw", family="широкий пул")
             st["ws_book"], sources["wsw"] = F.hl_book(st.get("ws_book"), ws, lambda a: wp(a, g), now, marks)
+        # 03.12 (lead decision): «киты-темп» — the whales that caught the crash-day waves (config/exp_watch_traders.json «tempo»), paper
+        tw = [w for w in wl.get("tempo") or [] if isinstance(w, dict) and str(w.get("addr", "")).split(":")[0] in ("bn", "okx")][:5]
+        if tw:
+            ta = [str(w["addr"]) for w in tw]
+            wp = getattr(self, "_ws_pos", None) or self._ws_positions
+            if st.get("specs"):
+                F.ensure_specs(st, F.tempo_specs(ta), now, "киты-темп")
+            st["tempo_book"], sources["tmp"] = F.hl_book(st.get("tempo_book"), ta, lambda a: wp(a, g), now, marks)
         if st.get("specs"):
             F.ensure_specs(st, F.POSTMORTEM_SPECS, now, "postmortem")
             F.ensure_specs(st, F.HEDGE_SPECS, now, "hedge")
@@ -228,6 +236,14 @@ class Experiments:
         r = F.step(st, now, ctx, sources, marks,
                    trend_of=lambda c: F.trend_state(F.candles(f"{c}-USDT-SWAP", "1H", 60, g), 50),
                    atr_of=lambda c: F.atr_pct(F.candles(f"{c}-USDT-SWAP", "1H", 30, g)))
+        if tw and time.gmtime(now / 1000).tm_hour >= 18 and st.get("tempo_day") != now // 86_400_000:
+            st["tempo_day"] = now // 86_400_000          # 03.12: one line a day to the journal (the engine appends it to docs/journal)
+            try:
+                with open(os.path.join(self.root, "inbox_queue.jsonl"), "a", encoding="utf-8") as f:
+                    f.write(json.dumps({"id": f"tempo:{st['tempo_day']}", "t": now, "source": "киты-темп", "level": "обычно", "dest": "journal",
+                                        "text": F.tempo_line(st, now, {str(w["addr"]): w.get("name") for w in tw})}, ensure_ascii=False) + "\n")
+            except OSError:
+                pass
         self._save(sp, st)
         return r
 

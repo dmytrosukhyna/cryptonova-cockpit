@@ -46,6 +46,63 @@ def quick(store: Store, symbols: list[str], rest: BingXRest) -> int:
     return ok
 
 
+M15 = 900_000
+STATE = os.path.join("data", "refresh_state.json")
+
+
+def plan(core: list, extra: list, last_of: dict, fetched: dict, now: int, budget: int, core_age_s: int = 120) -> list:
+    """03.12 (engine cycle 57.6 s, the candles step 28.8 s at 1.05 s a request): a budget of kline requests per cycle, spent on
+    (1) core coins whose stored bars stop before the current 15m bar (the last one has closed → finalize it + take the new one),
+    (2) lab coins whose bars stop before the current bar (demo desks only: no open-bar refresh), (3) core coins whose open bar was
+    fetched ≥ core_age_s ago, oldest first (the leftover: ~5 a minute → each core open bar every ~3 min). A coin with no history
+    goes first (its backfill). Steady load ≈ 1.2 core + 2.4 lab finals a minute, the rest of the budget on the open bars."""
+    cur = now - now % M15
+    new = [bx for bx in core + extra if last_of.get(bx) is None]
+    fin = sorted([bx for bx in core if last_of.get(bx) is not None and last_of[bx] < cur], key=lambda b: fetched.get(b, 0))
+    old = sorted([bx for bx in core if last_of.get(bx) is not None and last_of[bx] >= cur and now - fetched.get(bx, 0) >= core_age_s * 1000],
+                 key=lambda b: fetched.get(b, 0))
+    lab = sorted([bx for bx in extra if last_of.get(bx) is not None and last_of[bx] < cur], key=lambda b: fetched.get(b, 0))
+    out = []
+    for bx in new + fin + lab + old:
+        if bx not in out:
+            out.append(bx)
+    return out[:max(0, budget)]
+
+
+def budgeted(store: Store, core: list, extra: list, rest: BingXRest, budget: int) -> int:
+    import json
+    now = int(time.time() * 1000)
+    try:
+        with open(STATE, encoding="utf-8") as f:
+            fetched = json.load(f)
+    except (OSError, ValueError):
+        fetched = {}
+    last_of = {bx: store.candle_bounds(bx, "15m")[1] for bx in core + extra}
+    todo = plan(core, extra, last_of, fetched, now, budget)
+    ok = 0
+    for bx in todo:
+        try:
+            if last_of.get(bx) is None:
+                backfill(Config(symbol=bx), store, days=int(os.environ.get("CNQ_CI_DAYS", "400")), intervals=("15m",))
+            else:
+                store.upsert_candles(bx, "15m", rest.klines_range(bx, "15m", last_of[bx], now))
+            fetched[bx] = now
+            ok += 1
+        except Exception as e:  # noqa: BLE001
+            print("quick refresh failed", bx, repr(e))
+    try:
+        os.makedirs(os.path.dirname(STATE), exist_ok=True)
+        with open(STATE + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(fetched, f)
+        os.replace(STATE + ".tmp", STATE)
+    except OSError:
+        pass
+    cur = now - now % M15
+    lag = [bx for bx in core if (last_of.get(bx) or 0) < cur and bx not in todo]
+    print(f"budgeted refresh {ok}/{len(todo)} fetched (budget {budget}); core still before the current bar: {len(lag)}")
+    return ok
+
+
 def main() -> int:
     cfg = Config()
     store = Store(cfg.db_path)
@@ -73,6 +130,11 @@ def main() -> int:
         return 0
     if m == "quick":
         rest = BingXRest(cfg.bingx)          # the documented limit is 1 request a second per IP — kept (18 coins ≈ 20 s)
+        bud = os.environ.get("CNQ_REFRESH_BUDGET", "").strip()
+        if bud.isdigit():                    # 03.12: the server engine — a fixed request budget per cycle (see plan)
+            budgeted(store, core, list(cfg.b_extra), rest, int(bud))
+            print(f"quick refresh (budget {bud}) in {time.time() - t0:.0f}s")
+            return 0
         ok = quick(store, core, rest)
         extra = os.environ.get("CNQ_REFRESH_EXTRA", "1")
         if extra == "1":

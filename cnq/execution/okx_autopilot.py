@@ -1107,10 +1107,14 @@ def spot_stops(env=None, opener=None, model=None, now: int | None = None, sleep=
     r = ss.sync(cl, pf, st, now, log, q_, tot, lead_held, extra=xs, core=core)
     save_state(st, env)
     notes = []
+    for c_ in r.get("fired") or []:                   # 03.12: every spot stop fill → the owner (Telegram + the lead manager's inbox)
+        if c_ not in core:
+            k_ = (r.get("fired_k") or {}).get(c_) or {}
+            _owner_alert(st, now)(f"🛑 Биржевой стоп сработал: {c_} продано по ≈{k_.get('px')} (стоп спота). Обратно монету система не покупает 14 дней.")
     if ss.protect_cfg(ov_) or st.get("spot_protect"):
         notes = ss.buybacks(cl, st, ov_, r.get("fired_k") or {}, now, log, _owner_alert(st, now), q_)
         save_state(st, env)
-    if core or st.get("spot_protect") or (st.get("spot_plan") or {}).get("legs"):
+    if core or st.get("spot_protect") or (st.get("spot_plan") or {}).get("legs") or r.get("fired"):
         _protect_status(st, core, env, now)
     parts = [f"поставлен {x['ccy']} ≤ {x['px']:g}" for x in r["set"]] + [f"снят {c}" for c in r["cancelled"]] + [f"сработал {c}" for c in r["fired"]] + notes
     return ("Стопы спота на OKX: " + ", ".join(parts)) if parts else None

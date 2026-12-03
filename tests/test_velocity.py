@@ -118,3 +118,31 @@ def test_reentry_watch_signals_then_a_proposal_never_an_order(tmp_path):
     assert all(p["stop"] < p["zone"][0] and p["risk_pct"] == 0.5 for p in r["props"])
     r2 = vw.reentry(now=T + 60_000, data=(bars, oi, -0.0001))
     assert not r2["props"] and not r2["msgs"]                                     # once, not every minute
+
+
+def test_alerts_go_to_telegram_and_the_lead_manager_inbox(tmp_path, monkeypatch):
+    """03.12 (coordinator): every hack-short / owner-stop / spot-stop alert → Telegram once AND a СРОЧНО block in docs/inbox via the
+    engine's data commit (queued in <run>/data/inbox_queue.jsonl, appended after the pull, marked done only after the push)"""
+    from cnq.api import velocity as VA
+    from cnq import engine as EN
+    run = tmp_path / "run"
+    (run / "data").mkdir(parents=True)
+    vw = VA.Velocity(str(run / "data" / "velocity"))
+    f = tmp_path / "hack_short.json"
+    json.dump({"alerts": [{"t": T, "text": "Взлом → шорт: открыт шорт CETUS"}]}, open(f, "w"))
+    monkeypatch.setenv("CNQ_TG_OWNER_CHAT", "1")
+    sent = []
+    vw.relay(str(f), send=lambda txt, chat=None: sent.append(txt) or True)
+    vw.relay(str(f), send=lambda txt, chat=None: sent.append(txt) or True)
+    assert sent == ["Взлом → шорт: открыт шорт CETUS"]
+    q = [json.loads(x) for x in open(run / "data" / "inbox_queue.jsonl")]
+    assert len(q) == 1 and q[0]["source"] == "шорт на взломах" and q[0]["level"] == "СРОЧНО"
+    repo = tmp_path / "repo"
+    monkeypatch.setattr(EN, "RUN", str(run))
+    monkeypatch.setattr(EN, "REPO", str(repo))
+    items = EN.inbox_pending()
+    paths = EN.inbox_append(items)
+    md = open(repo / paths[0], encoding="utf-8").read()
+    assert paths[0].startswith("docs/inbox/") and "· шорт на взломах · СРОЧНО" in md and "CETUS" in md
+    EN.inbox_mark(items)
+    assert EN.inbox_pending() == []

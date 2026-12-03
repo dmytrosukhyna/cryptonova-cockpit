@@ -251,9 +251,20 @@ class Velocity:
             return 0
         st = self._load()
         sent = set(st.get("relayed") or [])
+        boxed = set(st.get("inboxed") or [])
+        src = {"spot_protect.json": "стопы спота", "owner_entry.json": "лонги владельца", "hack_short.json": "шорт на взломах"}.get(os.path.basename(p), "система")
         n = 0
         for a in d.get("alerts") or []:
             k = f"{a.get('t')}:" + __import__("hashlib").sha1(str(a.get("text")).encode()).hexdigest()[:10]
+            if k not in boxed:                     # 03.12: the lead manager's inbox (docs/inbox, appended by the engine's data commit)
+                try:
+                    q = os.path.join(os.path.dirname(self.dir), "inbox_queue.jsonl")
+                    with open(q, "a", encoding="utf-8") as f:
+                        f.write(json.dumps({"id": k, "t": int(a.get("t") or time.time() * 1000), "source": src, "level": "СРОЧНО",
+                                            "text": str(a.get("text") or "")}, ensure_ascii=False) + "\n")
+                    boxed.add(k)
+                except OSError:
+                    pass
             if k in sent:
                 continue
             chat = self.news.owner_chat() if self.news else os.environ.get("CNQ_TG_OWNER_CHAT")
@@ -267,10 +278,11 @@ class Velocity:
             if ok:
                 sent.add(k)
                 n += 1
-        if n:
+        if n or boxed != set(st.get("inboxed") or []):
             with self.lock:
                 st = self._load()
-                st["relayed"] = sorted(sent)[-100:]
+                st["relayed"] = sorted(sent)[-200:]
+                st["inboxed"] = sorted(boxed)[-200:]
                 self._save("state.json", st)
         return n
 

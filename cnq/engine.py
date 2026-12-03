@@ -268,6 +268,78 @@ def copy_out_data() -> list[str]:
     return out
 
 
+# 03.12 (coordinator: «lead manager inbox»): urgent blocks from the API (hack shorts, owner stops / closes, spot stop fills) are queued
+# in <run>/data/inbox_queue.jsonl and appended here to docs/inbox/<Kyiv date>.md AFTER the pull (sessions write the same file; the
+# engine only appends its new blocks, never copies the file over). An item counts as done only after the push lands.
+INBOX_Q, INBOX_DONE = "inbox_queue.jsonl", "inbox_done.json"
+
+
+def _kyiv(t_ms: int):
+    import datetime as _dt
+    try:
+        from zoneinfo import ZoneInfo
+        return _dt.datetime.fromtimestamp(t_ms / 1000, ZoneInfo("Europe/Kyiv"))
+    except Exception:  # noqa: BLE001
+        return _dt.datetime.utcfromtimestamp(t_ms / 1000 + 2 * 3600)
+
+
+def inbox_pending() -> list:
+    done = set()
+    try:
+        with open(os.path.join(RUN, "data", INBOX_DONE), encoding="utf-8") as f:
+            done = set(json.load(f))
+    except (OSError, ValueError):
+        pass
+    out = []
+    try:
+        with open(os.path.join(RUN, "data", INBOX_Q), encoding="utf-8") as f:
+            for ln in f.read().splitlines()[-500:]:
+                try:
+                    x = json.loads(ln)
+                except ValueError:
+                    continue
+                if x.get("id") and x["id"] not in done:
+                    out.append(x)
+    except OSError:
+        pass
+    return out
+
+
+def inbox_append(items: list) -> list[str]:
+    """append the queued blocks to the repo checkout's docs/inbox/<Kyiv date>.md → the paths touched"""
+    paths = []
+    for x in items:
+        k = _kyiv(int(x.get("t") or time.time() * 1000))
+        rel = f"docs/inbox/{k:%Y-%m-%d}.md"
+        p = os.path.join(REPO, rel)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        block = f"\n## {k:%H:%M} Киев · {x.get('source') or 'система'} · {x.get('level') or 'СРОЧНО'}\n\n{str(x.get('text') or '').strip()}\n"
+        try:
+            with open(p, "a", encoding="utf-8") as f:
+                f.write(block)
+            if rel not in paths:
+                paths.append(rel)
+        except OSError:
+            pass
+    return paths
+
+
+def inbox_mark(items: list) -> None:
+    try:
+        p = os.path.join(RUN, "data", INBOX_DONE)
+        try:
+            with open(p, encoding="utf-8") as f:
+                done = json.load(f)
+        except (OSError, ValueError):
+            done = []
+        done = (done + [x["id"] for x in items])[-2000:]
+        with open(p + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(done, f)
+        os.replace(p + ".tmp", p)
+    except OSError:
+        pass
+
+
 def sync(push: bool = True) -> dict:
     """git pull (the repo stays clean), copy inputs in, copy the engine's files out, commit, push."""
     # 20.10, the real cause of the restart loop since 08:45 UTC (seen in /v2/diag): every pull started git's automatic «gc --auto»;
@@ -296,7 +368,10 @@ def sync(push: bool = True) -> dict:
         data_changed = copy_out_data()
         if data_changed:                                    # separate «git add»: a problem with these never blocks the desks' files
             sh(git + ["add"] + data_changed, REPO, 30)
-        paths = changed + data_changed
+        inbox = inbox_append(inbox_items)
+        if inbox:
+            sh(git + ["add"] + inbox, REPO, 30)
+        paths = changed + data_changed + inbox
         c_ok, _t, _o = sh(git + ["commit", "-q", "-m", f"engine: desks {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())}"],
                           REPO, 30)
         return c_ok, paths
@@ -308,6 +383,7 @@ def sync(push: bool = True) -> dict:
     # The retry no longer rebases at all: it resets to the fresh origin/main, copies the engine's own files in again and commits
     # only those paths; if nothing differs (the earlier push did land), there is nothing to push. Before every push the commit
     # must touch only the engine's own paths, otherwise it is dropped.
+    inbox_items = inbox_pending()
     ok_c, paths = stage()
     pushed = False
     if ok_c:
@@ -320,6 +396,8 @@ def sync(push: bool = True) -> dict:
                 p_ok, _t, _o = sh(git + ["push", "-q", "origin", "HEAD:main"], REPO, 60)
                 if p_ok:
                     pushed = True
+                    if inbox_items:
+                        inbox_mark(inbox_items)
                     break
             f_ok, _t, _o = sh(git + ["fetch", "-q", "origin", "main"], REPO, 60)
             if not f_ok:

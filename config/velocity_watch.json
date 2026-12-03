@@ -1,0 +1,6 @@
+{
+  "_about": "Price-velocity watchdog tiers (owner 03.12.2026 14:03), read by cnq/agents/velocity.py every minute. PRIORS from the owner's numbers; scripts/research/impulse_study.py (workflow research-impulse) calibrates them to ≤ 1–2 alerts a day. BTC % moves; breadth = share of the top-30 USDT perps moving ≥ breadth_move % in 1 h; level = a closed 15m bar beyond the 24h low/high (before the last hour) by level_buf %.",
+  "T1": {"btc15": 1.2, "btc60": 2.0, "breadth_share": 0.6, "breadth_move": 2.0, "cooldown_min": 60},
+  "T2": {"btc60": 2.5, "btc240": 3.5, "level": true, "level_buf": 0.2, "cooldown_min": 120},
+  "post_move": 4.0
+}

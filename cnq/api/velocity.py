@@ -1,0 +1,201 @@
+"""The price-velocity watchdog thread (owner 03.12.2026 14:03): every 60 s, independent of the news. Catches the move at 1–2%,
+not at 4%. On T1: a short owner alert, the paper desks informed (data/velocity/velocity.json), and a check for news in the last
+60 min (plus an immediate news tick). On T2: the owner alert with the full real positions, the news unit's full analysis even
+without a headline, the «защитный режим» proposal (or the guard acting by itself once `news_guard_1203` is armed — the move is
+written as a confirmed price shock the guard and the paper desks read), and a channel post only with news or a move ≥ 4%.
+Every hit is logged with its timestamps (data/velocity/hits.jsonl). GET /v2/owner/velocity."""
+from __future__ import annotations
+
+import json
+import os
+import threading
+import time
+
+EVERY_S = 60
+STABLE = {"USDC", "USDT", "DAI", "FDUSD", "TUSD", "USDE"}
+
+
+def okx(path, **q):
+    from cnq.agents import levels_desk as LD
+    return LD._http(path, **q)
+
+
+class Velocity:
+    def __init__(self, data_dir: str, news=None):
+        self.dir, self.news = data_dir, news
+        os.makedirs(self.dir, exist_ok=True)
+        self.lock = threading.Lock()
+        self.last_err = None
+
+    def _load(self):
+        try:
+            with open(os.path.join(self.dir, "state.json"), encoding="utf-8") as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return {}
+
+    def _save(self, name, doc):
+        p = os.path.join(self.dir, name)
+        with open(p + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(doc, f, ensure_ascii=False)
+        os.replace(p + ".tmp", p)
+
+    def log(self, ev: dict):
+        with open(os.path.join(self.dir, "hits.jsonl"), "a", encoding="utf-8") as f:
+            f.write(json.dumps({"t_log": int(time.time() * 1000), **ev}, ensure_ascii=False) + "\n")
+
+    # ── market data ─────────────────────────────────────────────────────────────────────────────────────────────────────
+    @staticmethod
+    def fetch():
+        c1 = sorted([(int(r[0]), float(r[4])) for r in okx("/api/v5/market/candles", instId="BTC-USDT-SWAP", bar="1m", limit=241) or []])
+        h1 = sorted([[int(r[0]), float(r[2]), float(r[3])] for r in okx("/api/v5/market/candles", instId="BTC-USDT-SWAP", bar="1H", limit=26) or []])
+        m15 = sorted([[int(r[0]), float(r[4]), str(r[8]) if len(r) > 8 else "1"] for r in okx("/api/v5/market/candles", instId="BTC-USDT-SWAP", bar="15m", limit=3) or []])
+        closed = [r for r in m15 if r[2] == "1"]
+        levels = {"low": min(r[2] for r in h1[-25:-1]), "high": max(r[1] for r in h1[-25:-1]),
+                  "close15": closed[-1][1] if closed else None} if len(h1) >= 6 else None
+        tk = okx("/api/v5/market/tickers", instType="SWAP") or []
+        rows = [r for r in tk if r["instId"].endswith("-USDT-SWAP") and r["instId"].split("-")[0] not in STABLE]
+        rows.sort(key=lambda r: -float(r.get("volCcy24h") or 0) * float(r.get("last") or 0))
+        px = {r["instId"].split("-")[0]: float(r["last"]) for r in rows[:30]}
+        return c1, levels, px
+
+    # ── the tick ────────────────────────────────────────────────────────────────────────────────────────────────────────
+    def tick(self, now=None, data=None, send_owner=None, send_channel=None):
+        from cnq.agents import velocity as V
+        now = int(now or time.time() * 1000)
+        with self.lock:
+            try:
+                cfg = V.load_cfg()
+                st = self._load()
+                t0 = int(time.time() * 1000)
+                c1, levels, px = data if data is not None else self.fetch()
+                t_data = int(time.time() * 1000)
+                ring = [r for r in (st.get("ring") or []) if now - r[0] <= 70 * 60_000]
+                if px:
+                    ring.append([now, px])
+                st["ring"] = ring
+                old = next((p for t, p in ring if now - t <= 62 * 60_000 and now - t >= 55 * 60_000), None)
+                breadth = {c: (px[c] / old[c] - 1) * 100 for c in px if old and old.get(c)} if old else None
+                rets = {"r15": V.ret(c1, 15), "r60": V.ret(c1, 60), "r240": V.ret(c1, 240)}
+                hits = V.evaluate(c1, breadth, levels, cfg)
+                fire = V.episodes(hits, st, now, cfg)
+                btc = c1[-1][1] if c1 else None
+                for ev in fire:
+                    ev.update({"btc": btc, "rets": {k: (round(v, 2) if v is not None else None) for k, v in rets.items()},
+                               "t_data_ms": t_data - t0, "bar_t": c1[-1][0] if c1 else None})
+                    self.act(ev, st, now, levels, rets, cfg, send_owner, send_channel)
+                st["t"], st["btc"], st["rets"] = now, btc, ev_r(rets)
+                st["breadth_n"] = len(breadth or {})
+                st["hits"] = ((st.get("hits") or []) + [{k: e.get(k) for k in ("t", "tier", "dir", "rules", "btc", "rets", "news", "steps")} for e in fire])[-50:]
+                self._save("state.json", st)
+                self._save("velocity.json", {"t": now, "btc": btc, "rets": ev_r(rets), "levels": levels, "breadth_n": len(breadth or {}),
+                                             "live": [h for h in hits], "hits": st["hits"][-20:], "cfg": cfg})
+                self.last_err = None
+                return fire
+            except Exception as e:  # noqa: BLE001
+                self.last_err = f"{type(e).__name__}: {str(e)[:80]}"
+                return None
+
+    def recent_news(self, now) -> list:
+        """titles the news unit saw in the last 60 min (critical shocks first) — after an immediate news tick"""
+        ns = self.news
+        if not ns:
+            return []
+        try:
+            ns.tick()
+        except Exception:  # noqa: BLE001
+            pass
+        d = ns._load("state.json") or {}
+        out = [s.get("title_ru") or s.get("title") for s in d.get("shocks") or [] if now - int(s.get("seen_t") or 0) <= 60 * 60_000]
+        return [x for x in out if x]
+
+    def act(self, ev, st, now, levels, rets, cfg, send_owner=None, send_channel=None):
+        from cnq.agents import velocity as V
+        steps = {"hit": now}
+        ev["news"] = self.recent_news(now)
+        steps["news_checked"] = int(time.time() * 1000)
+        A, D = {}, None
+        if ev["tier"] == "T2" and self.news:
+            # the news unit's full analysis without a headline: the move itself becomes a confirmed «price shock» — the paper desks
+            # and the guard read it (the guard acts only once news_guard_1203 is armed)
+            s = {"id": f"vel-{ev['dir']}-{now}", "source": "velocity", "title": f"BTC {ev['dir']} {ev['rules'][0]['rule']} {ev['rules'][0]['value']}",
+                 "title_ru": ("резкое падение" if ev["dir"] == "down" else "резкий рост") + " биткоина без новости",
+                 "category": "price_move", "direction": "bear" if ev["dir"] == "down" else "bull", "severity": 4,
+                 "seen_t": now, "confirmed": now, "btc_at": (levels or {}).get("close15") or ev.get("btc"),
+                 "btc_move": ev["rets"].get("r60"), "published": None, "link": None}
+            try:
+                A = self.news.analysis({"BTC": ev.get("btc")})
+                imap = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "config", "news_impact_map.json"), encoding="utf-8"))
+                D = self.news.decide(s, A, imap)
+                with self.news.lock:
+                    ns = self.news._load("state.json") or {"seen": [], "shocks": [], "ring": [], "posts": []}
+                    ns["shocks"] = (ns.get("shocks") or []) + [s]
+                    ns["decisions"] = ((ns.get("decisions") or []) + [D])[-50:]
+                    self.news._save("state.json", ns)
+                self.news.chain({"step": "velocity_T2", "id": s["id"], "paper": D["paper"], "real_proposal": D["real_proposal"]})
+            except Exception as e:  # noqa: BLE001
+                ev["analysis_err"] = type(e).__name__
+            steps["analysed"] = int(time.time() * 1000)
+        txt = V.owner_text(ev, ev.get("btc"), rets, A.get("real_positions") if ev["tier"] == "T2" else None, ev["news"],
+                           (D or {}).get("real_proposal"))
+        ok = False
+        chat = self.news.owner_chat() if self.news else os.environ.get("CNQ_TG_OWNER_CHAT")
+        if chat:
+            try:
+                from cnq.terminal import notify
+                ok = bool((send_owner or notify.send)(txt, chat=str(chat)))
+            except Exception:  # noqa: BLE001
+                ok = False
+        steps["owner_alert"] = int(time.time() * 1000)
+        ev["owner_ok"] = ok
+        big = max(abs(rets.get("r60") or 0), abs(rets.get("r240") or 0))
+        if ev["tier"] == "T2" and not ev["news"] and big >= cfg.get("post_move", 4.0):
+            ev["channel"] = self.post(ev, rets, levels, st, now, send_channel)
+            steps["channel_post"] = int(time.time() * 1000)
+        elif ev["tier"] == "T2":
+            ev["channel"] = "news unit posts" if ev["news"] else f"no post (move {big:.1f}% < {cfg.get('post_move', 4.0)}%)"
+        ev["steps"] = steps
+        self.log({k: ev.get(k) for k in ("t", "tier", "dir", "rules", "btc", "rets", "news", "owner_ok", "channel", "steps", "t_data_ms", "analysis_err")})
+
+    def post(self, ev, rets, levels, st, now, send=None) -> str:
+        """the news unit's channel limits are shared: ≤ 3 a day, ≥ 30 min apart"""
+        from cnq.agents import velocity as V
+        from cnq.agents.channel import Channel, latin_heavy
+        import re
+        ns = (self.news._load("state.json") if self.news else None) or {}
+        day = time.strftime("%Y-%m-%d", time.gmtime(now / 1000))
+        posts = [p for p in ns.get("posts") or [] if p.get("day") == day]
+        if len(posts) >= 3 or (posts and now - posts[-1]["t"] < 30 * 60_000):
+            return "limit"
+        txt = V.urgent_move_post(ev, rets, levels)
+        probs = Channel.lint(Channel.__new__(Channel), txt, {})
+        if probs or any(latin_heavy(x) for x in txt.splitlines()) or re.search(r"\bкит|копиров|трейдер", txt, re.I):
+            return "lint: " + "; ".join(probs)[:120]
+        if send is False:
+            return "dry: " + txt
+        from cnq.terminal import notify
+        ok = (send or notify.send)(txt, parse_mode="HTML")
+        if ok and self.news:
+            with self.news.lock:
+                ns = self.news._load("state.json") or {}
+                ns.setdefault("posts", []).append({"id": f"vel-{now}", "t": now, "day": day})
+                self.news._save("state.json", ns)
+        return "sent" if ok else "send failed"
+
+    def desk(self):
+        try:
+            with open(os.path.join(self.dir, "velocity.json"), encoding="utf-8") as f:
+                return 200, {"name": "velocity", "data": json.load(f)}
+        except (OSError, ValueError):
+            return 503, {"error": "no_data", "last_error": self.last_err}
+
+    def start(self):
+        def loop():
+            while True:
+                self.tick()
+                time.sleep(EVERY_S)
+        threading.Thread(target=loop, daemon=True, name="velocity").start()
+
+
+def ev_r(rets):
+    return {k: (round(v, 2) if v is not None else None) for k, v in rets.items()}

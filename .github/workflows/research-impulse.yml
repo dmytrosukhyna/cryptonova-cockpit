@@ -1,0 +1,20 @@
+name: research-impulse
+# 03.12 (owner 14:03 / 14:07): «Импульс BTC → рынок» — coupling, the fast-move trigger grid, the watchdog tier calibration
+# (scripts/research/impulse_study.py; Binance 1m archives from data.binance.vision, today's bars from OKX)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q numpy pandas
+      - run: python -W ignore scripts/research/impulse_study.py impulse.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: impulse, path: impulse.json, if-no-files-found: ignore }

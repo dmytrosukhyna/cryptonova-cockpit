@@ -67,6 +67,7 @@ from . import dca_safe as dca_safe_api
 from . import breakdown as breakdown_api
 from . import situation as situation_api
 from . import news_shock as news_shock_api
+from . import velocity as velocity_api
 from . import experiments as experiments_api
 from . import hacks as hacks_api
 from .auth import AuthError, FirebaseVerifier
@@ -183,6 +184,8 @@ class Api:
         self.situation = situation_api.Situation(os.path.join(os.path.dirname(os.path.abspath(web_dir)), "data", "situation"), web_dir)
         # 03.12 (owner 13:51): the news-shock analytics unit — every 2 min; paper actions, a proposal for real, urgent posts
         self.news_shock = news_shock_api.NewsShock(os.path.join(os.path.dirname(os.path.abspath(web_dir)), "data", "news_shock"), web_dir)
+        # 03.12 (owner 14:03): the price-velocity watchdog — every minute, independent of news (T1 «внимание» / T2 «тревога»)
+        self.velocity = velocity_api.Velocity(os.path.join(os.path.dirname(os.path.abspath(web_dir)), "data", "velocity"), self.news_shock)
         # 22.11 (owner 16:18): the experiment program — paper variants of the whale stream + the daily strategy board, owner-only
         self.experiments = experiments_api.Experiments(os.path.join(os.path.dirname(os.path.abspath(web_dir)), "data"), web_dir)
         # 20.11: the paper test desk «Взломы → шорт» — owner-only, kept in <run>/data/hacks (cnq/api/hacks.py)
@@ -419,6 +422,12 @@ class Api:
                                  "shocks": [[x.get("source"), x.get("seen_t"), x.get("severity"), x.get("direction"), x.get("confirmed"),
                                              x.get("btc_move"), (x.get("title") or "")[:80]] for x in (d_.get("shocks") or [])[-5:]],
                                  "posts": d_.get("posts")}
+        vw = getattr(self, "velocity", None)
+        if vw is not None:
+            d_ = self._read(os.path.join(vw.dir, "velocity.json")) or {}
+            res["velocity"] = {"err": vw.last_err, "t": d_.get("t"), "btc": d_.get("btc"), "rets": d_.get("rets"), "breadth_n": d_.get("breadth_n"),
+                               "levels": d_.get("levels"), "hits": [[h.get("t"), h.get("tier"), h.get("dir"), [r.get("rule") for r in h.get("rules") or []]]
+                                                                    for h in (d_.get("hits") or [])[-5:]]}
         si = getattr(self, "situation", None)
         if si is not None:
             d_ = self._read(os.path.join(si.dir, "situation_desk.json")) or {}
@@ -811,6 +820,8 @@ class Api:
             return self.levels.desk()
         if path == "/v2/owner/news_shock":                             # 03.12: the news-shock unit, owner only
             return self.news_shock.desk()
+        if path == "/v2/owner/velocity":                               # 03.12: the price-velocity watchdog, owner only
+            return self.velocity.desk()
         if path == "/v2/owner/btcalts":                                # 03.12: «Пробой BTC → альты (тест)», owner only
             return self.situation.btcalts()
         if path == "/v2/owner/situation":                              # 03.12: «Ситуация сейчас (тест)», owner only
@@ -1211,6 +1222,7 @@ def main() -> int:
     api.levels_lab.start()
     api.improver.start()
     api.news_shock.start()                   # 03.12: news shocks — every 2 minutes
+    api.velocity.start()                     # 03.12: the price-velocity watchdog — every minute
     api.situation.start()                    # 03.12: «Ситуация сейчас (тест)» — paper, every 15 minutes
     api.breakdown.start()                    # 03.12: «Пробой вниз · шорт (тест)» — paper, every 10 minutes
     api.dca_safe.start()                     # 02.12: DCA with a safety system — paper, kill switch every minute
@@ -1225,7 +1237,7 @@ def main() -> int:
         here = os.path.dirname(os.path.realpath(__file__))
         agents = os.path.join(os.path.dirname(here), "agents")            # what the API imports from the engine's package
         files = lambda: [os.path.join(here, f) for f in os.listdir(here) if f.endswith(".py")] + \
-            [os.path.join(agents, f) for f in ("i18n.py", "llm.py", "reversal_desk.py", "listing_short_desk.py", "smart_alts_desk.py", "ivan_study.py", "levels_desk.py", "qm_desk.py", "levels_lab_desk.py", "weekend_desk.py", "dca_desk.py", "dca_safe.py", "breakdown_desk.py", "situation_desk.py", "news_shock.py", "hack_desk.py", "exp_desks.py", "strategy_board.py", "exp_factory.py", "influencer.py") if os.path.exists(os.path.join(agents, f))]
+            [os.path.join(agents, f) for f in ("i18n.py", "llm.py", "reversal_desk.py", "listing_short_desk.py", "smart_alts_desk.py", "ivan_study.py", "levels_desk.py", "qm_desk.py", "levels_lab_desk.py", "weekend_desk.py", "dca_desk.py", "dca_safe.py", "breakdown_desk.py", "situation_desk.py", "news_shock.py", "velocity.py", "hack_desk.py", "exp_desks.py", "strategy_board.py", "exp_factory.py", "influencer.py") if os.path.exists(os.path.join(agents, f))]
         stamp = lambda: max(os.path.getmtime(p) for p in files())
         first = stamp()
         while True:

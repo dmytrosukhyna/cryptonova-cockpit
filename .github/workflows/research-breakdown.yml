@@ -23,3 +23,4 @@ jobs:
       - run: python -W ignore scripts/research/breakout_alts.py lab.npz breakout_alts.json
       - run: python -W ignore scripts/research/news_impact_calib.py lab.npz news_calib.json
       - run: python -W ignore scripts/research/patterns_hist.py lab.npz patterns_hist.json
+      - run: python -W ignore scripts/research/be_test.py lab.npz be_test.json

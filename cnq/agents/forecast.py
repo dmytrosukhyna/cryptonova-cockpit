@@ -3,7 +3,7 @@
 invalidation level — the 4h close that would flip the view. Built from what the server already has; no new data. Owner-only."""
 from __future__ import annotations
 
-VERSION = "2026-12-03e"          # a new version posts one «пересчёт» block to the lead manager's inbox
+VERSION = "2026-12-03f"          # a new version posts one «пересчёт» block to the lead manager's inbox
 
 
 def _n(x) -> str:
@@ -35,9 +35,12 @@ def build(board: dict, now: int, btc: float | None, levels: dict | None, pattern
             res.append(("максимум 12 ч", float(hi12)))
         if not px_ or lo12 < px_ * 0.998:
             sup.append(("минимум 12 ч", float(lo12)))
-    if lv.get("low") and not [v for _, v in sup if not px_ or v < px_]:
+    near_ = lambda v: not px_ or abs(v / px_ - 1) <= 0.10        # noqa: E731
+    # the 24 h range as the fallback when no level on that side survives the ±10 % filter (03.12 19:00: the 4h pivots above were all
+    # > +10 % and the 1h fetch failed → «нет сопротивлений» although the 24 h high was right there)
+    if lv.get("low") and not [v for _, v in sup if (not px_ or v < px_) and near_(v)]:
         sup.append(("минимум 24 ч", float(lv["low"])))
-    if lv.get("high") and not [v for _, v in res if not px_ or v > px_]:
+    if lv.get("high") and not [v for _, v in res if (not px_ or v > px_) and near_(v)]:
         res.append(("максимум 24 ч", float(lv["high"])))
     for p in patterns or []:
         if p.get("coin") != "BTC":

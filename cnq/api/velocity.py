@@ -428,6 +428,8 @@ class Velocity:
                                                 if len(r) < 9 or str(r[8]) == "1")
                     except Exception:  # noqa: BLE001
                         pass
+                    if not I["bars1h"].get(c) and (st.get("bars1h") or {}).get(c):     # the fetch failed → the hourly pass's bars
+                        I["bars1h"][c] = st["bars1h"][c]
                 if not I["bars4h"]:                       # before the first hourly pattern pass: fetch the 4h bars here
                     for c in ("BTC", "ETH", "SOL"):
                         try:

@@ -108,3 +108,13 @@ def test_a_fresh_bounce_top_counts_as_resistance():
     r1 = [[T + i * H, p, p * 1.001, p * 0.999, p] for i, p in enumerate(p1)]
     fc = FC.build(CS.evaluate({}, T), T, 53100, {"low": 50810, "high": 59829}, [], {}, None, None, r1)
     assert fc["resistance"] and abs(fc["resistance"][0]["px"] - 55030 * 1.001) < 60 and FC.sanity(fc) == []
+
+
+def test_the_24h_range_fills_in_when_the_pivots_are_far():
+    """03.12 19:00: the 4h pivots above were all > +10 % and the 1h fetch failed → the 24 h high must stand in"""
+    from cnq.agents import criteria_scorer as CS, forecast as FC
+    H = 3_600_000
+    down = [61000, 60500, 61400, 59000, 57800, 59500, 60700, 58500, 56000, 54000, 52000, 51000, 52500, 53000]
+    rows = [[T + i * 4 * H, p, p * 1.003, p * 0.997, p] for i, p in enumerate(down)]
+    fc = FC.build(CS.evaluate({}, T), T, 53000, {"low": 50810, "high": 55030}, [], {}, None, rows, None)
+    assert [x["name"] for x in fc["resistance"]] == ["максимум 24 ч"] and fc["support"] and FC.sanity(fc) == []

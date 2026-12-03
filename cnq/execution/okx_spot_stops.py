@@ -318,7 +318,9 @@ def buybacks(cl, st: dict, ov: dict | None, fired: dict, now: int, log, alert=No
         usd = sz * px
         bb = _f(((c.get("buyback") or {}).get(coin)))
         rec = {"fired_t": now, "stop_px": px, "stop_sz": sz, "usd": round(usd, 2)}
-        alert and alert(f"🛑 Стоп ядра сработал: {coin} продано ~{sz:g} по ≈{px:g} (≈${usd:,.0f}).")
+        alert and alert(f"🛑 Стоп ядра сработал: {coin} продано ~{sz:g} по ≈{px:g} (≈${usd:,.0f}). Деньги остаются в USDT; "
+                        "автоматического откупа нет — пришлю сигналы для возврата (BTC выше $52 200 на закрытии 4ч, сброс OI, "
+                        "отрицательный фандинг, первый более высокий минимум). Решение о входе — ваше.")
         log({"ev": "spot_protect_stop_fired", "ccy": coin, "px": px, "sz": sz, "t": now})
         if bb > 0 and usd > 0:
             inst = f"{coin}-{quote}"
@@ -340,6 +342,17 @@ def buybacks(cl, st: dict, ov: dict | None, fired: dict, now: int, log, alert=No
                 log({"ev": "spot_protect_buyback_error", "ccy": coin, "t": now, "error": str(e)[:200]})
                 alert and alert(f"⚠️ Лимит на откуп {coin} не поставился: {str(e)[:160]}")
         pr[coin] = rec
+    if c is not None and not (c.get("buyback") or {}):           # 03.12 14:18 (owner): no automatic buy-backs — cancel any still live
+        for coin, rec in pr.items():
+            b = rec.get("buyback") or {}
+            if b.get("status") == "live" and b.get("ordId"):
+                try:
+                    cl.call("POST", "/api/v5/trade/cancel-order", body={"instId": b["inst"], "ordId": b["ordId"]})
+                    b["status"] = "cancelled_by_owner"
+                    log({"ev": "spot_protect_buyback_cancel", "ccy": coin, "t": now})
+                    alert and alert(f"Лимит на откуп {coin} снят по решению владельца (14:18).")
+                except Exception as e:  # noqa: BLE001
+                    log({"ev": "spot_protect_buyback_cancel_error", "ccy": coin, "t": now, "error": str(e)[:200]})
     for coin, rec in pr.items():                                  # the buy-back's fill
         b = rec.get("buyback") or {}
         if b.get("status") != "live" or not b.get("ordId"):

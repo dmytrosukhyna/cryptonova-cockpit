@@ -1,6 +1,29 @@
 {
-  "_about": "Price-velocity watchdog tiers (owner 03.12.2026 14:03), read by cnq/agents/velocity.py every minute. PRIORS from the owner's numbers; scripts/research/impulse_study.py (workflow research-impulse) calibrates them to ≤ 1–2 alerts a day. BTC % moves; breadth = share of the top-30 USDT perps moving ≥ breadth_move % in 1 h; level = a closed 15m bar beyond the 24h low/high (before the last hour) by level_buf %.",
-  "T1": {"btc15": 1.2, "btc60": 2.0, "breadth_share": 0.6, "breadth_move": 2.0, "cooldown_min": 60},
-  "T2": {"btc60": 2.5, "btc240": 3.5, "level": true, "level_buf": 0.2, "cooldown_min": 120},
-  "post_move": 4.0
+  "_about": "Price-velocity watchdog tiers (owner 03.12.2026 14:03), read by cnq/agents/velocity.py every minute. CALIBRATED 03.12 on 2 years of Binance 1m (scripts/research/impulse_study.py, run 47103072509): 56 BTC drops of ≥ 4% within 4 h; T1 −1.2%/15m fires 0.40/day, −1.5%/60m 0.62/day (catches 56/56, median −2.1%); breadth ≥ 70% 0.72/day; T2 −2%/60m 0.28/day (49/56 at median −2.7%) vs the owner's −2.5%/60m 0.14/day (38/56 at −3.3%: too late). False alarms (no continuation within 60 min) ≈ 50–60% for every threshold — speed alone does not predict the rest of the move.",
+  "T1": {
+    "btc15": 1.2,
+    "btc60": 1.5,
+    "breadth_share": 0.7,
+    "breadth_move": 2.0,
+    "cooldown_min": 60
+  },
+  "T2": {
+    "btc60": 2.0,
+    "btc240": 3.5,
+    "level": true,
+    "level_buf": 0.2,
+    "cooldown_min": 120
+  },
+  "post_move": 4.0,
+  "_prior": {
+    "T1": {
+      "btc15": 1.2,
+      "btc60": 2.0,
+      "breadth_share": 0.6
+    },
+    "T2": {
+      "btc60": 2.5,
+      "btc240": 3.5
+    }
+  }
 }

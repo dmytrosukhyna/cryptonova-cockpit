@@ -40,6 +40,29 @@ def test_core_stops_on_whole_quantity_then_buyback_only_after_the_fill():
 def test_owner_override_and_dca_pause_are_set():
     ov = json.load(open("config/owner_overrides.json", encoding="utf-8"))
     sp = ov["spot_protect_1203"]
-    assert sp["on"] and sp["stops"] == {"BTC": 49400, "ETH": 1385, "SOL": 59.40} and sp["buyback"] == {"BTC": 46500, "ETH": 1280, "SOL": 54.50}
-    assert ov["dca_real_1202"]["pause_longs"] is True and "14:12" in ov["dca_real_1202"]["pause_reason"]
+    assert sp["on"] and sp["stops"] == {"BTC": 49400, "ETH": 1385, "SOL": 59.40} and sp["buyback"] == {}      # 14:18: no auto buy-backs
+    assert sp["reentry"]["btc_reclaim_4h"] == 52200
+    assert ov["dca_real_1202"]["pause"] is True and "14:18" in ov["dca_real_1202"]["pause_reason"] and ov["dca_real_1202"]["close_longs"]
+    assert ov["fut_pause_1203"]["on"] is True
     assert ov["nospotsell_1123"]["stops_keep"] is True and ov["news_guard_1203"]["armed"] is False
+
+
+def test_no_buyback_when_the_owner_removed_it_and_live_ones_are_cancelled():
+    fk = F.FakeOkx(balances={"USDT": 1000.0, "BTC": 0.01}, fill=0.0)
+    cl = ap.connect(F.env(), fk, {}, F.nosleep)
+    ov = {"spot_protect_1203": {"on": True, "stops": {"BTC": 90000}, "buyback": {}}}
+    st = {"spot_protect": {"ETH": {"fired_t": NOW - 1, "buyback": {"ordId": "o9", "inst": "ETH-USDT", "status": "live"}}}}
+    alerts = []
+    ss.buybacks(cl, st, ov, {"BTC": {"sz": 0.01, "px": 90000}}, NOW, lambda e: None, alerts.append)
+    assert not fk.orders and st["spot_protect"]["BTC"]["fired_t"] and "buyback" not in st["spot_protect"]["BTC"]
+    assert st["spot_protect"]["ETH"]["buyback"]["status"] == "cancelled_by_owner" and any("автоматического откупа нет" in a for a in alerts)
+
+
+def test_futures_pause_closes_longs_and_blocks_new_copies():
+    from cnq.execution import owner_overrides as O
+    a = O.active({"fut_pause_1203": {"on": True, "set": NOW}}, NOW + 1, real=True)
+    assert not O.blocked(O.active({"fut_pause_1203": {"on": True, "set": NOW}}, NOW + 1), "ETH", "LONG", NOW)   # paper desks keep running
+    assert O.blocked(a, "ETH-USDT-SWAP", "LONG", NOW - 3600_000)               # the held long is closed
+    assert O.blocked(a, "BTC", "SHORT", NOW + 60_000)                          # no new short either
+    assert O.blocked(a, "BTC", "SHORT", NOW - 60_000) is None                  # a held short keeps its stop
+    assert O.blocked(O.active({"fut_pause_1203": {"on": False, "set": NOW}}, NOW + 1, real=True), "ETH", "LONG", NOW) is None

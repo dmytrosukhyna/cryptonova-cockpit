@@ -100,3 +100,21 @@ def test_impulse_desk_paper_short_on_a_btc_drop(tmp_path):
     finally:
         mod.os.path.join = orig
     assert out and out["desks"]["t"]["open"][0]["side"] == "S"
+
+
+def test_reentry_watch_signals_then_a_proposal_never_an_order(tmp_path):
+    from cnq.api import velocity as VA
+    H4 = 4 * 3_600_000
+    def b4(path, scale=1.0):
+        return [(T + i * H4, p * scale, p * scale * 1.01, p * scale * 0.99, p * scale) for i, p in enumerate(path)]
+    down = [60000 - 400 * i for i in range(20)] + [52000, 51000, 50500, 51500, 52500, 51800, 51200, 52000, 53000, 52600]
+    bars = {c: b4(down, k) for c, k in (("BTC", 1), ("ETH", 0.03), ("SOL", 0.0012), ("DOT", 0.00005), ("DOGE", 0.000003), ("LTC", 0.0012))}
+    oi = [(T + i * 3_600_000, 100.0 - (15 if i > 60 else 0)) for i in range(80)]
+    vw = VA.Velocity(str(tmp_path / "vel"))
+    sent = []
+    r = vw.reentry(now=T, data=(bars, oi, -0.0001), send=lambda txt, chat=None: sent.append(txt) or True)
+    assert r["sig"]["reclaim"] and r["sig"]["oi_reset"] and r["sig"]["funding_negative"] and r["sig"]["confirmed"]
+    assert r["props"] and {p["coin"] for p in r["props"]} <= {"BTC", "ETH", "SOL", "DOT", "DOGE", "LTC"}
+    assert all(p["stop"] < p["zone"][0] and p["risk_pct"] == 0.5 for p in r["props"])
+    r2 = vw.reentry(now=T + 60_000, data=(bars, oi, -0.0001))
+    assert not r2["props"] and not r2["msgs"]                                     # once, not every minute

@@ -1234,7 +1234,7 @@ def step(env=None, opener=None, desks: list | None = None, now: int | None = Non
     want = want_map(ds)
     # 04.11 (owner, real money: «Шорт по HYPE надо закрывать»): config/owner_overrides.json removes trades from what the desks want —
     # a held one then goes through the ordinary reduce-only desk close below, a new one is never opened
-    ova = ov.active(ov.load(env=env), now)
+    ova = ov.active(ov.load(env=env), now, real=True)
     owner_why = {}
     for tid, (t, _, _) in list(want.items()):
         w = ov.blocked(ova, t.get("symbol"), t.get("side"), t.get("opened"))

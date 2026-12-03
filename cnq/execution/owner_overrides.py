@@ -21,6 +21,9 @@ from datetime import datetime
 PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "config", "owner_overrides.json")
 
 
+PAUSE_KEY = "fut_pause_1203"
+
+
 def base(sym) -> str:
     s = str(sym or "").strip()
     if s[:1] == "k" and s[1:].isupper():
@@ -50,7 +53,7 @@ def load(path: str | None = None, env=None) -> dict:
         return {}
 
 
-def active(ov: dict | None, now: int | None = None) -> dict:
+def active(ov: dict | None, now: int | None = None, real: bool = False) -> dict:
     """{"close": set, "no_short": set, "no_long": set, "set": ms, "until": ms, "note_ru"} — empty sets once «until» has passed"""
     ov = ov or {}
     now = int(now if now is not None else time.time() * 1000)
@@ -64,7 +67,12 @@ def active(ov: dict | None, now: int | None = None) -> dict:
             # 14.11 (owner, real money: «Давай ARB лонг Ивана поставим»): these trade ids may open through the futures day stop;
             # every other check (follow list, join window, size, caps) stays. Own expiry «day_stop_ok_until», else «until».
             "day_stop_ok": {str(x).split(":")[-1] for x in (ov.get("day_stop_ok") or []) if x}
-            if now < (_ms(ov.get("day_stop_ok_until")) or until) else set()}
+            if now < (_ms(ov.get("day_stop_ok_until")) or until) else set(),
+            # 03.12 14:18 (owner: «Закрываем лонги, пока что останавливаем торговлю»): «fut_pause_1203» {"on", "set"} — every copy LONG
+            # is closed (reduce-only market through the desk-close path) and no new copy opens in either direction until it is off
+            # the REAL sleeve only (real=True from okx_futures / real_why): the paper desks keep running
+            "pause": _ms((ov.get(PAUSE_KEY) or {}).get("set")) if real and (ov.get(PAUSE_KEY) or {}).get("on") else 0,
+            "pause_note": (ov.get(PAUSE_KEY) or {}).get("reason") or "решение владельца"}
 
 
 def day_stop_ok(a: dict, tid) -> bool:
@@ -76,6 +84,11 @@ def day_stop_ok(a: dict, tid) -> bool:
 def blocked(a: dict, sym, side: str, opened=None) -> str | None:
     """why this trade (coin, LONG/SHORT, opened ms) must not be held / opened now, else None"""
     b, side = base(sym), str(side or "").upper()
+    if a.get("pause"):
+        if side == "LONG":
+            return f"лонги закрыты, торговля остановлена владельцем: {a.get('pause_note')}"
+        if int(opened or 0) >= a["pause"] or not opened:
+            return f"торговля остановлена владельцем: {a.get('pause_note')}"
     if b in a["close"] and int(opened or 0) < (a["set"] or 1 << 62):
         return f"закрыто по решению владельца: {a['note_ru']}"
     if side == "SHORT" and b in a["no_short"]:

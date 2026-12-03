@@ -571,6 +571,25 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
                 st.setdefault("alerts", []).append({"t": now, "text": f"DCA {inst_id}: {bad}"})
                 log({"ev": "dca_margin_alert", "inst": inst_id, "why": bad}, log_path)
 
+    # 1d. 03.12 14:18 (owner: «Закрываем лонги, пока что останавливаем торговлю»): «close_longs» (ISO / ms) in the key → every LONG
+    # bot opened before it is closed at market once (its TP and safety orders cancelled first); «pause»: true → no new bots at all
+    cl_t = O._ms(k_.get("close_longs"))
+    if cl_t and live and now >= cl_t:
+        for inst_id, b in list(st["bots"].items()):
+            if b["side"] != "L" or int(b.get("opened") or 0) > cl_t:
+                continue
+            inst = ctx.inst(inst_id)
+            p = ctx.positions(fresh=True).get(inst_id)
+            _cancel_all(ctx, b)
+            if p and inst:
+                seq += 1
+                _close_market(ctx, b, p["sz"], inst, now, seq, sleep)
+            fin = _finish(ctx, st, inst_id, b, now, "решение владельца: закрыть лонги", log_path)
+            res["closed"].append(fin)
+            st.setdefault("alerts", []).append({"t": now, "text": f"DCA: лонг {inst_id} закрыт по решению владельца, P/L {float(fin.get('pnl') or 0):+.2f}$"
+                                                if isinstance(fin, dict) else f"DCA: лонг {inst_id} закрыт по решению владельца"})
+            log({"ev": "dca_owner_close", "inst": inst_id, "why": k_.get("pause_reason")}, log_path)
+
     # 2. the sleeve kill
     upl = sum(float(b.get("upl") or 0.0) for b in st["bots"].values())
     st["upl"] = round(upl, 2)
@@ -602,7 +621,9 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
 
     # 3. new bots at a new closed 15m bar
     bar_t = now // BAR * BAR - BAR
-    if st.get("last_bar") != bar_t and not st.get("killed"):
+    if k_.get("pause"):
+        st["skips"] = {"*": f"DCA на паузе: {k_.get('pause_reason') or 'решение владельца'}"}
+    if st.get("last_bar") != bar_t and not st.get("killed") and not k_.get("pause"):
         whale = {str(m.get("inst")) for m in (FU.load_state(env).get("trades") or {}).values()}
         fit_rep, fresh_n, seen_n, skips = {}, 0, 0, {}
         regime = None

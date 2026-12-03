@@ -205,7 +205,7 @@ def attribute(c: dict, closes: list, ledger: list) -> tuple[str | None, str | No
 
 def build(pub: dict, wtop: dict, prev: dict | None, post, now: int | None = None, ova: dict | None = None) -> dict:
     now = int(now or time.time() * 1000)
-    ova = ova if ova is not None else ov.active(ov.load(), now)
+    ova = ova if ova is not None else ov.active(ov.load(), now, real=True)
     prev = prev or {}
     keep = dict(prev.get("by_sig") or {})
     idx = _copy_index(wtop or {})

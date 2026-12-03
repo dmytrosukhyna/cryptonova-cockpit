@@ -269,6 +269,55 @@ class Velocity:
                 self._save("state.json", st)
         return n
 
+    # ── 03.12 14:19: the re-entry watch after the owner stopped trading — alerts and a proposal, never an order ─────────────────
+    def reentry(self, now=None, data=None, send=None):
+        from cnq.agents import reentry as RE
+        now = int(now or time.time() * 1000)
+        st = self._load()
+        if data is None and now - int((st.get("reentry") or {}).get("t") or 0) < 15 * 60_000:
+            return None
+        try:
+            ov = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "config", "owner_overrides.json"), encoding="utf-8"))
+            paused = bool((ov.get("fut_pause_1203") or {}).get("on")) or bool((ov.get("dca_real_1202") or {}).get("pause"))
+            cfg = ((ov.get("spot_protect_1203") or {}).get("reentry")) or {}
+            if not paused and not cfg:
+                return None
+            if data is None:
+                def c4(c):
+                    d = okx("/api/v5/market/candles", instId=f"{c}-USDT-SWAP", bar="4H", limit=60) or []
+                    return sorted((int(r[0]), float(r[1]), float(r[2]), float(r[3]), float(r[4])) for r in d if len(r) < 9 or str(r[8]) == "1")
+                bars = {c: c4(c) for c in RE.COINS}
+                oi = sorted((int(r[0]), float(r[1])) for r in okx("/api/v5/rubik/stat/contracts/open-interest-volume", ccy="BTC", period="1H") or [])
+                fr = okx("/api/v5/public/funding-rate", instId="BTC-USDT-SWAP") or []
+                funding = float(fr[0]["fundingRate"]) if fr else None
+            else:
+                bars, oi, funding = data
+            sg = RE.signals(bars.get("BTC") or [], oi, funding, cfg)
+            prev = st.get("reentry") or {}
+            msgs = []
+            names = {"reclaim": "BTC закрыл 4ч выше $52 200", "oi_reset": "сброс открытого интереса (≥10% от 3-дневного максимума)",
+                     "funding_negative": "фандинг BTC отрицательный", "higher_low": "первый более высокий минимум на 4ч"}
+            for k, nm in names.items():
+                if sg.get(k) and not (prev.get("sig") or {}).get(k):
+                    msgs.append(f"Сигнал возврата: {nm}.")
+            props = []
+            if sg["confirmed"] and now - int(prev.get("proposed") or 0) > 12 * 3_600_000:
+                props = RE.proposal(bars)
+                msgs.append(RE.text(sg, props))
+                prev["proposed"] = now
+            chat = self.news.owner_chat() if self.news else os.environ.get("CNQ_TG_OWNER_CHAT")
+            if msgs and chat:
+                from cnq.terminal import notify
+                (send or notify.send)("\n".join(msgs), chat=str(chat))
+            with self.lock:
+                st = self._load()
+                st["reentry"] = {"t": now, "sig": sg, "proposed": prev.get("proposed"), "last_props": props or prev.get("last_props")}
+                self._save("state.json", st)
+            return {"sig": sg, "msgs": msgs, "props": props}
+        except Exception as e:  # noqa: BLE001
+            self.reentry_err = f"{type(e).__name__}: {str(e)[:80]}"
+            return None
+
     def desk(self):
         try:
             with open(os.path.join(self.dir, "velocity.json"), encoding="utf-8") as f:
@@ -282,6 +331,7 @@ class Velocity:
                 self.tick()
                 self.tick_impulse()
                 self.relay()
+                self.reentry()
                 time.sleep(EVERY_S)
         threading.Thread(target=loop, daemon=True, name="velocity").start()
 

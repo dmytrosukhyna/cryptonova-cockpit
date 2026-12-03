@@ -62,3 +62,15 @@ def test_speed_hits_decay_and_cancel_and_the_4h_structure_counts():
     assert any(r["id"] == "structure_4h" for r in b2["pro"]) and b2["lean"] == "bull"
     fc = FC.build(b2, T, 54300, {"low": 50810, "high": 59829}, [], {}, None, rows)
     assert fc["resistance"] and fc["resistance"][0]["px"] < 59829 and "пик 4ч" in fc["resistance"][0]["name"]
+
+
+def test_the_1h_structure_sees_the_rebound_and_the_levels_are_near():
+    from cnq.agents import criteria_scorer as CS, forecast as FC
+    H = 3_600_000
+    path = [55000, 54000, 53000, 52000, 51000, 50810, 51500, 52200, 52600, 52300, 51900, 51600, 51305, 51700, 52300, 52900, 53300, 53000, 52500,
+            52000, 51700, 51410, 51900, 52500, 53200, 53800, 54400, 54600, 54300, 54100, 53900, 53700, 53500, 53300, 53200, 53100]
+    rows = [[T + i * H, p, p * 1.002, p * 0.998, p] for i, p in enumerate(path)]
+    b = CS.evaluate({"bars1h": {"BTC": rows}}, T)
+    assert any(r["id"] == "structure_1h" and r["side"] == 1 for r in b["pro"])
+    fc = FC.build(b, T, 53100, {"low": 50810, "high": 59829}, [], {}, None, None, rows)
+    assert fc["support"] and fc["support"][0]["px"] < 53100 and fc["resistance"][0]["px"] < 56000

@@ -58,10 +58,12 @@ def _one(c: dict, I: dict, now: int, coin: str = "BTC"):
     if k == "structure":
         # 03.12: the 4h structure — the last two pivot lows / highs and the last close (a higher low + a close above the last
         # pivot high = bull; a lower high + a close below the last pivot low = bear; a higher low alone = half bull, a lower high alone = half bear)
-        rows = (I.get("bars4h") or {}).get(coin) or []
+        tf = r.get("tf") or "4h"
+        rows = (I.get("bars1h" if tf == "1h" else "bars4h") or {}).get(coin) or []
         if len(rows) < 12:
             return False, 0, None, 1.0
-        lo, hi = _piv(rows, False), _piv(rows, True)
+        kk = 3 if tf == "1h" else 2
+        lo, hi = _piv(rows, False, kk), _piv(rows, True, kk)
         c = rows[-1][4]
         hl = len(lo) >= 2 and lo[-1][1] > lo[-2][1]
         lh = len(hi) >= 2 and hi[-1][1] < hi[-2][1]

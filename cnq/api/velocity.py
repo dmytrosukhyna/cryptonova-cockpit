@@ -369,10 +369,18 @@ class Velocity:
                 from cnq.terminal import notify
                 (send or notify.send)("\n".join(msgs[:6]), chat=str(chat))
             b4 = {c: [list(r) for r in rows[-60:]] for (c, tf), rows in bars.items() if tf == "4h"}
+            b1 = {}
+            for c in ("BTC", "ETH", "SOL"):                  # 03.12: the 1h structure (the rebound shows here first)
+                try:
+                    d = okx("/api/v5/market/candles", instId=f"{c}-USDT-SWAP", bar="1H", limit=72) or []
+                    b1[c] = sorted([int(r[0]), float(r[1]), float(r[2]), float(r[3]), float(r[4])] for r in d if len(r) < 9 or str(r[8]) == "1")
+                except Exception:  # noqa: BLE001
+                    pass
             with self.lock:
                 st = self._load()
                 st["patterns"] = {"t": now, "seen": seen, "flags": found}
                 st["bars4h"] = b4
+                st["bars1h"] = b1
                 self._save("state.json", st)
             self._save("patterns.json", {"t": now, "flags": found})
             self.patterns_err = None
@@ -412,6 +420,14 @@ class Velocity:
                 I["vel_hits"] = [[h.get("t"), h.get("tier"), h.get("dir")] for h in st.get("hits") or []]
                 I["patterns"] = (st.get("patterns") or {}).get("flags") or []
                 I["bars4h"] = st.get("bars4h") or {}
+                I["bars1h"] = {}
+                for c in ("BTC", "ETH", "SOL"):                  # the 1h bars fresh every 15 min (the structure moves fast)
+                    try:
+                        d = okx("/api/v5/market/candles", instId=f"{c}-USDT-SWAP", bar="1H", limit=72) or []
+                        I["bars1h"][c] = sorted([int(r[0]), float(r[1]), float(r[2]), float(r[3]), float(r[4])] for r in d
+                                                if len(r) < 9 or str(r[8]) == "1")
+                    except Exception:  # noqa: BLE001
+                        pass
                 if not I["bars4h"]:                       # before the first hourly pattern pass: fetch the 4h bars here
                     for c in ("BTC", "ETH", "SOL"):
                         try:
@@ -441,7 +457,7 @@ class Velocity:
             try:                                       # 03.12: the «прогноз» object (every 15 min; once a day into the inbox)
                 from cnq.agents import forecast as FC
                 fc = FC.build(b, now, I.get("btc"), st.get("levels") or (self._load_json("velocity.json") or {}).get("levels"),
-                              I.get("patterns"), I.get("factors"), others, (I.get("bars4h") or {}).get("BTC"))
+                              I.get("patterns"), I.get("factors"), others, (I.get("bars4h") or {}).get("BTC"), (I.get("bars1h") or {}).get("BTC"))
                 self._save("forecast.json", fc)
                 day = time.strftime("%Y-%m-%d", time.gmtime(now / 1000 + 2 * 3600))
                 lean_prev = st.get("forecast_lean")

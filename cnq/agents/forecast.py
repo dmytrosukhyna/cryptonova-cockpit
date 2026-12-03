@@ -3,7 +3,7 @@
 invalidation level — the 4h close that would flip the view. Built from what the server already has; no new data. Owner-only."""
 from __future__ import annotations
 
-VERSION = "2026-12-03b"          # a new version posts one «пересчёт» block to the lead manager's inbox
+VERSION = "2026-12-03c"          # a new version posts one «пересчёт» block to the lead manager's inbox
 
 
 def _n(x) -> str:
@@ -11,7 +11,7 @@ def _n(x) -> str:
 
 
 def build(board: dict, now: int, btc: float | None, levels: dict | None, patterns: list | None, factors: dict | None,
-          others: dict | None = None, bars4h: list | None = None) -> dict:
+          others: dict | None = None, bars4h: list | None = None, bars1h: list | None = None) -> dict:
     lv = levels or {}
     sup, res = [], []
     # 03.12 (coordinator): the nearest STRUCTURAL levels first — the 4h pivot highs / lows (2 bars each side, the last 10 days);
@@ -22,9 +22,16 @@ def build(board: dict, now: int, btc: float | None, levels: dict | None, pattern
             res.append(("пик 4ч", float(rows[i][2])))
         if rows[i][3] == min(r[3] for r in rows[i - 2:i + 3]):
             sup.append(("минимум 4ч", float(rows[i][3])))
-    if lv.get("low") and not sup:
+    r1 = bars1h or []
+    for i in range(3, len(r1) - 3):                    # the nearer structure: 1h pivots (3 bars each side)
+        if r1[i][2] == max(r[2] for r in r1[i - 3:i + 4]):
+            res.append(("пик 1ч", float(r1[i][2])))
+        if r1[i][3] == min(r[3] for r in r1[i - 3:i + 4]):
+            sup.append(("минимум 1ч", float(r1[i][3])))
+    px_ = float(btc or 0)
+    if lv.get("low") and not [v for _, v in sup if not px_ or v < px_]:
         sup.append(("минимум 24 ч", float(lv["low"])))
-    if lv.get("high") and not res:
+    if lv.get("high") and not [v for _, v in res if not px_ or v > px_]:
         res.append(("максимум 24 ч", float(lv["high"])))
     for p in patterns or []:
         if p.get("coin") != "BTC":

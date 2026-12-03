@@ -17,6 +17,16 @@ def library() -> dict:
         return json.load(f)
 
 
+def _piv(rows: list, high: bool, k: int = 2) -> list:
+    out = []
+    for i in range(k, len(rows) - k):
+        v = rows[i][2] if high else rows[i][3]
+        w = [r[2] if high else r[3] for r in rows[i - k:i + k + 1]]
+        if v == (max(w) if high else min(w)):
+            out.append((rows[i][0], v))
+    return out
+
+
 def _one(c: dict, I: dict, now: int, coin: str = "BTC"):
     """→ (active, side, note) for one criterion"""
     r = c.get("rule") or {}
@@ -25,7 +35,8 @@ def _one(c: dict, I: dict, now: int, coin: str = "BTC"):
         for s in reversed(I.get("shocks") or []):
             if s.get("category") in r["cats"] and int(s.get("severity") or 0) >= r["min_sev"] and now - int(s.get("seen_t") or 0) <= 24 * H:
                 conf = bool(s.get("confirmed"))
-                return True, -1 if s.get("direction") != "bull" else 1, (("подтверждено ценой: " if conf else "без подтверждения: ") + str(s.get("title_ru") or s.get("title"))[:80]), (1.0 if conf else 0.5)
+                age = max(0.0, 1 - (now - int(s.get("seen_t") or 0)) / (24 * H))        # fades over its 24 h horizon
+                return True, -1 if s.get("direction") != "bull" else 1, (("подтверждено ценой: " if conf else "без подтверждения: ") + str(s.get("title_ru") or s.get("title"))[:80]), (1.0 if conf else 0.5) * age
         return False, 0, None, 1.0
     if k == "voice":
         for s in reversed(I.get("voice_shocks") or []):
@@ -34,10 +45,34 @@ def _one(c: dict, I: dict, now: int, coin: str = "BTC"):
                 return True, 1 if r["tone"] == "reassurance" else -1, f"{s.get('voice_name')}: {'подтверждено' if conf else 'ждём подтверждения'}", (1.0 if conf else 0.4)
         return False, 0, None, 1.0
     if k == "velocity":
-        for h in reversed(I.get("vel_hits") or []):
-            t, tier, d = h[0], h[1], h[2]
-            if tier == r["tier"] and d == r["dir"] and now - int(t or 0) <= (4 if tier == "T1" else 12) * H:
-                return True, -1 if d == "down" else 1, f"{tier} {d}", 1.0
+        # 03.12 (coordinator): a speed hit decays to 0 over its horizon (T1 2 h, T2 6 h) and a later hit the other way cancels it
+        hits = I.get("vel_hits") or []
+        span = (2 if r["tier"] == "T1" else 6) * H
+        for h in reversed(hits):
+            t, tier, d = int(h[0] or 0), h[1], h[2]
+            if tier == r["tier"] and d == r["dir"] and now - t <= span:
+                if any(int(x[0] or 0) > t and x[2] != d for x in hits):
+                    return False, 0, None, 1.0
+                return True, -1 if d == "down" else 1, f"{tier} {d}, {round((now - t) / 60_000)} мин назад", max(0.0, 1 - (now - t) / span)
+        return False, 0, None, 1.0
+    if k == "structure":
+        # 03.12: the 4h structure — the last two pivot lows / highs and the last close (a higher low + a close above the last
+        # pivot high = bull; a lower high + a close below the last pivot low = bear; a higher low alone = half bull, a lower high alone = half bear)
+        rows = (I.get("bars4h") or {}).get(coin) or []
+        if len(rows) < 12:
+            return False, 0, None, 1.0
+        lo, hi = _piv(rows, False), _piv(rows, True)
+        c = rows[-1][4]
+        hl = len(lo) >= 2 and lo[-1][1] > lo[-2][1]
+        lh = len(hi) >= 2 and hi[-1][1] < hi[-2][1]
+        if hl and hi and c > hi[-1][1]:
+            return True, 1, f"выше минимум {lo[-1][1]:.0f} > {lo[-2][1]:.0f} и закрытие {c:.0f} выше пика {hi[-1][1]:.0f}", 1.0
+        if lh and lo and c < lo[-1][1]:
+            return True, -1, f"ниже пик {hi[-1][1]:.0f} < {hi[-2][1]:.0f} и закрытие {c:.0f} ниже минимума {lo[-1][1]:.0f}", 1.0
+        if hl and not lh:
+            return True, 1, f"выше минимум {lo[-1][1]:.0f} > {lo[-2][1]:.0f}", 0.5
+        if lh and not hl:
+            return True, -1, f"ниже пик {hi[-1][1]:.0f} < {hi[-2][1]:.0f}", 0.5
         return False, 0, None, 1.0
     if k == "pattern":
         for p in I.get("patterns") or []:

@@ -368,9 +368,11 @@ class Velocity:
             if msgs and chat:
                 from cnq.terminal import notify
                 (send or notify.send)("\n".join(msgs[:6]), chat=str(chat))
+            b4 = {c: [list(r) for r in rows[-60:]] for (c, tf), rows in bars.items() if tf == "4h"}
             with self.lock:
                 st = self._load()
                 st["patterns"] = {"t": now, "seen": seen, "flags": found}
+                st["bars4h"] = b4
                 self._save("state.json", st)
             self._save("patterns.json", {"t": now, "flags": found})
             self.patterns_err = None
@@ -409,6 +411,15 @@ class Velocity:
                 I["shocks"], I["voice_shocks"] = ns.get("shocks") or [], ns.get("voice_shocks") or []
                 I["vel_hits"] = [[h.get("t"), h.get("tier"), h.get("dir")] for h in st.get("hits") or []]
                 I["patterns"] = (st.get("patterns") or {}).get("flags") or []
+                I["bars4h"] = st.get("bars4h") or {}
+                if not I["bars4h"]:                       # before the first hourly pattern pass: fetch the 4h bars here
+                    for c in ("BTC", "ETH", "SOL"):
+                        try:
+                            d = okx("/api/v5/market/candles", instId=f"{c}-USDT-SWAP", bar="4H", limit=60) or []
+                            I["bars4h"][c] = sorted([int(r[0]), float(r[1]), float(r[2]), float(r[3]), float(r[4])] for r in d
+                                                    if len(r) < 9 or str(r[8]) == "1")
+                        except Exception:  # noqa: BLE001
+                            pass
                 I["btc"] = st.get("btc")
                 for p in (os.path.join(os.path.dirname(os.path.dirname(self.dir)), "web", "factors.json"),
                           os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "web", "factors.json")):
@@ -430,9 +441,16 @@ class Velocity:
             try:                                       # 03.12: the «прогноз» object (every 15 min; once a day into the inbox)
                 from cnq.agents import forecast as FC
                 fc = FC.build(b, now, I.get("btc"), st.get("levels") or (self._load_json("velocity.json") or {}).get("levels"),
-                              I.get("patterns"), I.get("factors"), others)
+                              I.get("patterns"), I.get("factors"), others, (I.get("bars4h") or {}).get("BTC"))
                 self._save("forecast.json", fc)
                 day = time.strftime("%Y-%m-%d", time.gmtime(now / 1000 + 2 * 3600))
+                lean_prev = st.get("forecast_lean")
+                st["forecast_lean"] = fc["lean"]
+                if lean_prev and lean_prev != fc["lean"]:      # 03.12: a changed lean is news for the lead manager
+                    q = os.path.join(os.path.dirname(self.dir), "inbox_queue.jsonl")
+                    with open(q, "a", encoding="utf-8") as f:
+                        f.write(json.dumps({"id": f"forecast-change:{now}", "t": now, "source": "прогноз изменился", "level": "обычно",
+                                            "text": f"Сторона сменилась: {lean_prev} → {fc['lean']}. " + fc["text_ru"]}, ensure_ascii=False) + "\n")
                 if time.gmtime(now / 1000 + 2 * 3600).tm_hour >= 7 and (st.get("forecast_inbox") or "") != day:
                     q = os.path.join(os.path.dirname(self.dir), "inbox_queue.jsonl")
                     with open(q, "a", encoding="utf-8") as f:
@@ -441,12 +459,14 @@ class Velocity:
                     st["forecast_inbox"] = day
             except Exception as e:  # noqa: BLE001
                 self.criteria_err = f"forecast {type(e).__name__}: {str(e)[:60]}"
-            fi = st.get("forecast_inbox")
+            fi, fl = st.get("forecast_inbox"), st.get("forecast_lean")
             with self.lock:
                 st = self._load()
                 st["criteria"] = {"t": now, "score": b["score"]}
                 if fi:
                     st["forecast_inbox"] = fi
+                if fl:
+                    st["forecast_lean"] = fl
                 self._save("state.json", st)
             self.criteria_err = None
             return b

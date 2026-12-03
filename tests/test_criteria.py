@@ -44,3 +44,21 @@ def test_eth_sol_boards_and_the_forecast(tmp_path):
     fc = FC.build(b, T, 54300, {"low": 50810, "high": 60180}, I["patterns"], I["factors"], {"ETH": e})
     assert fc["support"][0]["px"] < 54300 < fc["resistance"][0]["px"] and "Отмена взгляда" in fc["text_ru"] and "ETH" in fc["text_ru"]
     assert any(s["name"] == "реализованная цена" for s in fc["support"])
+
+
+def test_speed_hits_decay_and_cancel_and_the_4h_structure_counts():
+    from cnq.agents import criteria_scorer as CS, forecast as FC
+    H = 3_600_000
+    I = {"vel_hits": [[T - 7 * H, "T2", "down"], [T - 30 * 60_000, "T1", "down"]]}
+    b = CS.evaluate(I, T)
+    ids = {r["id"] for r in b["contra"]}
+    assert "vel_t2_down" not in ids and "vel_t1_down" in ids                    # T2 older than 6 h → gone
+    I["vel_hits"].append([T - 10 * 60_000, "T1", "up"])
+    assert "vel_t1_down" not in {r["id"] for r in CS.evaluate(I, T)["contra"]}  # a later hit the other way cancels
+    # a rebound: lows 50 810 → 51 305 → 51 410 and a close above the last pivot high
+    path = [53000, 54000, 55100, 54000, 52000, 50810, 52500, 53200, 51305, 52800, 53600, 52900, 51410, 52600, 53900, 54400, 54300]
+    rows = [[T + i * 4 * H, p, p * 1.003, p * 0.997, p] for i, p in enumerate(path)]
+    b2 = CS.evaluate({"bars4h": {"BTC": rows}}, T)
+    assert any(r["id"] == "structure_4h" for r in b2["pro"]) and b2["lean"] == "bull"
+    fc = FC.build(b2, T, 54300, {"low": 50810, "high": 59829}, [], {}, None, rows)
+    assert fc["resistance"] and fc["resistance"][0]["px"] < 59829 and "пик 4ч" in fc["resistance"][0]["name"]

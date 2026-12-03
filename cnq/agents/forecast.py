@@ -9,12 +9,20 @@ def _n(x) -> str:
 
 
 def build(board: dict, now: int, btc: float | None, levels: dict | None, patterns: list | None, factors: dict | None,
-          others: dict | None = None) -> dict:
+          others: dict | None = None, bars4h: list | None = None) -> dict:
     lv = levels or {}
     sup, res = [], []
-    if lv.get("low"):
+    # 03.12 (coordinator): the nearest STRUCTURAL levels first — the 4h pivot highs / lows (2 bars each side, the last 10 days);
+    # the 24 h range only when no pivot is on that side
+    rows = bars4h or []
+    for i in range(2, len(rows) - 2):
+        if rows[i][2] == max(r[2] for r in rows[i - 2:i + 3]):
+            res.append(("пик 4ч", float(rows[i][2])))
+        if rows[i][3] == min(r[3] for r in rows[i - 2:i + 3]):
+            sup.append(("минимум 4ч", float(rows[i][3])))
+    if lv.get("low") and not sup:
         sup.append(("минимум 24 ч", float(lv["low"])))
-    if lv.get("high"):
+    if lv.get("high") and not res:
         res.append(("максимум 24 ч", float(lv["high"])))
     for p in patterns or []:
         if p.get("coin") != "BTC":

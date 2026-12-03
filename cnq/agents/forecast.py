@@ -3,7 +3,7 @@
 invalidation level — the 4h close that would flip the view. Built from what the server already has; no new data. Owner-only."""
 from __future__ import annotations
 
-VERSION = "2026-12-03d"          # a new version posts one «пересчёт» block to the lead manager's inbox
+VERSION = "2026-12-03e"          # a new version posts one «пересчёт» block to the lead manager's inbox
 
 
 def _n(x) -> str:
@@ -29,6 +29,12 @@ def build(board: dict, now: int, btc: float | None, levels: dict | None, pattern
         if r1[i][3] == min(r[3] for r in r1[i - 3:i + 4]):
             sup.append(("минимум 1ч", float(r1[i][3])))
     px_ = float(btc or 0)
+    if len(r1) >= 12:                                 # the swing extremes of the last 12 h (a fresh top / bottom is not a pivot yet)
+        hi12, lo12 = max(r[2] for r in r1[-12:]), min(r[3] for r in r1[-12:])
+        if not px_ or hi12 > px_ * 1.002:
+            res.append(("максимум 12 ч", float(hi12)))
+        if not px_ or lo12 < px_ * 0.998:
+            sup.append(("минимум 12 ч", float(lo12)))
     if lv.get("low") and not [v for _, v in sup if not px_ or v < px_]:
         sup.append(("минимум 24 ч", float(lv["low"])))
     if lv.get("high") and not [v for _, v in res if not px_ or v > px_]:

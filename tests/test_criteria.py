@@ -98,3 +98,13 @@ def test_forecast_sanity_names_signs_and_levels():
     assert "нет сопротивлений" in FC.sanity(FC.build(b, T, 53000, {"low": 50810, "high": 59829}, [], {}, None, rows))   # far levels only → refused
     bad = dict(fc, support=[], drivers=[{"name": "Резкое падение BTC (T2)", "side": "за рост"}])
     assert len(FC.sanity(bad)) == 2
+
+
+
+def test_a_fresh_bounce_top_counts_as_resistance():
+    from cnq.agents import criteria_scorer as CS, forecast as FC
+    H = 3_600_000
+    p1 = [56000 - 300 * i for i in range(20)] + [50810, 51500, 52300, 53200, 54100, 55030, 54500, 53900, 53400, 53100]
+    r1 = [[T + i * H, p, p * 1.001, p * 0.999, p] for i, p in enumerate(p1)]
+    fc = FC.build(CS.evaluate({}, T), T, 53100, {"low": 50810, "high": 59829}, [], {}, None, None, r1)
+    assert fc["resistance"] and abs(fc["resistance"][0]["px"] - 55030 * 1.001) < 60 and FC.sanity(fc) == []

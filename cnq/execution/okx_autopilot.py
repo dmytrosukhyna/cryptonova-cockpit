@@ -1088,6 +1088,9 @@ def spot_stops(env=None, opener=None, model=None, now: int | None = None, sleep=
     from . import okx_restart              # 21.11: the owner's transferred coins we keep get exchange stops too
     from . import okx_spot_plan, owner_overrides as _ov        # 21.11 08:57: the plan's non-core coins get exchange stops too
     xs = {**okx_spot_plan.stops(st, _ov.load(env=env)), **okx_restart.keep_stops(env)}
+    for k_, v_ in (_ov.load(env=env) or {}).items():    # 03.12: owner-ordered spot stops («spot_stop»: {COIN: px}) on the whole quantity
+        if isinstance(v_, dict) and v_.get("on") and isinstance(v_.get("spot_stop"), dict):
+            xs.update({c.upper(): float(p) for c, p in v_["spot_stop"].items() if float(p or 0) > 0})
     from . import spot_sell_guard as SG       # 23.11 (owner): exchange stops STAY even when the model drops a coin it may not sell
     if SG.cfg(_ov.load(env=env)):
         xs = {**{c: float(k["px"]) for c, k in (st.get("spot_stops") or {}).items() if isinstance(k, dict) and k.get("px")}, **xs}

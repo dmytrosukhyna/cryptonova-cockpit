@@ -116,6 +116,30 @@ def _track(cl, L: dict, c: dict, now: int, log, quote: str, res: dict) -> None:
     """the core-buy mechanics for one leg: place post-only, record fills, after fallback_min the rest as IOC ≤ max_slip"""
     free = None
     for o in L["orders"]:
+        if o["state"] == "new" and o.get("mode") == "market" and o["tries"] < 3:   # 03.12: an owner-ordered market buy (IOC ≤ max_slip)
+            o["tries"] += 1
+            try:
+                tk = cl.ticker(o["inst"])
+                ask = ms._f((tk or {}).get("askPx")) or ms._f((tk or {}).get("last"))
+                px = ceil_to(ask * (1 + float(c.get("max_slip") or 0.003)), float(o["tick"]))
+                sz = ms_floor(o["usd"] / ask, float(o["lot"]))
+                oid = cl.order(o["inst"], "buy", fmt(px, o["tick"]), fmt(sz, o["lot"]), f"cnqspm{L['id']}{o['ccy']}"[:32]).get("ordId")
+                s2 = {}
+                for _ in range(6):
+                    s2 = cl.order_state(o["inst"], ord_id=oid) or {}
+                    if s2.get("state") not in LIVE + (None,):
+                        break
+                    time.sleep(0.4)
+                f2, p2 = ms._f(s2.get("accFillSz")) or 0.0, ms._f(s2.get("avgPx")) or 0.0
+                o.update(ord_id=oid, filled=f2, avg_px=p2 or None, state="filled" if f2 > 0 else "canceled", phase="taker", placed_t=now)
+                if f2 > 0:
+                    log({"ev": "order", "src": "spot_plan", "ccy": o["ccy"], "inst": o["inst"], "side": "buy", "filled": round(f2, 10),
+                         "avg_px": p2, "usd": round(f2 * p2, 2), "id": None})
+                    res["filled"] += 1
+            except Exception as e:  # noqa: BLE001
+                o["why"] = f"OKX: {getattr(e, 'code', '') or type(e).__name__} {str(e)[:120]}"
+                res["errors"].append(f"{o['ccy']}: {o['why']}")
+            continue
         if o["state"] == "new" and o["tries"] < 3:
             if free is None:
                 free = cl.avail(quote)
@@ -145,7 +169,7 @@ def _track(cl, L: dict, c: dict, now: int, log, quote: str, res: dict) -> None:
                 o["maker_filled"], o["maker_px"], o["filled"] = fsz, apx or o.get("maker_px"), fsz
                 o["avg_px"] = apx or o.get("avg_px")
                 o["state"] = s.get("state") or o["state"]
-        late = now - int(o.get("placed_t") or now) >= int(c.get("fallback_min") or 15) * 60_000
+        late = now - int(o.get("placed_t") or now) >= int(c.get("fallback_min") or 15) * 60_000 and o.get("mode") != "limit"   # a resting owner limit waits
         if o["state"] in LIVE and late:
             try:
                 cl.cancel(o["inst"], o["ord_id"])
@@ -208,7 +232,13 @@ def step(cl, st: dict, ov: dict, now: int, log, quote: str = "USDT", usdt: float
                 cap = float(nw.get("max_share") or 0.5) * free
                 k = min(1.0, cap / sum(want.values())) if want else 0.0
                 parts = {s: u * k for s, u in want.items()}
-                legs[nw["id"]] = L = _leg(cl, parts, nw["id"], now, quote, f"покупка сейчас: ≤ {nw.get('max_share', 0.5):g} денег выше пола USDT ({free:.2f})")
+                legs[nw["id"]] = L = _leg(cl, parts, nw["id"], now, quote, nw.get("why_ru") or f"покупка сейчас: ≤ {nw.get('max_share', 0.5):g} денег выше пола USDT ({free:.2f})")
+                for o in L["orders"]:                       # 03.12 (owner's ZEC): «market» = an IOC now; «px» = a resting limit at that price
+                    if nw.get("mode") == "market":
+                        o["mode"] = "market"
+                    elif nw.get("px"):
+                        px_ = ms_floor(float(nw["px"]), float(o["tick"]))
+                        o.update(mode="limit", px=fmt(px_, o["tick"]), sz=fmt(ms_floor(o["usd"] / px_, float(o["lot"])), o["lot"]))
                 L["free"], L["scale"] = round(free, 2), round(k, 4)
                 log({"ev": "spot_plan_leg", "id": nw["id"], "free": round(free, 2), "usd": round(sum(parts.values()), 2), "orders": len(L["orders"])})
                 res["new_legs"].append(nw["id"])

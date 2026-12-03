@@ -96,3 +96,25 @@ def test_unfilled_maker_falls_back_to_ioc_within_the_slip():
     P.step(fk, st, CFG, NOW + 16 * 60_000, lambda e: None, "USDT", usdt=1200.0, equity=10000.0)
     (o,) = st["spot_plan"]["legs"]["now1121"]["orders"]
     assert fk.ioc and o["state"] == "filled" and o["phase"] == "taker" and float(fk.ioc[0][1]) <= 0.30 * 1.003 + 0.0001
+
+
+TL.INST.setdefault("ZEC-USDT", {"lotSz": "0.0001", "minSz": "0.001", "tickSz": "0.01"})
+
+
+def test_owner_zec_market_buy_now_and_a_resting_limit_at_820():
+    """03.12 17:32 (owner, real money): ZEC $150 at market now + a $150 limit at 820 that waits (no IOC fallback)"""
+    c = {"spot_plan_1121": {"id": "plan1121", "usdt_floor_pct": 0.10, "fallback_min": 15, "max_slip": 0.003,
+                            "extra": [{"id": "zec1203m", "usd": {"ZEC": 150}, "max_share": 1.0, "mode": "market"},
+                                      {"id": "zec1203l", "usd": {"ZEC": 150}, "max_share": 1.0, "px": 820}]}}
+    fk, st, logs = Fake(free=2000.0), {}, []
+    fk.px["ZEC-USDT"] = 875.0
+    P.step(fk, st, c, NOW, logs.append, "USDT", usdt=2000.0, equity=10000.0)
+    m = st["spot_plan"]["legs"]["zec1203m"]["orders"][0]
+    lim = st["spot_plan"]["legs"]["zec1203l"]["orders"][0]
+    assert m["state"] == "filled" and fk.ioc and fk.ioc[0][0] == "ZEC-USDT" and float(fk.ioc[0][1]) <= 875 * 1.003 + 0.01
+    assert lim["state"] == "live" and float(lim["px"]) == 820 and abs(float(lim["sz"]) * 820 - 150) < 1
+    P.step(fk, st, c, NOW + 20 * 60_000, logs.append, "USDT", usdt=1850.0, equity=10000.0)
+    assert lim["state"] == "live" and len(fk.ioc) == 1                                     # the limit keeps waiting at 820
+    import json as _j
+    ov = _j.load(open(os.path.join(ROOT, "config", "owner_overrides.json"), encoding="utf-8"))
+    assert ov["zec_spot_1203"]["spot_stop"] == {"ZEC": 760} and ov["zec_spot_1203"]["on"] is True

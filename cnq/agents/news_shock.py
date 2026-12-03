@@ -50,6 +50,7 @@ KEYS = [  # (regex, category, direction, base severity)
     (r"quantum|post-quantum|cryptanaly|elliptic|ecdsa|secp256k1|sha-?256|private key|cryptograph|encryption (threat|break)",
      "security", "bear", 4),
     (r"hack|exploit|drain|stolen|breach|compromis|attack", "hack", "bear", 3),
+    (r"vulnerab|zero.day|cve-\d|backdoor|supply.chain attack|security (flaw|bug|incident|advisory)", "security", "bear", 3),   # 03.12 17:18: default bearish
     (r"insolven|bankrupt|withdrawals? (halt|paus|suspend)|halts? withdraw", "exchange", "bear", 4),
     (r"depeg|de-peg|loses? (its )?peg|usdt.*(below|under) \$?0\.9|usdc.*(below|under) \$?0\.9", "depeg", "bear", 4),
     (r"\bban(s|ned)?\b|prohibit|crackdown|outlaw|lawsuit against|sues", "regulation", "bear", 3),
@@ -237,6 +238,8 @@ def classify(it: dict, llm=None) -> dict:
             out.update({"category": r.get("category") or k["category"], "direction": {"bear": "bear", "bull": "bull"}.get(r.get("direction"), ""),
                         "severity": max(1, min(5, sev)), "coins": [str(c).upper() for c in (r.get("coins") or [])][:8],
                         "title_ru": r.get("title_ru"), "summary_ru": r.get("summary_ru"), "by": "llm"})
+            if k["category"] in ("security", "hack") and out["direction"] == "":
+                out["direction"] = "bear"                         # 03.12 17:18 (owner): security / vulnerability headlines default bearish
             if k["severity"] >= 4 and k["category"] == "security" and out["direction"] == "bear":
                 out["severity"] = max(out["severity"], 4)         # the keyword floor for a cryptography threat stays (bearish reading only)
     if DIGEST.search(f"{it.get('title') or ''}"):

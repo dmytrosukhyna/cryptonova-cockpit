@@ -1,0 +1,133 @@
+{
+ "about": "Weekly factor scorecard (scripts/research/factor_scorecard.py): OOS information coefficient per factor, its status and weight.",
+ "log": [
+  {
+   "day": "2026-12-03",
+   "changes": {
+    "stablecoin_mint": [
+     null,
+     0.18
+    ],
+    "coinbase_premium": [
+     null,
+     0.04
+    ],
+    "funding": [
+     null,
+     0.17
+    ],
+    "funding_neg_selloff": [
+     null,
+     0.62
+    ],
+    "fng": [
+     null,
+     1.0
+    ],
+    "eth_btc_7d": [
+     null,
+     0.63
+    ]
+   }
+  }
+ ],
+ "verdict": {
+  "stablecoin_mint": {
+   "best": "BTC|72h",
+   "status": "unclear",
+   "oos_ic": 0.036,
+   "oos_t": 0.35,
+   "weight": 0.18,
+   "criteria_id": "stablecoin_mint",
+   "by_regime": {
+    "up": -0.019,
+    "down": 0.091,
+    "range": 0.148,
+    "highvol": 0.072
+   },
+   "ic_6m": 0.083,
+   "ic_3m": 0.046
+  },
+  "coinbase_premium": {
+   "best": "BTC|24h",
+   "status": "unclear",
+   "oos_ic": 0.009,
+   "oos_t": 0.22,
+   "weight": 0.04,
+   "criteria_id": "coinbase_premium",
+   "by_regime": {
+    "up": -0.033,
+    "down": 0.045,
+    "range": 0.085,
+    "highvol": -0.036
+   },
+   "ic_6m": 0.019,
+   "ic_3m": -0.105
+  },
+  "funding": {
+   "best": "BTC|72h",
+   "status": "unclear",
+   "oos_ic": 0.034,
+   "oos_t": 0.4,
+   "weight": 0.17,
+   "criteria_id": null,
+   "by_regime": {
+    "up": 0.001,
+    "down": 0.051,
+    "range": 0.126,
+    "highvol": 0.074
+   },
+   "ic_6m": 0.034,
+   "ic_3m": -0.097
+  },
+  "funding_neg_selloff": {
+   "best": "BTC|72h",
+   "status": "works",
+   "oos_ic": 0.062,
+   "oos_t": 2.02,
+   "weight": 0.62,
+   "criteria_id": "funding_neg_selloff",
+   "by_regime": {
+    "up": -0.001,
+    "down": 0.032,
+    "range": null,
+    "highvol": 0.11
+   },
+   "ic_6m": 0.014,
+   "ic_3m": -0.021
+  },
+  "fng": {
+   "best": "BTC|72h",
+   "status": "works",
+   "oos_ic": 0.107,
+   "oos_t": 2.79,
+   "weight": 1.0,
+   "criteria_id": "fng_extreme",
+   "by_regime": {
+    "up": 0.056,
+    "down": -0.002,
+    "range": -0.08,
+    "highvol": 0.034
+   },
+   "ic_6m": 0.016,
+   "ic_3m": 0.156
+  },
+  "eth_btc_7d": {
+   "best": "ETH|24h",
+   "status": "works",
+   "oos_ic": 0.063,
+   "oos_t": 2.48,
+   "weight": 0.63,
+   "criteria_id": null,
+   "by_regime": {
+    "up": 0.052,
+    "down": -0.081,
+    "range": -0.191,
+    "highvol": -0.051
+   },
+   "ic_6m": 0.03,
+   "ic_3m": 0.043
+  }
+ },
+ "day": "2026-12-03"
+}

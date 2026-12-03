@@ -146,7 +146,7 @@ def main(outp):
                             for h in HOR:
                                 L[h] += list(out[h])
                             L["coin"] += [coin] * len(ev)
-        note(f"sv {coin}", f"done · {time.time() - t_start:.0f}s")
+        print(f"sv {coin} done · {time.time() - t_start:.0f}s", flush=True)
 
     def cst(ts, xs):
         g = {}

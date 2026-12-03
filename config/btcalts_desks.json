@@ -1,1 +1,9 @@
-{"about": "«Пробой BTC → альты (тест)» variants from scripts/research/breakout_alts.py — filled after the run. Paper only.", "label_ru": "наблюдение — не доказано", "desks": {}}
+{
+  "about": "«Пробой BTC → альты (тест)» — scripts/research/breakout_alts.py (run 47092138623, 03.12.2026, 12.2024 → 11.2026): 0 of 72 variants pass; walk-forward −0.17R/trade. The 3 best by mean R run on paper as «не доказано». Paper only.",
+  "label_ru": "не доказано — на истории 2 лет ни один вариант не прошёл (лучшие ≈ 0R за сделку)",
+  "desks": {
+    "t5c2": {"assets": "top5", "conf": "close2", "entry": "now", "exit": "2R", "regime": "on"},
+    "b3r": {"assets": "btc", "conf": "close2", "entry": "now", "exit": "3R", "regime": "on"},
+    "t3c2": {"assets": "top3", "conf": "close2", "entry": "now", "exit": "2R", "regime": "on"}
+  }
+}

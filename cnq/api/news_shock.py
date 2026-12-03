@@ -236,6 +236,9 @@ class NewsShock:
                     if NS.attach(st, it, now):                  # the same story from another source: its lag, no new event
                         continue
                     c = NS.classify(it, self.llm())
+                    if c.get("category") == "voice":          # 03.12 16:44: a key account — owner alert now, paper only after price + flow confirm
+                        self.on_voice(it, c, st, now, tk, send_owner)
+                        continue
                     if c["severity"] >= int(((imap.get("categories") or {}).get(c["category"] or "other") or {}).get("critical_from", 4)):
                         s = {**{k: it.get(k) for k in ("id", "source", "title", "link", "published", "seen_t")}, **c, "btc_at": tk.get("BTC"),
                              "key": sorted(NS.story_key(it.get("title")))}
@@ -243,13 +246,20 @@ class NewsShock:
                         self.chain({"step": "classified", "id": s["id"], "src": s["source"], "pub": s.get("published"), "seen": now,
                                     "fetch_ms": now - t0, "sev": s["severity"], "cat": s["category"], "dir": s["direction"], "title": s["title"][:120]})
                         self.act(s, st, now, imap, tk, send_owner, send_channel)
+                for s in self.confirm_voices(st, now, tk):
+                    self.chain({"step": "voice_confirmed", "id": s["id"], "btc_move": s.get("btc_move"), "taker_buy": s.get("taker_buy")})
+                    self.act(s, st, now, imap, tk, send_owner, send_channel)
                 for s in NS.confirm(st, st.get("ring") or [], now):
                     self.chain({"step": "confirmed", "id": s["id"], "btc_move": s.get("btc_move")})
                     self.act(s, st, now, imap, tk, send_owner, send_channel)
                 st["shocks"] = st["shocks"][-200:]
                 st["t"] = now
                 self._save("state.json", st)
-                self._save("news_shock.json", {"t": now, "sources": ok, "latency": NS.latency_table(st), "shocks": st["shocks"][-20:], "posts": st.get("posts", [])[-10:],
+                self._save("news_shock.json", {"t": now, "sources": ok, "latency": NS.latency_table(st),
+                                               "voices": {h: {"n": v.get("n"), "last_t": v.get("last_t"),
+                                                              "lag_med_min": sorted(v.get("lags") or [0])[len(v.get("lags") or [0]) // 2] if v.get("lags") else None}
+                                                          for h, v in (st.get("voices") or {}).items()},
+                                               "voice_shocks": (st.get("voice_shocks") or [])[-10:], "shocks": st["shocks"][-20:], "posts": st.get("posts", [])[-10:],
                                                "decisions": (st.get("decisions") or [])[-10:]})
                 self.last_err = None
                 return st
@@ -270,9 +280,76 @@ class NewsShock:
             if s.get("confirmed"):
                 s["alerted_confirmed"] = now
             self.chain({"step": "owner_alert", "id": s["id"], "ok": ok})
-        if s.get("confirmed") or s.get("severity", 0) >= 5:
+        if (s.get("confirmed") or s.get("severity", 0) >= 5) and s.get("category") != "voice":
             r = self.post_channel(s, A, st, now, send_channel)
             self.chain({"step": "channel_post", "id": s["id"], "result": r[:200]})
+
+    # ── 03.12 16:44: key X accounts («reassurance / warning») ───────────────────────────────────────────────────────────
+    def flow(self) -> dict:
+        """BTC taker-buy share over the last 30 min and the OI change over the last hour (OKX rubik, 5m)"""
+        out = {}
+        try:
+            tv = sorted(okx("/api/v5/rubik/stat/taker-volume", ccy="BTC", instType="CONTRACTS", period="5m") or [], key=lambda r: int(r[0]))[-6:]
+            sell, buy = sum(float(r[1]) for r in tv), sum(float(r[2]) for r in tv)
+            out["taker_buy"] = round(buy / (buy + sell), 3) if buy + sell else None
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            oi = sorted(okx("/api/v5/rubik/stat/contracts/open-interest-volume", ccy="BTC", period="5m") or [], key=lambda r: int(r[0]))
+            out["oi_chg_1h_pct"] = round((float(oi[-1][1]) / float(oi[-13][1]) - 1) * 100, 2) if len(oi) >= 13 else None
+        except Exception:  # noqa: BLE001
+            pass
+        return out
+
+    def on_voice(self, it, c, st, now, tk, send_owner=None):
+        h = c["voice"]
+        pub = int(it.get("published") or 0)
+        vs = st.setdefault("voices", {}).setdefault(h, {"n": 0, "lags": []})
+        vs["n"] += 1
+        vs["last_t"] = now
+        if pub:
+            vs["lags"] = (vs["lags"] + [round((now - pub) / 60_000, 1)])[-20:]
+        self.chain({"step": "voice", "id": it.get("id"), "handle": h, "tone": c.get("tone"), "sev": c.get("severity"),
+                    "pub": pub, "seen": now, "title": str(it.get("title"))[:140]})
+        if c.get("severity", 0) < 3:
+            return
+        F = self.flow()
+        s = {**{k: it.get(k) for k in ("id", "source", "title", "link", "published", "seen_t")}, **c, "seen_t": now,
+             "btc_at": tk.get("BTC"), "flow_at": F}
+        st["voice_shocks"] = ((st.get("voice_shocks") or []) + [s])[-50:]
+        chat = self.owner_chat()
+        if chat:
+            from cnq.terminal import notify
+            txt = (f"🗣 {c['voice_name']}: {'успокаивает рынок' if c['tone'] == 'reassurance' else 'предупреждение' if c['tone'] == 'warning' else 'пост'} "
+                   f"(сила {c['severity']}). «{(c.get('title_ru') or str(it.get('title')))[:200]}»\nBTC {tk.get('BTC')}, покупки тейкеров 30 мин "
+                   f"{F.get('taker_buy')}, OI за час {F.get('oi_chg_1h_pct')}%. Бумажные столы реагируют только после подтверждения ценой "
+                   f"(±1% за час) и потоком (тейкеры ≥ 55% / ≤ 45%).")
+            try:
+                (send_owner or notify.send)(txt, chat=str(chat))
+            except Exception:  # noqa: BLE001
+                pass
+
+    def confirm_voices(self, st, now, tk) -> list:
+        out = []
+        px = tk.get("BTC")
+        for s in st.get("voice_shocks") or []:
+            if s.get("confirmed") or s.get("dead") or not px or not s.get("btc_at"):
+                continue
+            if now - s["seen_t"] > 60 * 60_000:
+                s["dead"] = now
+                continue
+            mv = px / s["btc_at"] - 1
+            if abs(mv) < 0.01 or (mv > 0) != (s["direction"] == "bull"):
+                continue
+            F = self.flow()
+            tb = F.get("taker_buy")
+            if tb is None or (s["direction"] == "bull" and tb < 0.55) or (s["direction"] == "bear" and tb > 0.45):
+                continue
+            s.update({"confirmed": now, "btc_move": round(mv * 100, 2), "taker_buy": tb, "oi_chg_1h_pct": F.get("oi_chg_1h_pct"),
+                      "severity": max(4, int(s.get("severity") or 0))})
+            st["shocks"] = (st.get("shocks") or []) + [s]
+            out.append(s)
+        return out
 
     def desk(self):
         d = self._load("news_shock.json")

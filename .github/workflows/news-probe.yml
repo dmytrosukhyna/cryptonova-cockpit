@@ -12,4 +12,5 @@ jobs:
         with: { python-version: "3.12" }
       - run: python scripts/diag/news_probe.py | head -24
       - run: python scripts/diag/news_probe.py | tail -n +25 | head -24
-      - run: python scripts/diag/news_probe.py | tail -n +49
+      - run: python scripts/diag/news_probe.py | tail -n +49 | head -24
+      - run: python scripts/diag/news_probe.py | tail -n +73

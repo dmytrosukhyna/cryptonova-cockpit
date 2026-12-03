@@ -71,3 +71,26 @@ def test_digest_and_bull_llm_reading_are_not_shocks():
     assert NS.classify(it, None)["severity"] <= 2
     it2 = {"source": "x", "title": "Researchers say quantum progress is good news for bitcoin's post-quantum upgrade", "summary": ""}
     assert NS.classify(it2, L())["severity"] == 2
+
+
+def test_a_key_account_alerts_the_owner_and_acts_on_paper_only_after_price_and_flow(tmp_path, monkeypatch):
+    from cnq.api import news_shock as NA
+    q = NA.NewsShock(str(tmp_path / "ns"), str(tmp_path), llm=False)
+    monkeypatch.setattr(q, "owner_chat", lambda: "1")
+    monkeypatch.setattr(q, "analysis", lambda px: {"btc": px.get("BTC"), "btc_low24": 50000.0, "btc_high24": 54000.0, "btc_atr1h": 500.0, "real_positions": []})
+    flow = {"taker_buy": 0.50, "oi_chg_1h_pct": 0.4}
+    monkeypatch.setattr(q, "flow", lambda: dict(flow))
+    sent, posts = [], []
+    so = lambda txt, chat=None: sent.append(txt) or True
+    sc = lambda txt, parse_mode=None: posts.append(txt) or True
+    T0 = 1_796_310_000_000
+    q.tick(now=T0 - 120_000, fetched=([{"source": "treeofalpha", "title": "old", "link": "x0", "published": T0 - 9e6}], {}), tickers={"BTC": 52000.0})
+    it = [{"source": "treeofalpha", "title": "CZ (@cz_binance): Don't panic. Funds are SAFU.", "summary": "", "link": "tree:1", "published": T0 - 30_000}]
+    st = q.tick(now=T0, fetched=(it, {}), tickers={"BTC": 52000.0}, send_owner=so, send_channel=sc)
+    assert sent and "CZ" in sent[0] and "успокаивает" in sent[0] and not st.get("shocks") and st["voices"]["cz_binance"]["n"] == 1
+    st = q.tick(now=T0 + 20 * 60_000, fetched=(it, {}), tickers={"BTC": 52700.0}, send_owner=so, send_channel=sc)
+    assert not st.get("shocks")                                                       # +1.3% but the flow is neutral → no paper action
+    flow["taker_buy"] = 0.58
+    st = q.tick(now=T0 + 25 * 60_000, fetched=(it, {}), tickers={"BTC": 52700.0}, send_owner=so, send_channel=sc)
+    assert st["shocks"] and st["shocks"][-1]["voice"] == "cz_binance" and st["shocks"][-1]["confirmed"] and not posts
+    assert st["decisions"][-1]["direction"] == "bull"

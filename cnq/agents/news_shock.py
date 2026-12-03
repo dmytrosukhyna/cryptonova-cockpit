@@ -58,6 +58,34 @@ KEYS = [  # (regex, category, direction, base severity)
     (r"rate (cut|hike)|fomc|inflation|cpi|payrolls|tariff", "macro", "", 2),
 ]
 SEVERE_USD = 50_000_000
+# 03.12 16:44 (owner): key X accounts as «reassurance / warning» voices. Route today: TreeOfAlpha relays their posts as
+# «Name (@handle): text»; an X API key (CNQ_X_BEARER, pay-per-use $0.005 a post read) or a working RSS bridge would add them directly.
+VOICES = {  # handle (lower case) → (name, weight 1–3)
+    "cz_binance": ("CZ", 3), "binance": ("Binance", 2), "benbybit": ("Ben Zhou (Bybit)", 2), "_richardteng": ("Richard Teng", 2),
+    "richardteng": ("Richard Teng", 2), "brian_armstrong": ("Brian Armstrong", 3), "coinbase": ("Coinbase", 2), "saylor": ("Michael Saylor", 3),
+    "vitalikbuterin": ("Vitalik Buterin", 2), "paoloardoino": ("Paolo Ardoino (Tether)", 3), "tether_to": ("Tether", 3), "circle": ("Circle", 2),
+    "jerallaire": ("Jeremy Allaire (Circle)", 2), "realdonaldtrump": ("Trump", 3), "potus": ("POTUS", 3), "whitehouse": ("White House", 3),
+    "davidsacks": ("David Sacks (crypto czar)", 3), "secgov": ("SEC", 3), "paulatkinssec": ("SEC chair", 3), "sechairman": ("SEC chair", 3),
+    "tree_news": ("Tree News", 1), "deitaone": ("Walter Bloomberg", 1), "tier10k": ("DB", 1), "watcherguru": ("Watcher Guru", 1),
+}
+VOICE_RX = re.compile(r"^\s*(.{1,60}?)\s*\(@([A-Za-z0-9_]{1,20})\)\s*:\s*(.*)$", re.S)
+CALM = r"don.?t panic|no need to panic|stay calm|calm|funds are safu|safu|withdrawals (are )?(normal|processing)|fully backed|1:1|bought|buying|we (are )?buying|reserves? (are )?(fine|full)|strong|resilien|long.term"
+WARN = r"warn|halt|pause|suspend|scam|exploit|hack|insolven|investigat|ban|sell|risk|vulnerab|emergency"
+VOICE_SYS = ("Ты классифицируешь пост ключевой фигуры крипторынка (биржа, эмитент стейблкоина, регулятор, политик). Верни JSON: "
+             "{\"tone\": reassurance|warning|neutral, \"severity\": 1-5, \"coins\": [тикеры], \"title_ru\": суть по-русски одной строкой}. "
+             "reassurance — успокаивает рынок, подтверждает резервы/вывод средств, сообщает о покупках; warning — предупреждает, "
+             "останавливает, расследует, угрожает. severity 4–5 — только если пост может заметно двинуть BTC. Не выдумывай.")
+
+
+def voice(it: dict) -> dict | None:
+    """«Name (@handle): text» from a relay → {handle, name, weight, text} for a watched account, else None"""
+    m = VOICE_RX.match(str(it.get("title") or ""))
+    if not m:
+        return None
+    h = m.group(2).lower()
+    if h not in VOICES:
+        return None
+    return {"handle": h, "name": VOICES[h][0], "weight": VOICES[h][1], "text": m.group(3)[:400]}
 DIGEST = re.compile(r"starting block|newsletter|digest|daily briefing|week(ly)? (in )?review|recap|roundup|round-up|what happened|top stories|"
                     r"the daily\b|morning (brief|minute)|this week in", re.I)
 
@@ -165,7 +193,35 @@ LLM_SYS = ("Ты классифицируешь новости для крипт
            "квантовые атаки, взлом биржи или моста > $50M, отвязка стейблкоина), запретов, банкротства крупной биржи. Не выдумывай фактов.")
 
 
+def classify_voice(it: dict, v: dict, llm=None) -> dict:
+    """a watched account's post → category «voice», direction bull (reassurance) / bear (warning), severity by tone × weight"""
+    t = v["text"].lower()
+    tone = "warning" if re.search(WARN, t) else "reassurance" if re.search(CALM, t) else "neutral"
+    sev = (2 + (v["weight"] >= 3)) if tone != "neutral" else 1
+    out = {"category": "voice", "direction": {"reassurance": "bull", "warning": "bear"}.get(tone, ""), "severity": sev, "coins": [],
+           "title_ru": None, "summary_ru": None, "by": "keywords", "voice": v["handle"], "voice_name": v["name"], "tone": tone}
+    if llm is not None:
+        try:
+            r = llm.json(VOICE_SYS, json.dumps({"account": v["name"], "post": v["text"]}, ensure_ascii=False))
+        except Exception:  # noqa: BLE001
+            r = None
+        if isinstance(r, dict) and r.get("tone") in ("reassurance", "warning", "neutral"):
+            try:
+                sv = max(1, min(5, int(r.get("severity") or 1)))
+            except (TypeError, ValueError):
+                sv = 1
+            out.update({"tone": r["tone"], "direction": {"reassurance": "bull", "warning": "bear"}.get(r["tone"], ""),
+                        "severity": min(sv, 2 + v["weight"]) if r["tone"] != "neutral" else 1, "title_ru": r.get("title_ru"),
+                        "coins": [str(c).upper() for c in (r.get("coins") or [])][:6], "by": "llm"})
+    return out
+
+
 def classify(it: dict, llm=None) -> dict:
+    v = voice(it)
+    if v and v["weight"] >= 2:
+        return classify_voice(it, v, llm)
+    if v:                                           # a fast headline account (Tree News, Walter Bloomberg, DB, Watcher Guru): its text is news
+        it = {**it, "title": v["text"], "via": v["handle"]}
     k = keywords(it)
     out = {**k, "coins": [], "title_ru": None, "summary_ru": None, "by": "keywords"}
     if llm is not None and (k["severity"] >= 2 or it.get("source") in OFFICIAL):

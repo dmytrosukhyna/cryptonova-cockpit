@@ -421,7 +421,9 @@ class Api:
             res["news_shock"] = {"err": nsx.last_err, "t": d_.get("t"), "sources": d_.get("sources"), "latency": d_.get("latency"),
                                  "shocks": [[x.get("source"), x.get("seen_t"), x.get("severity"), x.get("direction"), x.get("confirmed"),
                                              x.get("btc_move"), (x.get("title") or "")[:80]] for x in (d_.get("shocks") or [])[-5:]],
-                                 "posts": d_.get("posts")}
+                                 "posts": d_.get("posts"), "voices": d_.get("voices"),
+                                 "voice_shocks": [[x.get("voice"), x.get("tone"), x.get("severity"), x.get("seen_t"), x.get("confirmed"), x.get("btc_move"),
+                                                   x.get("taker_buy")] for x in (d_.get("voice_shocks") or [])[-5:]]}
         vw = getattr(self, "velocity", None)
         if vw is not None:
             d_ = self._read(os.path.join(vw.dir, "velocity.json")) or {}

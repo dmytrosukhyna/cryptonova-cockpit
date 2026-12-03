@@ -10,7 +10,11 @@ EXTRA = {"coindesk_alt": "https://www.coindesk.com/arc/outboundfeeds/rss/?output
          "nsa_cyber": "https://www.nsa.gov/DesktopModules/ArticleCS/RSS.ashx?ContentType=8&Site=920&max=20",
          "cisa_all": "https://www.cisa.gov/cybersecurity-advisories/cybersecurity-advisories.xml",
          "whitehouse_news": "https://www.whitehouse.gov/news/feed/",
-         "ncsc": "https://www.ncsc.gov.uk/api/1/services/v1/all-rss-feed.xml"}
+         "ncsc": "https://www.ncsc.gov.uk/api/1/services/v1/all-rss-feed.xml",
+         # 03.12 16:44: X bridges for the key accounts (no key needed if one works)
+         "x_nitter_net": "https://nitter.net/cz_binance/rss", "x_nitter_poast": "https://nitter.poast.org/cz_binance/rss",
+         "x_nitter_privacy": "https://nitter.privacydev.net/cz_binance/rss", "x_xcancel": "https://xcancel.com/cz_binance/rss",
+         "x_rsshub": "https://rsshub.app/twitter/user/cz_binance", "x_nitter_lucabased": "https://nitter.lucabased.xyz/cz_binance/rss"}
 for name, url in {**NS.FEEDS, **EXTRA}.items():
     for un, ua in UAS.items():
         try:

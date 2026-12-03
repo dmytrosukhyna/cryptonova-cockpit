@@ -428,6 +428,14 @@ class Api:
             res["velocity"] = {"err": vw.last_err, "t": d_.get("t"), "btc": d_.get("btc"), "rets": d_.get("rets"), "breadth_n": d_.get("breadth_n"),
                                "levels": d_.get("levels"), "hits": [[h.get("t"), h.get("tier"), h.get("dir"), [r.get("rule") for r in h.get("rules") or []]]
                                                                     for h in (d_.get("hits") or [])[-5:]]}
+            sp_ = self._read(vw.protect_path() or "") if vw.protect_path() else None
+            if sp_:
+                res["spot_protect"] = {k: sp_.get(k) for k in ("t", "core_stops_wanted", "core_stops", "missing", "protect", "qty")}
+                res["spot_protect"]["alerts"] = (sp_.get("alerts") or [])[-3:]
+            i_ = self._read(os.path.join(vw.dir, "impulse_desk.json")) or {}
+            res["impulse"] = {"err": getattr(vw, "impulse_err", None), "t": i_.get("t"),
+                              **{k: {"tr": x.get("trades"), "eq": x.get("equity"), "r": x.get("sum_r"), "open": [[p.get("coin"), p.get("side")] for p in x.get("open") or []]}
+                                 for k, x in (i_.get("desks") or {}).items()}}
         si = getattr(self, "situation", None)
         if si is not None:
             d_ = self._read(os.path.join(si.dir, "situation_desk.json")) or {}
@@ -822,6 +830,8 @@ class Api:
             return self.news_shock.desk()
         if path == "/v2/owner/velocity":                               # 03.12: the price-velocity watchdog, owner only
             return self.velocity.desk()
+        if path == "/v2/owner/impulse":                                # 03.12: «Импульс BTC → рынок (тест)», owner only
+            return self.velocity.impulse()
         if path == "/v2/owner/btcalts":                                # 03.12: «Пробой BTC → альты (тест)», owner only
             return self.situation.btcalts()
         if path == "/v2/owner/situation":                              # 03.12: «Ситуация сейчас (тест)», owner only
@@ -1237,7 +1247,7 @@ def main() -> int:
         here = os.path.dirname(os.path.realpath(__file__))
         agents = os.path.join(os.path.dirname(here), "agents")            # what the API imports from the engine's package
         files = lambda: [os.path.join(here, f) for f in os.listdir(here) if f.endswith(".py")] + \
-            [os.path.join(agents, f) for f in ("i18n.py", "llm.py", "reversal_desk.py", "listing_short_desk.py", "smart_alts_desk.py", "ivan_study.py", "levels_desk.py", "qm_desk.py", "levels_lab_desk.py", "weekend_desk.py", "dca_desk.py", "dca_safe.py", "breakdown_desk.py", "situation_desk.py", "news_shock.py", "velocity.py", "hack_desk.py", "exp_desks.py", "strategy_board.py", "exp_factory.py", "influencer.py") if os.path.exists(os.path.join(agents, f))]
+            [os.path.join(agents, f) for f in ("i18n.py", "llm.py", "reversal_desk.py", "listing_short_desk.py", "smart_alts_desk.py", "ivan_study.py", "levels_desk.py", "qm_desk.py", "levels_lab_desk.py", "weekend_desk.py", "dca_desk.py", "dca_safe.py", "breakdown_desk.py", "situation_desk.py", "news_shock.py", "velocity.py", "impulse_desk.py", "hack_desk.py", "exp_desks.py", "strategy_board.py", "exp_factory.py", "influencer.py") if os.path.exists(os.path.join(agents, f))]
         stamp = lambda: max(os.path.getmtime(p) for p in files())
         first = stamp()
         while True:

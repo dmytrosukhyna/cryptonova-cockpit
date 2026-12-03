@@ -182,6 +182,93 @@ class Velocity:
                 self.news._save("state.json", ns)
         return "sent" if ok else "send failed"
 
+    # ── «Импульс BTC → рынок (тест)»: paper, the same minute ─────────────────────────────────────────────────────────────
+    def tick_impulse(self, now=None, bars=None):
+        from cnq.agents import impulse_desk as ID
+        now = int(now or time.time() * 1000)
+        try:
+            cfg = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "config", "impulse_desks.json"), encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        vs, top5 = cfg.get("variants") or [], cfg.get("top5") or []
+        if not vs:
+            return None
+        try:
+            if bars is None:
+                need = {"BTC"} | {c for v in vs for c in ({"BTC": ["BTC"], "ETH": ["ETH"], "SOL": ["SOL"], "top5": top5}[v["inst"]])}
+                bars = {}
+                for c in sorted(need):
+                    d = okx("/api/v5/market/candles", instId=f"{c}-USDT-SWAP", bar="1m", limit=300) or []
+                    bars[c] = sorted((int(r[0]), float(r[1]), float(r[2]), float(r[3]), float(r[4])) for r in d if len(r) < 9 or str(r[8]) == "1")
+            S = {}
+            try:
+                with open(os.path.join(self.dir, "impulse_state.json"), encoding="utf-8") as f:
+                    S = json.load(f)
+            except (OSError, ValueError):
+                pass
+            out = {"t": now, "label": cfg.get("label"), "about": cfg.get("about_ru"), "desks": {}}
+            marks = {c: r[-1][4] for c, r in bars.items() if r}
+            for v in vs:
+                st = ID.step(S.get(v["id"]), now, v, bars, top5)
+                S[v["id"]] = st
+                out["desks"][v["id"]] = ID.summary(st, v, marks)
+            self._save("impulse_state.json", S)
+            self._save("impulse_desk.json", out)
+            self.impulse_err = None
+            return out
+        except Exception as e:  # noqa: BLE001
+            self.impulse_err = f"{type(e).__name__}: {str(e)[:80]}"
+            return None
+
+    def impulse(self):
+        try:
+            with open(os.path.join(self.dir, "impulse_desk.json"), encoding="utf-8") as f:
+                return 200, {"name": "impulse", "data": json.load(f)}
+        except (OSError, ValueError):
+            return 503, {"error": "no_data", "last_error": getattr(self, "impulse_err", None)}
+
+    # ── 03.12 14:12: the autopilot's core-protection alerts (stop fired / buy-back set / filled) → the owner, each once ───────
+    @staticmethod
+    def protect_path():
+        for p in (os.path.join(os.environ.get("CNQ_OKX_HOME") or "/var/lib/cnq-okx", "data", "spot_protect.json"),):
+            if os.path.exists(p):
+                return p
+        return None
+
+    def relay(self, path=None, send=None):
+        p = path or self.protect_path()
+        if not p:
+            return 0
+        try:
+            with open(p, encoding="utf-8") as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            return 0
+        st = self._load()
+        sent = set(st.get("relayed") or [])
+        n = 0
+        for a in d.get("alerts") or []:
+            k = f"{a.get('t')}:" + __import__("hashlib").sha1(str(a.get("text")).encode()).hexdigest()[:10]
+            if k in sent:
+                continue
+            chat = self.news.owner_chat() if self.news else os.environ.get("CNQ_TG_OWNER_CHAT")
+            ok = False
+            if chat:
+                try:
+                    from cnq.terminal import notify
+                    ok = bool((send or notify.send)(a.get("text"), chat=str(chat)))
+                except Exception:  # noqa: BLE001
+                    ok = False
+            if ok:
+                sent.add(k)
+                n += 1
+        if n:
+            with self.lock:
+                st = self._load()
+                st["relayed"] = sorted(sent)[-100:]
+                self._save("state.json", st)
+        return n
+
     def desk(self):
         try:
             with open(os.path.join(self.dir, "velocity.json"), encoding="utf-8") as f:
@@ -193,6 +280,8 @@ class Velocity:
         def loop():
             while True:
                 self.tick()
+                self.tick_impulse()
+                self.relay()
                 time.sleep(EVERY_S)
         threading.Thread(target=loop, daemon=True, name="velocity").start()
 

@@ -90,7 +90,7 @@ LEAD_ALGO = "/api/v5/copytrading/algo-order"
 
 
 def sync(cl, pf: dict, st: dict, now: int, log, quote: str = "USDT", avail: dict | None = None, lead: dict | None = None,
-         extra: dict | None = None) -> dict:
+         extra: dict | None = None, core: dict | None = None) -> dict:
     """one pass → {"set": [...], "cancelled": [...], "fired": [...], "skipped": [...]}; st (autopilot state) keeps «spot_stops»
     {coin: {algoId, px, sz}} and «spot_hold» {coin: until ms}"""
     from .okx_autopilot import floor_to, route, via_rate
@@ -109,6 +109,8 @@ def sync(cl, pf: dict, st: dict, now: int, log, quote: str = "USDT", avail: dict
             log({"ev": "spot_stop_skip", "ccy": c, "t": now, "why": why})
     memo: dict = {}
     want = {**{c: float(p) for c, p in (extra or {}).items() if c not in CORE and float(p or 0) > 0}, **wanted(pf)}   # 21.11: kept deposit coins
+    # 03.12 14:12 (owner, spot_protect_1203): the CORE BTC / ETH / SOL get the owner's exchange stops on their whole quantity
+    want.update({c: float(p) for c, p in (core or {}).items() if c in CORE and float(p or 0) > 0})
     mine = {str(a.get("instId") or "").split("-")[0]: a for a in pending(cl)}
     known = st.setdefault("spot_stops", {})
     hold = {c: t for c, t in (st.get("spot_hold") or {}).items() if int(t) > now}
@@ -122,6 +124,7 @@ def sync(cl, pf: dict, st: dict, now: int, log, quote: str = "USDT", avail: dict
             if c in want and not (avail or {}).get(c):               # the sub-positions are gone and so is the coin: the stop fired
                 hold[c] = now + HOLD_MS
                 res["fired"].append(c)
+                res.setdefault("fired_k", {})[c] = dict(k)
                 log({"ev": "spot_stop_fired", "ccy": c, "px": k.get("px"), "t": now,
                      "why": f"стоп {c} (лид-позиция) на OKX сработал ({k.get('px')}) — монету не докупаем {HOLD_MS // 86_400_000} дней"})
             continue
@@ -130,6 +133,7 @@ def sync(cl, pf: dict, st: dict, now: int, log, quote: str = "USDT", avail: dict
             if c in want:
                 hold[c] = now + HOLD_MS
                 res["fired"].append(c)
+                res.setdefault("fired_k", {})[c] = dict(k)
                 log({"ev": "spot_stop_fired", "ccy": c, "px": k.get("px"), "t": now,
                      "why": f"стоп {c} на OKX сработал ({k.get('px')}) — монету не докупаем {HOLD_MS // 86_400_000} дней, пока модель её держит"})
     for c, a in mine.items():                                        # not wanted any more (sold by the model, became core)
@@ -233,7 +237,7 @@ def sync(cl, pf: dict, st: dict, now: int, log, quote: str = "USDT", avail: dict
             if a:
                 cl.call("POST", "/api/v5/trade/cancel-algos", body=[{"instId": inst_id, "algoId": a["algoId"]}])
                 log({"ev": "spot_stop_cancel", "ccy": c, "why": f"стоп переставляется: {a.get('slTriggerPx')} → {trig}, размер → {qty:g}"})
-            body = {"instId": inst_id, "tdMode": "cash", "side": "sell", "ordType": "conditional", "sz": _fmt(qty, lot),
+            body = {"instId": inst_id, "tdMode": "cash", "side": "sell", "ordType": "conditional", "sz": _fmt(qty, lot),  # noqa: E501
                     "slTriggerPx": trig, "slOrdPx": "-1", "slTriggerPxType": "last", "algoClOrdId": f"{PREFIX}{c.lower()[:8]}{now // 1000}"[:32]}
             d = cl.call("POST", "/api/v5/trade/order-algo", body=body)
             aid = (d[0] if d else {}).get("algoId")
@@ -282,3 +286,75 @@ def held_off(st: dict, now: int | None = None) -> set:
     """coins whose exchange stop fired recently — the rebalance does not buy them back while the model still lists them"""
     now = int(now or time.time() * 1000)
     return {c for c, t in ((st or {}).get("spot_hold") or {}).items() if int(t) > now}
+
+
+# ── 03.12 14:12 (owner, «spot_protect_1203»): the core's exchange stops + the buy-back limits armed only after a stop fills ─────────
+PKEY = "spot_protect_1203"
+BB_PREFIX = "cnqbb"
+
+
+def protect_cfg(ov: dict | None) -> dict | None:
+    c = (ov or {}).get(PKEY)
+    return c if isinstance(c, dict) and c.get("on") else None
+
+
+def protect_stops(ov: dict | None) -> dict:
+    c = protect_cfg(ov)
+    return {k.upper(): float(v) for k, v in ((c or {}).get("stops") or {}).items() if float(v or 0) > 0}
+
+
+def buybacks(cl, st: dict, ov: dict | None, fired: dict, now: int, log, alert=None, quote: str = "USDT") -> list:
+    """a fired core stop → at once a limit BUY of the same USDT amount (its quantity × the trigger, capped by the free USDT) at the
+    owner's buy-back price; never before the stop fills. Then each pass: the buy-back's fill → an owner alert. → notes"""
+    from .okx_autopilot import floor_to
+    c = protect_cfg(ov)
+    pr = st.setdefault("spot_protect", {})
+    notes = []
+    for coin, k in (fired or {}).items():
+        if not c or coin not in CORE or (pr.get(coin) or {}).get("fired_t"):
+            continue
+        sz = _f(k.get("sz")) or _f((st.get("spot_protect_qty") or {}).get(coin))     # lead stops carry no size: the last seen quantity
+        px = _f(k.get("px"))
+        usd = sz * px
+        bb = _f(((c.get("buyback") or {}).get(coin)))
+        rec = {"fired_t": now, "stop_px": px, "stop_sz": sz, "usd": round(usd, 2)}
+        alert and alert(f"🛑 Стоп ядра сработал: {coin} продано ~{sz:g} по ≈{px:g} (≈${usd:,.0f}).")
+        log({"ev": "spot_protect_stop_fired", "ccy": coin, "px": px, "sz": sz, "t": now})
+        if bb > 0 and usd > 0:
+            inst = f"{coin}-{quote}"
+            try:
+                info = cl.instrument(inst) or {}
+                free = cl.avail(quote)
+                amt = min(usd, free * 0.995)
+                q = floor_to(amt / bb, float(info.get("lotSz") or 1e-8))
+                body = {"instId": inst, "tdMode": "cash", "side": "buy", "ordType": "limit", "px": _fmt(bb, info.get("tickSz") or "0.01"),
+                        "sz": _fmt(q, info.get("lotSz") or "0.00000001"), "clOrdId": f"{BB_PREFIX}{coin.lower()}{now // 1000}"[:32]}
+                d = cl.call("POST", "/api/v5/trade/order", body=body)
+                oid = (d[0] if d else {}).get("ordId")
+                rec["buyback"] = {"ordId": oid, "inst": inst, "px": bb, "sz": q, "usd": round(q * bb, 2), "status": "live"}
+                log({"ev": "spot_protect_buyback_set", "ccy": coin, "px": bb, "sz": q, "t": now})
+                alert and alert(f"🟢 Лимит на откуп {coin}: купить {q:g} по {bb:g} (≈${q * bb:,.0f}).")
+                notes.append(f"откуп {coin} ≤ {bb:g}")
+            except Exception as e:  # noqa: BLE001
+                rec["buyback"] = {"error": str(e)[:200]}
+                log({"ev": "spot_protect_buyback_error", "ccy": coin, "t": now, "error": str(e)[:200]})
+                alert and alert(f"⚠️ Лимит на откуп {coin} не поставился: {str(e)[:160]}")
+        pr[coin] = rec
+    for coin, rec in pr.items():                                  # the buy-back's fill
+        b = rec.get("buyback") or {}
+        if b.get("status") != "live" or not b.get("ordId"):
+            continue
+        try:
+            d = cl.call("GET", "/api/v5/trade/order", {"instId": b["inst"], "ordId": b["ordId"]}) or []
+            o = d[0] if d else {}
+        except Exception:  # noqa: BLE001
+            continue
+        stt = str(o.get("state") or "")
+        if stt in ("filled", "canceled", "mmp_canceled"):
+            b["status"] = stt
+            b["filled"] = _f(o.get("accFillSz"))
+            b["avg"] = _f(o.get("avgPx"))
+            log({"ev": f"spot_protect_buyback_{stt}", "ccy": coin, "sz": b["filled"], "px": b["avg"], "t": now})
+            alert and alert(f"{'✅ Откуп исполнен' if stt == 'filled' else '⚠️ Откуп отменён'}: {coin} {b['filled']:g} по {b['avg']:g}.")
+            notes.append(f"откуп {coin}: {stt}")
+    return notes

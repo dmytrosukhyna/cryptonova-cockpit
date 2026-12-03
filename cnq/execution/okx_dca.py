@@ -636,6 +636,9 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
             if sig == "L" and st.get("guard"):
                 skips[coin] = "защитный режим новостей — новые лонги на паузе"
                 continue
+            if sig == "L" and k_.get("pause_longs"):        # 03.12 14:12 (owner): no NEW long bots; open bots continue
+                skips[coin] = f"новые лонги на паузе: {k_.get('pause_reason') or 'решение владельца'}"
+                continue
             if sig and k_.get("regime_side"):              # S6 (owner key, OFF unless set): new bots only on the BTC 4h regime side
                 if regime is None:
                     regime = btc_regime(ctx)

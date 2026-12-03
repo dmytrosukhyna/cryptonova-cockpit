@@ -1035,6 +1035,32 @@ def run_once(env=None, opener=None, model=None, now: int | None = None, sleep=ti
     return {"ok": True, **summary, "plan": b, "cl": cl}
 
 
+def _owner_alert(st: dict, now: int):
+    """03.12: the core protection's owner alerts → a queue in the state; data/spot_protect.json carries it to the API process,
+    which sends each one once to the owner's Telegram (cnq/api/velocity.relay)"""
+    def send(txt):
+        st["spot_protect_alerts"] = ((st.get("spot_protect_alerts") or []) + [{"t": now, "text": str(txt)}])[-30:]
+        return True
+    return send
+
+
+def _protect_status(st: dict, core: dict, env=None, now: int = 0) -> None:
+    """owner-only status of the core protection (data/spot_protect.json, read by the API pulse «spot_protect»)"""
+    try:
+        d = _env(env).get("CNQ_DATA_DIR") or "data"
+        os.makedirs(d, exist_ok=True)
+        ks = st.get("spot_stops") or {}
+        doc = {"t": now, "core_stops_wanted": core, "core_stops": {c: {k: ks[c].get(k) for k in ("algoId", "px", "sz", "inst", "lead")} for c in core if c in ks},
+               "missing": {c: v for c, v in (st.get("spot_stop_missing") or {}).items() if c in core},
+               "protect": st.get("spot_protect") or {}, "qty": st.get("spot_protect_qty") or {}, "alerts": st.get("spot_protect_alerts") or []}
+        p = os.path.join(d, "spot_protect.json")
+        with open(p + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(doc, f, ensure_ascii=False)
+        os.replace(p + ".tmp", p)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def spot_stops(env=None, opener=None, model=None, now: int | None = None, sleep=time.sleep) -> str | None:
     """09.11: one sync of the spot stops on OKX (okx_spot_stops.sync) — only for an armed, not stopped, live-gated autopilot"""
     from . import okx_spot_stops as ss
@@ -1065,9 +1091,21 @@ def spot_stops(env=None, opener=None, model=None, now: int | None = None, sleep=
     from . import spot_sell_guard as SG       # 23.11 (owner): exchange stops STAY even when the model drops a coin it may not sell
     if SG.cfg(_ov.load(env=env)):
         xs = {**{c: float(k["px"]) for c, k in (st.get("spot_stops") or {}).items() if isinstance(k, dict) and k.get("px")}, **xs}
-    r = ss.sync(cl, pf, st, now, log, pick_quote(cl, env) or "USDT", ss.totals(raw), lead_held, extra=xs)
+    ov_ = _ov.load(env=env)
+    core = ss.protect_stops(ov_)               # 03.12 14:12 (owner, spot_protect_1203): exchange stops on the whole core BTC / ETH / SOL
+    tot = ss.totals(raw)
+    if core:
+        st["spot_protect_qty"] = {**(st.get("spot_protect_qty") or {}), **{c: tot[c] for c in core if tot.get(c)}}
+    q_ = pick_quote(cl, env) or "USDT"
+    r = ss.sync(cl, pf, st, now, log, q_, tot, lead_held, extra=xs, core=core)
     save_state(st, env)
-    parts = [f"поставлен {x['ccy']} ≤ {x['px']:g}" for x in r["set"]] + [f"снят {c}" for c in r["cancelled"]] + [f"сработал {c}" for c in r["fired"]]
+    notes = []
+    if ss.protect_cfg(ov_) or st.get("spot_protect"):
+        notes = ss.buybacks(cl, st, ov_, r.get("fired_k") or {}, now, log, _owner_alert(st, now), q_)
+        save_state(st, env)
+    if core or st.get("spot_protect"):
+        _protect_status(st, core, env, now)
+    parts = [f"поставлен {x['ccy']} ≤ {x['px']:g}" for x in r["set"]] + [f"снят {c}" for c in r["cancelled"]] + [f"сработал {c}" for c in r["fired"]] + notes
     return ("Стопы спота на OKX: " + ", ".join(parts)) if parts else None
 
 

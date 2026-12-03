@@ -165,6 +165,8 @@ def main(path, outp):
                     if i >= len(t) - 2 or a[i - 1] != a[i - 1]:
                         continue
                     e = o[i]
+                    if not (e == e and a[i - 1] == a[i - 1]):
+                        continue
                     if stop is None:
                         wl = float(np.min(l[max(i0 - 24, 0):i]))
                         stop = wl - 0.3 * a[i - 1] if wl < e else e - 2 * a[i - 1]
@@ -179,6 +181,8 @@ def main(path, outp):
                            "ethbtc_up": bool(eb_up)}
                     for ex in EXITS:
                         R = run_exit(i, e, stop, h, l, c, a[i - 1], ex)
+                        if not math.isfinite(R):                 # a bar with no price (coin not listed yet / a gap)
+                            continue
                         for fl, ok in flt.items():
                             if not ok:
                                 continue

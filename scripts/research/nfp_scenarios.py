@@ -42,6 +42,7 @@ def hourly_v(D, k):
 
 
 def summarize(L):
+    L = [x for x in L if math.isfinite(x[1])]
     if len(L) < 3:
         return {"n": len(L)}
     L = sorted(L)

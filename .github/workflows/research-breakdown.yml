@@ -19,6 +19,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: lab-data, run-id: "${{ inputs.data_run }}", github-token: "${{ github.token }}" }
       - run: python -W ignore scripts/research/breakdown_short.py lab.npz breakdown.json
+      - run: python -W ignore scripts/research/fast_shorts352.py lab.npz fast_shorts352.json
       - run: python -W ignore scripts/research/breakout_alts.py lab.npz breakout_alts.json
       - run: python -W ignore scripts/research/news_impact_calib.py lab.npz news_calib.json
       - run: python -W ignore scripts/research/patterns_hist.py lab.npz patterns_hist.json

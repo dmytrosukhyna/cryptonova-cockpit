@@ -1,6 +1,6 @@
 # CRYPTO NOVA cockpit — read first
 
-**Цены и свечи — только из файлов репозитория (web/candles.json, web/markets.json, web/public_real.json). Никогда не вызывать WebFetch/curl к биржам (okx.com, binance.com и т.п.) из сессии — это запросы разрешений владельцу. Если файл старше 20 минут — написать "данные старые (возраст N мин)" и всё равно использовать последнюю цену, не выдумывать.**
+**Цены и свечи — только из файлов репозитория (web/candles.json, web/markets.json, web/public_real.json; фигуры — web/patterns.json). Никогда не вызывать WebFetch/curl к биржам (okx.com, binance.com и т.п.) из сессии — это запросы разрешений владельцу. Если файл старше 20 минут — написать "данные старые (возраст N мин)" и всё равно использовать последнюю цену, не выдумывать.**
 
 Every session starts here. **The single source of truth for what trades real money, what is paper, and who does what is
 [docs/SYSTEM_MAP.md](docs/SYSTEM_MAP.md).** If a report or memory contradicts it, check the live state named there and trust that.

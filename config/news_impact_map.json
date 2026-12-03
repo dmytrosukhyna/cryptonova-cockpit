@@ -1,6 +1,9 @@
 {
   "about": "News impact map (owner 03.12.2026 13:53) used by cnq/agents/news_shock.py: per category the usual direction, size, duration, the coins hit hardest and the default response. INITIAL PRIORS from well-known episodes; the calibration on dated events of the last 2 years (scripts/research/news_impact_calib.py) overwrites «calib» fields. Documented in docs/research/news_impact_map.md.",
   "categories": {
+    "pattern_break": {"direction": "by the break", "size_pct": [3, 10], "duration_h": [12, 120], "coins": ["BTC", "all"],
+                 "response": "пробой фигуры (нисходящий треугольник / слабеющая поддержка) закрытием 4ч: защита сначала — без новых лонгов, подтянуть стопы; цель — высота фигуры от пробоя", "critical_from": 4,
+                 "examples": "03.12.2026: BTC 4ч, поддержка ~58k с 19.11 под падающими максимумами 64k → 61k, пробой → цель ~52k (минимум 50 810)"},
     "price_move": {"direction": "by the move", "size_pct": [2.5, 10], "duration_h": [2, 24], "coins": ["BTC", "all"],
                  "response": "резкое движение без заголовка (сторож скорости, T2): защита сначала — пауза новых лонгов, без страховочных ордеров DCA, подтянуть стопы", "critical_from": 4,
                  "examples": "03.12.2026: BTC −3.2 % в 05:00 UTC, за 3 часа до первых статей"},

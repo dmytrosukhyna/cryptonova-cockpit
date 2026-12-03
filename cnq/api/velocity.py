@@ -318,6 +318,66 @@ class Velocity:
             self.reentry_err = f"{type(e).__name__}: {str(e)[:80]}"
             return None
 
+    # ── 03.12 15:34: chart-pattern risk flags (4h / 1d, BTC / ETH / SOL), hourly ──────────────────────────────────────────────
+    def tick_patterns(self, now=None, bars=None, send=None):
+        from cnq.agents import patterns as PT
+        now = int(now or time.time() * 1000)
+        st = self._load()
+        ps = st.get("patterns") or {}
+        if bars is None and now - int(ps.get("t") or 0) < 60 * 60_000:
+            return None
+        try:
+            if bars is None:
+                bars = {}
+                for c in ("BTC", "ETH", "SOL"):
+                    for tf, bar, lim in (("4h", "4H", 150), ("1d", "1Dutc", 120)):
+                        d = okx("/api/v5/market/candles", instId=f"{c}-USDT-SWAP", bar=bar, limit=lim) or []
+                        bars[(c, tf)] = sorted((int(r[0]), float(r[1]), float(r[2]), float(r[3]), float(r[4])) for r in d if len(r) < 9 or str(r[8]) == "1")
+            found = []
+            for (c, tf), rows in bars.items():
+                found += PT.detect(rows, tf, c, 120 if tf == "4h" else 90)
+            seen = ps.get("seen") or {}
+            msgs = []
+            for p in found:
+                k = p["id"]
+                prev = seen.get(k) or {}
+                if p["status"] != prev.get("status") and (p["status"] in ("near", "broken_down", "broken_up") or not prev):
+                    msgs.append(PT.text(p))
+                    if p["status"] in ("broken_down", "broken_up") and p["coin"] == "BTC" and self.news:
+                        self._feed_break(p, now)
+                seen[k] = {"status": p["status"], "t": now}
+            seen = {k: v for k, v in seen.items() if now - int(v.get("t") or 0) < 30 * 86_400_000}
+            chat = self.news.owner_chat() if self.news else os.environ.get("CNQ_TG_OWNER_CHAT")
+            if msgs and chat:
+                from cnq.terminal import notify
+                (send or notify.send)("\n".join(msgs[:6]), chat=str(chat))
+            with self.lock:
+                st = self._load()
+                st["patterns"] = {"t": now, "seen": seen, "flags": found}
+                self._save("state.json", st)
+            self._save("patterns.json", {"t": now, "flags": found})
+            self.patterns_err = None
+            return {"flags": found, "msgs": msgs}
+        except Exception as e:  # noqa: BLE001
+            self.patterns_err = f"{type(e).__name__}: {str(e)[:80]}"
+            return None
+
+    def _feed_break(self, p, now):
+        """a confirmed 4h / 1d close beyond the level → a confirmed «pattern break» shock the paper desks read (Ситуация сейчас,
+        the breakdown desk's news variant); the real guard acts on it only if news_guard_1203 is armed"""
+        bear = p["status"] == "broken_down"
+        s = {"id": f"pat-{p['id']}", "source": "patterns", "title": f"BTC {p['tf']} {p['kind']} {p['status']} {p['level']}",
+             "title_ru": f"пробой фигуры на BTC {p['tf']}: {p['kind']}", "category": "pattern_break",
+             "direction": "bear" if bear else "bull", "severity": 4, "seen_t": now, "confirmed": now, "btc_at": p["close"],
+             "btc_move": None, "published": None, "link": None, "levels": {"level": p["level"], "target": p["target"]}}
+        with self.news.lock:
+            ns = self.news._load("state.json") or {"seen": [], "shocks": [], "ring": [], "posts": []}
+            if any(x.get("id") == s["id"] for x in ns.get("shocks") or []):
+                return
+            ns["shocks"] = (ns.get("shocks") or []) + [s]
+            self.news._save("state.json", ns)
+        self.news.chain({"step": "pattern_break", "id": s["id"], "level": p["level"], "target": p["target"]})
+
     def desk(self):
         try:
             with open(os.path.join(self.dir, "velocity.json"), encoding="utf-8") as f:
@@ -332,6 +392,7 @@ class Velocity:
                 self.tick_impulse()
                 self.relay()
                 self.reentry()
+                self.tick_patterns()
                 time.sleep(EVERY_S)
         threading.Thread(target=loop, daemon=True, name="velocity").start()
 

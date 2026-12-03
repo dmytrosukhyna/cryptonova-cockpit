@@ -1345,6 +1345,7 @@ def step(env=None, opener=None, desks: list | None = None, now: int | None = Non
         if OE.cfg(ova_):
             res["owner_entry"] = OE.step(ctx, sys.modules[__name__], ap, st, ova_, budget(cl, st, env, now)["usd"], now, sleep,
                                          lambda e: log(e, log_path))
+            OE.status(st, env, now)
     except Exception as e:  # noqa: BLE001
         res["owner_entry"] = {"error": str(e)[:200]}
         log({"ev": "owner_entry_error", "error": str(e)[:200]}, log_path)

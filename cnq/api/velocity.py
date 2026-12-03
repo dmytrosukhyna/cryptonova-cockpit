@@ -236,9 +236,13 @@ class Velocity:
         return None
 
     def relay(self, path=None, send=None):
-        p = path or self.protect_path()
-        if not p:
-            return 0
+        n = 0
+        for p in ([path] if path else [self.protect_path(), os.path.join(os.environ.get("CNQ_OKX_HOME") or "/var/lib/cnq-okx", "data", "owner_entry.json")]):
+            if p and os.path.exists(p):
+                n += self._relay_one(p, send)
+        return n
+
+    def _relay_one(self, p, send=None):
         try:
             with open(p, encoding="utf-8") as f:
                 d = json.load(f)

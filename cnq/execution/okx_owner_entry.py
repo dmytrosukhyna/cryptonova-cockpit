@@ -203,3 +203,21 @@ def resumed_dca(env=None) -> bool:
         return "2" in ((FU.load_state(env).get("own") or {}).get("stages") or {})
     except Exception:  # noqa: BLE001
         return False
+
+
+def status(st: dict, env=None, now: int = 0) -> None:
+    """owner-only status (data/owner_entry.json next to dca_real.json): the fills, stops and alerts — the API relays the alerts once"""
+    import json
+    import os
+    try:
+        e = os.environ if env is None else env
+        d = e.get("CNQ_DATA_DIR") or "data"
+        os.makedirs(d, exist_ok=True)
+        own = st.get("own") or {}
+        p = os.path.join(d, "owner_entry.json")
+        with open(p + ".tmp", "w", encoding="utf-8") as f:
+            json.dump({"t": now, "stages": own.get("stages"), "last_check": own.get("last_check"), "alerts": (own.get("alerts") or [])[-20:]},
+                      f, ensure_ascii=False, default=str)
+        os.replace(p + ".tmp", p)
+    except Exception:  # noqa: BLE001
+        pass

@@ -443,6 +443,12 @@ class Api:
             pt_ = self._read(os.path.join(vw.dir, "patterns.json")) or {}
             res["patterns"] = {"err": getattr(vw, "patterns_err", None), "t": pt_.get("t"),
                                "flags": [[f.get("coin"), f.get("tf"), f.get("kind"), f.get("status"), f.get("level"), f.get("target")] for f in pt_.get("flags") or []]}
+            oe_ = self._read(os.path.join(os.environ.get("CNQ_OKX_HOME") or "/var/lib/cnq-okx", "data", "owner_entry.json"))
+            if oe_:
+                res["owner_entry"] = {"t": oe_.get("t"), "last_check": oe_.get("last_check"),
+                                      "fills": {k: [[f.get("coin"), f.get("part"), f.get("filled"), f.get("avg_px"), f.get("stop"), f.get("tp"), f.get("lev"),
+                                                     f.get("risk_usd"), f.get("state") or f.get("skip") or f.get("error")] for f in (v or {}).get("fills") or []]
+                                                for k, v in (oe_.get("stages") or {}).items()}}
             i_ = self._read(os.path.join(vw.dir, "impulse_desk.json")) or {}
             res["impulse"] = {"err": getattr(vw, "impulse_err", None), "t": i_.get("t"),
                               **{k: {"tr": x.get("trades"), "eq": x.get("equity"), "r": x.get("sum_r"), "open": [[p.get("coin"), p.get("side")] for p in x.get("open") or []]}

@@ -544,6 +544,48 @@ class Velocity:
             self.criteria_err = f"gen {type(e).__name__}: {str(e)[:60]}"
             return None
 
+    # ── 03.12 20:21: hourly re-entry points while the owner's longs are flat (a proposal in the inbox, never an order) ───────────
+    def tick_setups(self, now=None, bars1h=None, flat=None):
+        from cnq.agents import setups_long as SL
+        now = int(now or time.time() * 1000)
+        st = self._load()
+        if bars1h is None and now - int((st.get("setups") or {}).get("t") or 0) < 55 * 60_000:
+            return None
+        try:
+            if flat is None:
+                oe = {}
+                try:
+                    with open(os.path.join(os.environ.get("CNQ_OKX_HOME") or "/var/lib/cnq-okx", "data", "owner_entry.json"), encoding="utf-8") as f:
+                        oe = json.load(f)
+                except (OSError, ValueError):
+                    pass
+                rn = oe.get("runners") or {}
+                flat = bool(rn) and all(v.get("closed") for v in rn.values())
+            out = []
+            if flat:
+                for c in ("BTC", "ETH", "SOL"):
+                    rows = (bars1h or {}).get(c)
+                    if rows is None:
+                        d = okx("/api/v5/market/candles", instId=f"{c}-USDT-SWAP", bar="1H", limit=96) or []
+                        rows = sorted([int(r[0]), float(r[1]), float(r[2]), float(r[3]), float(r[4])] for r in d if len(r) < 9 or str(r[8]) == "1")
+                    s_ = SL.find(c, rows, (st.get("bars4h") or {}).get(c), (st.get("patterns") or {}).get("flags"))
+                    if s_:
+                        out.append(s_)
+            if out:
+                q = os.path.join(os.path.dirname(self.dir), "inbox_queue.jsonl")
+                with open(q, "a", encoding="utf-8") as f:
+                    f.write(json.dumps({"id": f"setups:{now // 3_600_000}", "t": now, "source": "точки входа", "level": "обычно",
+                                        "text": "Лонги владельца сейчас закрыты. Предложения (не авто-вход): " + " ".join(SL.text(x) for x in out)},
+                                       ensure_ascii=False) + "\n")
+            with self.lock:
+                st = self._load()
+                st["setups"] = {"t": now, "n": len(out), "flat": flat}
+                self._save("state.json", st)
+            return out
+        except Exception as e:  # noqa: BLE001
+            self.setups_err = f"{type(e).__name__}: {str(e)[:80]}"
+            return None
+
     def _load_json(self, name):
         try:
             with open(os.path.join(self.dir, name), encoding="utf-8") as f:
@@ -579,6 +621,7 @@ class Velocity:
                 self.tick_patterns()
                 self.tick_criteria()
                 self.tick_criteria_gen()
+                self.tick_setups()
                 time.sleep(EVERY_S)
         threading.Thread(target=loop, daemon=True, name="velocity").start()
 

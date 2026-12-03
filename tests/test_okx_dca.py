@@ -326,3 +326,29 @@ def test_fixed_working_size_sweeps_profit_never_refills_and_alerts():
     assert "вернул свой бюджет" in s["alerts"][0]["text"] and D.carve(e, ov) == 250.0
     doc = json.load(open(os.path.join(tmp, "dca_real.json")))
     assert doc["returned_ru"] == "бюджет возвращён: 208%" and doc["line"]["working"] == 250.0
+
+
+def test_close_without_history_is_pending_then_resolved_and_regime_side_gate():
+    from cnq.execution import okx_dca as D
+    e, ov, fk, cl, tmp = _setup(armed=True)
+    now = F.NOW
+    cf = lambda i: _rows(now, 0.06 if i.startswith("SOL") else None, F.PX.get(i.split("-")[0], 1.0))  # noqa: E731
+    D.step(e, cl=cl, now=now, ov=ov, sleep=F.nosleep, log_path=os.path.join(tmp, "l"), candles_fn=cf)
+    fk.pos.pop("SOL-USDT-SWAP")                                                            # closed, OKX history not there yet
+    D.step(e, cl=cl, now=now + 60_000, ov=ov, sleep=F.nosleep, log_path=os.path.join(tmp, "l"), candles_fn=lambda i: [])
+    st = D.load_state(e)
+    assert st["closed"][-1]["pending"] and st["line"]["trades"] == 0
+    fk.hist = [{"instId": "SOL-USDT-SWAP", "type": "2", "realizedPnl": "0.31", "uTime": str(now + 70_000), "cTime": str(now)}]
+    D.step(e, cl=cl, now=now + 120_000, ov=ov, sleep=F.nosleep, log_path=os.path.join(tmp, "l"), candles_fn=lambda i: [])
+    st = D.load_state(e)
+    assert not st["closed"][-1]["pending"] and st["realized"] == 0.31 and st["line"]["win_pct"] == 100.0
+    # S6: with the owner's key «regime_side» and BTC in a 4h downtrend, a long signal opens nothing
+    e2, ov2, fk2, cl2, tmp2 = _setup(armed=True)
+    ov2["dca_real_1202"]["regime_side"] = True
+    orig = D.btc_regime
+    D.btc_regime = lambda ctx: -1
+    try:
+        r = D.step(e2, cl=cl2, now=now, ov=ov2, sleep=F.nosleep, log_path=os.path.join(tmp2, "l"), candles_fn=cf)
+    finally:
+        D.btc_regime = orig
+    assert not r["opened"] and D.load_state(e2)["skips"]["SOL"].startswith("режим BTC 4ч вниз")

@@ -97,7 +97,8 @@ def collect(web: str, data: str) -> dict:
         D[f"ivan_{aid}"] = (f"Иван тест {aid}", norm(st.get("closed")), START)
     for key, nm, fn in (("reversal", "Разворот", "reversal/state.json"), ("smart_alts", "Альты от китов", "smart_alts/state.json"),
                         ("levels", "Уровни", "levels/state.json"), ("qm", "Квазимодо 4ч · лонг", "qm/state.json"), ("hacks", "Взломы → шорт", "hacks/state.json"),
-                        ("manual", "Ручной стол", "manual_desk/desk.json"), ("listing_short", "Шорт листингов", "listing_short/state.json")):
+                        ("manual", "Ручной стол", "manual_desk/desk.json"), ("listing_short", "Шорт листингов", "listing_short/state.json"),
+                        ("breakdown", "Пробой вниз · шорт", "breakdown/state.json"), ("situation", "Ситуация сейчас", "situation/state.json")):
         st = _load(os.path.join(data, fn))
         if st:
             D[key] = (nm, norm(st.get("closed")), _f(st.get("start")) or START)

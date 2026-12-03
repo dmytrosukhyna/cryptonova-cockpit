@@ -64,6 +64,8 @@ from . import improver as improver_api
 from . import weekend as weekend_api
 from . import dca as dca_api
 from . import dca_safe as dca_safe_api
+from . import breakdown as breakdown_api
+from . import situation as situation_api
 from . import experiments as experiments_api
 from . import hacks as hacks_api
 from .auth import AuthError, FirebaseVerifier
@@ -174,6 +176,10 @@ class Api:
         self.dca = dca_api.Dca(os.path.join(os.path.dirname(os.path.abspath(web_dir)), "data", "dca"))
         # 02.12 (owner): DCA desks with a safety system (minute kill switch) — paper, owner-only, <run>/data/dca_safe
         self.dca_safe = dca_safe_api.DcaSafe(os.path.join(os.path.dirname(os.path.abspath(web_dir)), "data", "dca_safe"))
+        # 03.12 (owner): «Пробой вниз · шорт (тест)» — paper, owner-only
+        self.breakdown = breakdown_api.Breakdown(os.path.join(os.path.dirname(os.path.abspath(web_dir)), "data", "breakdown"))
+        # 03.12 (owner 12:36): «Ситуация сейчас (тест)» — an adaptive stance, paper, owner-only
+        self.situation = situation_api.Situation(os.path.join(os.path.dirname(os.path.abspath(web_dir)), "data", "situation"), web_dir)
         # 22.11 (owner 16:18): the experiment program — paper variants of the whale stream + the daily strategy board, owner-only
         self.experiments = experiments_api.Experiments(os.path.join(os.path.dirname(os.path.abspath(web_dir)), "data"), web_dir)
         # 20.11: the paper test desk «Взломы → шорт» — owner-only, kept in <run>/data/hacks (cnq/api/hacks.py)
@@ -398,6 +404,22 @@ class Api:
                 res["dca_real"]["ladder_usd"] = {c: (v or {}).get("ladder_usd") for c, v in (d_.get("fit") or {}).items()}
         except Exception:  # noqa: BLE001
             pass
+        bk = getattr(self, "breakdown", None)
+        if bk is not None:
+            d_ = self._read(os.path.join(bk.dir, "breakdown_desk.json")) or {}
+            res["breakdown"] = {"err": bk.last_err, **{k: d_.get(k) for k in ("t", "equity", "trades", "win_pct", "sum_r")},
+                                "open": len(d_.get("open") or [])}
+        si = getattr(self, "situation", None)
+        if si is not None:
+            d_ = self._read(os.path.join(si.dir, "situation_desk.json")) or {}
+            rp = d_.get("replay") or {}
+            b_ = self._read(os.path.join(si.dir, "btcalts_desk.json")) or {}
+            res["btcalts"] = {k: {"tr": x.get("trades"), "eq": x.get("equity"), "open": [[p.get("coin"), p.get("side")] for p in x.get("open") or []]}
+                              for k, x in (b_.get("desks") or {}).items()}
+            res["situation"] = {"err": si.last_err, "last": d_.get("last"), "w": d_.get("weights"), "equity": d_.get("equity"),
+                                "trades": d_.get("trades"), "open": len(d_.get("open") or []),
+                                "replay": {"hours": [h[:3] for h in rp.get("hours") or []], "open": [[p.get("coin"), p.get("side"), round(p.get("entry") or 0, 4), round(p.get("stop") or 0, 4)] for p in rp.get("open") or []],
+                                           "closed": [[c.get("coin"), c.get("side"), c.get("r"), c.get("why")] for c in rp.get("closed") or []], "equity": rp.get("equity")}}
         ds_ = getattr(self, "dca_safe", None)
         if ds_ is not None:
             res["dca_safe"] = ds_.pulse()
@@ -777,6 +799,12 @@ class Api:
             return self.smart_alts.desk()
         if path == "/v2/owner/levels":                                 # 19.11: «Торговля от уровней (тест)», owner only
             return self.levels.desk()
+        if path == "/v2/owner/btcalts":                                # 03.12: «Пробой BTC → альты (тест)», owner only
+            return self.situation.btcalts()
+        if path == "/v2/owner/situation":                              # 03.12: «Ситуация сейчас (тест)», owner only
+            return self.situation.desk()
+        if path == "/v2/owner/breakdown":                              # 03.12: «Пробой вниз · шорт (тест)», owner only
+            return self.breakdown.desk()
         if path == "/v2/owner/dca_real":                               # 02.12: the REAL DCA pilot ($250), owner only
             d_ = self._dca_real()
             return (200, {"name": "dca_real", "data": d_}) if d_ else (503, {"error": "no_data"})
@@ -1170,6 +1198,8 @@ def main() -> int:
     api.qm.start()
     api.levels_lab.start()
     api.improver.start()
+    api.situation.start()                    # 03.12: «Ситуация сейчас (тест)» — paper, every 15 minutes
+    api.breakdown.start()                    # 03.12: «Пробой вниз · шорт (тест)» — paper, every 10 minutes
     api.dca_safe.start()                     # 02.12: DCA with a safety system — paper, kill switch every minute
     api.dca.start()                          # 01.12: DCA bot desks d1–d4 — paper, every 10 minutes
     api.weekend.start()                      # 29.11: «Выходные → понедельник (тест)» — paper, every 10 minutes                     # 27.11: the desk improver — once a UTC day, a separate low-priority process                   # 27.11: «Уровни · лаборатория (тест)» — paper, every 10 minutes, owner-only output                           # 26.11: «Квазимодо 4ч · лонг · 3R (тест)» — paper, every 10 minutes, owner-only output
@@ -1182,7 +1212,7 @@ def main() -> int:
         here = os.path.dirname(os.path.realpath(__file__))
         agents = os.path.join(os.path.dirname(here), "agents")            # what the API imports from the engine's package
         files = lambda: [os.path.join(here, f) for f in os.listdir(here) if f.endswith(".py")] + \
-            [os.path.join(agents, f) for f in ("i18n.py", "llm.py", "reversal_desk.py", "listing_short_desk.py", "smart_alts_desk.py", "ivan_study.py", "levels_desk.py", "qm_desk.py", "levels_lab_desk.py", "weekend_desk.py", "dca_desk.py", "dca_safe.py", "hack_desk.py", "exp_desks.py", "strategy_board.py", "exp_factory.py", "influencer.py") if os.path.exists(os.path.join(agents, f))]
+            [os.path.join(agents, f) for f in ("i18n.py", "llm.py", "reversal_desk.py", "listing_short_desk.py", "smart_alts_desk.py", "ivan_study.py", "levels_desk.py", "qm_desk.py", "levels_lab_desk.py", "weekend_desk.py", "dca_desk.py", "dca_safe.py", "breakdown_desk.py", "situation_desk.py", "hack_desk.py", "exp_desks.py", "strategy_board.py", "exp_factory.py", "influencer.py") if os.path.exists(os.path.join(agents, f))]
         stamp = lambda: max(os.path.getmtime(p) for p in files())
         first = stamp()
         while True:

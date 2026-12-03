@@ -253,6 +253,19 @@ def whale_reserve(ctx, env, pos: dict) -> float:
     return round(max(0.0, bud - used), 2)
 
 
+def btc_regime(ctx) -> int:
+    """BTC closed-4h EMA20 vs EMA50 (the lab's S6): +1 up, −1 down, 0 unknown"""
+    from ..agents import dca_desk as DD
+    try:
+        d = ctx.get("/api/v5/market/candles", {"instId": "BTC-USDT-SWAP", "bar": "4H", "limit": "300"}, signed=False) or []
+    except Exception:  # noqa: BLE001
+        return 0
+    c = [float(r[4]) for r in sorted(d, key=lambda r: int(r[0])) if str(r[8] if len(r) > 8 else "1") == "1"]
+    if len(c) < 60:
+        return 0
+    return 1 if DD.ema_last(c, 20) > DD.ema_last(c, 50) else -1
+
+
 def followers(ctx) -> int | None:
     """the lead account's current copiers on swaps: /api/v5/copytrading/config → details SWAP copyTraderNum; when OKX gives no SWAP
     number there, /api/v5/copytrading/copy-traders?instType=SWAP (the lead's current copy traders). None = unknown (no arming)"""
@@ -329,12 +342,13 @@ def _close_market(ctx, b: dict, sz: float, inst: dict, now: int, seq: int, sleep
                    sleep)
 
 
-def _last_hist(ctx, inst_id: str, since: int) -> dict | None:
+def _last_hist(ctx, inst_id: str, since: int, until: int | None = None) -> dict | None:
     try:
         hs = ctx.get("/api/v5/account/positions-history", {"instType": "SWAP", "instId": inst_id}) or []
     except Exception:  # noqa: BLE001
         return None
-    hs = [h for h in hs if h.get("instId") == inst_id and int(h.get("uTime") or 0) >= since - 60_000]
+    hs = [h for h in hs if h.get("instId") == inst_id and int(h.get("uTime") or 0) >= since - 60_000
+          and (until is None or int(h.get("uTime") or 0) <= until)]
     return max(hs, key=lambda h: int(h.get("uTime") or 0)) if hs else None
 
 
@@ -387,8 +401,10 @@ def _finish(ctx, st: dict, inst_id: str, b: dict, now: int, why: str, log_path) 
     typ = str((h or {}).get("type") or "")
     if typ in ("3", "4"):
         why = "ликвидация"
+    # 03.12: OKX's position history can lag the close by minutes — a close without its history row is kept «pending» and read
+    # again on the next passes (it used to count as $0 and showed as a loss in the win rate)
     st.setdefault("closed", []).append({"inst": inst_id, "side": b["side"], "opened": b.get("opened"), "closed": now, "pnl": round(pnl, 2),
-                                        "why": why, "orders": b.get("filled", 1), "k": b.get("k")})
+                                        "why": why, "orders": b.get("filled", 1), "k": b.get("k"), **({} if h else {"pending": True})})
     st["closed"] = st["closed"][-500:]
     st["realized"] = round(float(st.get("realized") or 0.0) + pnl, 2)
     st["bots"].pop(inst_id, None)
@@ -504,6 +520,23 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
                 res["closed"].append(_finish(ctx, st, inst_id, b, now, "тейк", log_path))
                 continue
 
+    # 1a. closes whose OKX history row was not there yet
+    for c_ in st.get("closed") or []:
+        legacy = "pending" not in c_ and c_.get("pnl") == 0.0          # closed before 03.12's fix as «$0»: read once more
+        if (c_.get("pending") or legacy) and now - int(c_.get("closed") or now) < 48 * 3_600_000:
+            h = _last_hist(ctx, c_["inst"], int(c_.get("opened") or now), int(c_.get("closed") or now) + 30 * 60_000)
+            if not h and legacy:
+                c_["pending"] = False                     # nothing to read for it — leave it as it was
+                continue
+            if h:
+                pnl = float(h.get("realizedPnl") or 0.0)
+                st["realized"] = round(float(st.get("realized") or 0.0) + pnl, 2)
+                c_["pnl"], c_["pending"] = round(pnl, 2), False
+                if str(h.get("type") or "") in ("3", "4"):
+                    c_["why"] = "ликвидация"
+                    st.setdefault("alerts", []).append({"t": now, "text": f"DCA: ликвидация {c_['inst']}, {pnl:+.2f}$"})
+                log({"ev": "dca_close_resolved", "inst": c_["inst"], "pnl": c_["pnl"], "why": c_["why"]}, log_path)
+
     # 1b. isolated, never topped up: a DCA position not isolated, or with more margin than its ladder → an alert (OKX auto-add?)
     if st["bots"]:
         try:
@@ -557,6 +590,7 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
     if st.get("last_bar") != bar_t and not st.get("killed"):
         whale = {str(m.get("inst")) for m in (FU.load_state(env).get("trades") or {}).values()}
         fit_rep, fresh_n, seen_n, skips = {}, 0, 0, {}
+        regime = None
         new_n = 0
         for coin in COINS:
             inst_id = f"{coin}-USDT-SWAP"
@@ -584,6 +618,12 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
                 continue
             fresh_n += 1
             sig = signal_from(rows)
+            if sig and k_.get("regime_side"):              # S6 (owner key, OFF unless set): new bots only on the BTC 4h regime side
+                if regime is None:
+                    regime = btc_regime(ctx)
+                if (sig == "L" and regime < 0) or (sig == "S" and regime > 0) or regime == 0:
+                    skips[coin] = f"режим BTC 4ч {'вниз' if regime < 0 else 'вверх' if regime > 0 else 'не определён'} — только {'шорты' if regime < 0 else 'лонги' if regime > 0 else 'ничего'}"
+                    continue
             px = rows[-1][4] * (1 + SLIP)             # sized at the worst fill the entry allows → the ladder stays ≤ $50 of margin
             f = fit(inst, px, sig != "S", W / N_BOTS)
             fit_rep[coin] = {"k": f[0], "ladder_usd": ladder_usd(inst, f[1])} if f else None
@@ -660,7 +700,7 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
 
     # 4. the daily line and the owner status
     day = time.strftime("%Y-%m-%d", time.gmtime(now / 1000))
-    cl_ = st.get("closed") or []
+    cl_ = [c for c in st.get("closed") or [] if not c.get("pending")]
     wins = sum(1 for c in cl_ if c["pnl"] > 0)
     line = {"day": day, "working": st.get("working"), "swept": st.get("swept"),
             "returned_pct": round(float(st.get("swept") or 0.0) / BUDGET * 100, 1),

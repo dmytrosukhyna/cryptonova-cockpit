@@ -1,0 +1,22 @@
+name: research-breakdown
+# 03.12 (owner 12:03, backlog 352): «Пробой вниз · шорт» history check (scripts/research/breakdown_short.py, rules fixed before the run)
+on:
+  workflow_dispatch:
+    inputs:
+      data_run: { description: "research-dca-lab run id holding the lab-data artifact", required: true, default: "46863333226" }
+permissions:
+  contents: read
+  actions: read
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q numpy
+      - uses: actions/download-artifact@v4
+        with: { name: lab-data, run-id: "${{ inputs.data_run }}", github-token: "${{ github.token }}" }
+      - run: python -W ignore scripts/research/breakdown_short.py lab.npz breakdown.json
+      - run: python -W ignore scripts/research/breakout_alts.py lab.npz breakout_alts.json

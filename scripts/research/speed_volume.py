@@ -57,7 +57,9 @@ def metrics(coin, day):
         return None
     z = zipfile.ZipFile(io.BytesIO(b))
     df = pd.read_csv(io.BytesIO(z.read(z.namelist()[0])))
-    return pd.DataFrame({"t": pd.to_datetime(df["create_time"], utc=True).astype("int64") // 10 ** 6, "oi": df["sum_open_interest"].astype(float)})
+    ts = pd.to_datetime(df["create_time"], utc=True)
+    ms = ((ts - pd.Timestamp(0, tz="UTC")) // pd.Timedelta(milliseconds=1)).astype("int64")      # unit-safe (pandas 3 keeps µs)
+    return pd.DataFrame({"t": ms, "oi": df["sum_open_interest"].astype(float)})
 
 
 def load(coin):
@@ -115,8 +117,8 @@ def main(outp):
             data[coin] = load(coin)
         except Exception as e:  # noqa: BLE001
             note(f"sv load {coin}", f"{type(e).__name__}: {e}")
-    note("sv data", f"{sorted(data)} · {time.time() - t_start:.0f}s · OI coverage " + ", ".join(
-        f"{c} {float(np.isfinite(d['oi']).mean()):.2f}" for c, d in data.items()))
+    note("sv data", f"{sorted(data)} · {time.time() - t_start:.0f}s · OI coverage / share of minutes with an OI change " + ", ".join(
+        f"{c} {float(np.isfinite(d['oi']).mean()):.2f}/{float((np.diff(d['oi']) != 0).mean()):.2f}" for c, d in data.items()))
     res = {}
     t_end = max(int(d["t"][-1]) for d in data.values())
     t6, t3 = t_end - 183 * 86_400_000, t_end - 92 * 86_400_000

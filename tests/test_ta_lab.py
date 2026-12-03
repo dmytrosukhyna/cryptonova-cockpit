@@ -15,6 +15,10 @@ def test_catalog_wyckoff_first_and_testable():
 
 
 def test_spring_and_utad_in_a_trading_range():
+    try:
+        import pandas  # noqa: F401 — the lab runs on the research runner (numpy + pandas); the CI test image has no pandas
+    except ImportError:
+        return
     import ta_lab as L
     n = 160
     rng = np.random.default_rng(1)

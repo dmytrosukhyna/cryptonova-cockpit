@@ -461,7 +461,10 @@ class Api:
             cr_ = self._read(os.path.join(vw.dir, "criteria.json")) or {}
             if cr_:
                 # owner-only content (03.12 17:21): the public pulse shows that the board runs, not what it says
-                res["criteria"] = {"t": cr_.get("t"), "n": cr_.get("n_criteria"), "active": len(cr_.get("pro") or []) + len(cr_.get("contra") or [])}
+                fc_ = self._read(os.path.join(vw.dir, "forecast.json")) or {}
+                res["criteria"] = {"t": cr_.get("t"), "n": cr_.get("n_criteria"), "active": len(cr_.get("pro") or []) + len(cr_.get("contra") or []),
+                                   "err": getattr(vw, "criteria_err", None), "forecast_t": fc_.get("t"), "forecast_sane": not fc_.get("sanity"),
+                                   "forecast_issues": len(fc_.get("sanity") or [])}
             i_ = self._read(os.path.join(vw.dir, "impulse_desk.json")) or {}
             res["impulse"] = {"err": getattr(vw, "impulse_err", None), "t": i_.get("t"),
                               **{k: {"tr": x.get("trades"), "eq": x.get("equity"), "r": x.get("sum_r"), "open": [[p.get("coin"), p.get("side")] for p in x.get("open") or []]}

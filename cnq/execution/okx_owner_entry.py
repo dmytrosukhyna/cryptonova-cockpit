@@ -68,6 +68,11 @@ def _open(ctx, FU, ap, st, k, coin: str, stop: float, tp: float | None, bud: flo
         return {"coin": coin, "skip": f"цена {ask} у стопа {stop}"}
     lev = max(1, min(int(k.get("lev_max") or 3), int(float(inst.get("lever") or 3))))
     risk_usd = float(k.get("risk_pct") or 0.005) * bud * frac
+    if k.get("_cap_usd") is not None:                     # 03.12 20:21 (owner_sizing_1203): all open owner risk ≤ 3 % of the equity
+        room = float(k["_cap_usd"]) - open_risk(ctx, st)
+        if room < risk_usd * 0.2:
+            return {"coin": coin, "skip": f"общий риск у предела {float(k['_cap_usd']):.0f} $"}
+        risk_usd = min(risk_usd, room)
     coins = risk_usd / (worst - stop)
     avail = ctx.avail_usdt()
     if coins * worst > avail * 0.9 * lev:
@@ -87,6 +92,22 @@ def _open(ctx, FU, ap, st, k, coin: str, stop: float, tp: float | None, bud: flo
     st.setdefault("own", {}).setdefault("fills", []).append(rec)
     log({"ev": "owner_entry", **rec})
     return rec
+
+
+def open_risk(ctx, st: dict) -> float:
+    """the $ at risk of the owner's fills whose coin still holds a long on OKX (conservative: a coin with a closed target half counts whole)"""
+    try:
+        pos = ctx.positions(fresh=True) or {}
+    except Exception:  # noqa: BLE001 — unknown → assume every fill is still open
+        pos = None
+    tot = 0.0
+    for f in (st.get("own") or {}).get("fills") or []:
+        if not f.get("filled"):
+            continue
+        p = pos.get(f.get("inst") or f"{f['coin']}-USDT-SWAP") if pos is not None else {"long": True}
+        if p and p.get("long"):
+            tot += float(f.get("risk_usd") or 0)
+    return tot
 
 
 def _atr_stop(ctx, coin: str, mult: float = 1.5) -> float | None:
@@ -143,13 +164,13 @@ def step_now(ctx, FU, ap, st: dict, k: dict, bud: float, now: int, sleep, log) -
 BE_FEE = 0.0012          # break-even + the round-trip fees and slippage
 
 
-def runners(ctx, FU, ap, st: dict, k: dict, now: int, log) -> list:
+def runners(ctx, FU, ap, st: dict, k: dict, now: int, log, stage: str = "now", rkey: str = "runners") -> list:
     """03.12 (owner's 16:55 plan «then trail»): once a coin's target half has closed, its runner's stop → max(break-even + fees,
     the highest 1h close since entry − atr_mult × the 1h ATR), never lower than before; amended on OKX (ensure_stop)"""
     from ..agents import reentry as RE
     own = st.setdefault("own", {})
-    fills = ((own.get("stages") or {}).get("now") or {}).get("fills") or []
-    rs = own.setdefault("runners", {})
+    fills = ((own.get("stages") or {}).get(stage) or {}).get("fills") or []
+    rs = own.setdefault(rkey, {})
     out = []
     try:
         pos = ctx.positions(fresh=True)
@@ -209,13 +230,27 @@ def runners(ctx, FU, ap, st: dict, k: dict, now: int, log) -> list:
     return out
 
 
+def _cap(ov, k: dict, bud: float) -> dict:
+    sz_ = (ov or {}).get("owner_sizing_1203") or {}
+    if sz_.get("risk_pct_of_equity") and sz_.get("max_total_risk_pct"):     # bud is the whole equity here (risk_base)
+        return {**k, "_cap_usd": bud * float(sz_["max_total_risk_pct"]) / 100}
+    return k
+
+
 def step(ctx, FU, ap, st: dict, ov: dict, bud: float, now: int, sleep, log) -> dict | None:
+    r1204 = None
+    k4 = cfg1204(ov)
+    if k4:
+        r1204 = step_1204(ctx, FU, ap, st, _cap(ov, k4, bud), bud, now, sleep, log)
     k = cfg(ov)
     if not k:
-        return None
+        return {"1204": r1204} if r1204 is not None else None
+    k = _cap(ov, k, bud)
     if k.get("now"):
         r = step_now(ctx, FU, ap, st, k, bud, now, sleep, log) or {}
         r["runners"] = runners(ctx, FU, ap, st, k, now, log)
+        if r1204 is not None:
+            r["1204"] = r1204
         return r
     own = st.setdefault("own", {})
     stages = own.setdefault("stages", {})
@@ -285,6 +320,151 @@ def resumed_dca(env=None) -> bool:
         return False
 
 
+# ── 03.12 22:37 Kyiv (owner: «Да», real money): owner_entries_1204 — BTC / ETH / SOL longs IF the Kyiv 4h bar 20:00–24:00
+# (18:00–22:00 UTC) closes above 52 900. OKX 4H bars start at 0/4/8/… UTC, so that bar is built from the four 1H bars 18–21 UTC: its
+# close = the close of the 21:00 UTC 1H bar. Stops: the 1h swing low since 18:00 UTC − buffer × ATR1h; half with target 1 (BTC 55 000;
+# ETH / SOL their bounce peak since 12:00 UTC), the rest trails 1.5 × ATR1h (runners, own state); at 13:00 UTC 04.12 (30 min before
+# NFP) every open stop → max(stop, entry, price − 1 ATR1h). Expires unused at 22:15 UTC 03.12 if the condition fails / never shows.
+KEY4 = "owner_entries_1204"
+
+
+def cfg1204(ov: dict | None) -> dict | None:
+    k = (ov or {}).get(KEY4)
+    return k if isinstance(k, dict) and k.get("armed") is True else None
+
+
+def _ms(iso: str) -> int:
+    import datetime as _dt
+    return int(_dt.datetime.fromisoformat(str(iso).replace("Z", "+00:00")).timestamp() * 1000)
+
+
+def step_1204(ctx, FU, ap, st: dict, k: dict, bud: float, now: int, sleep, log) -> dict:
+    from ..agents import reentry as RE
+    own = st.setdefault("own", {})
+    stages = own.setdefault("stages", {})
+    S = stages.get("1204")
+    cond = k.get("condition") or {}
+    bar_from, last_bar, lvl = _ms(cond["bar_from_utc"]), _ms(cond["last_1h_bar_utc"]), float(cond["btc_close_above"])
+    exp_t = _ms(k["expires_utc"])
+    out = {"stage": "1204"}
+    if S is None:
+        rows = [r for r in _closed(ctx, "BTC-USDT-SWAP", "1H", 8) if r[0] == last_bar]
+        if not rows:
+            if now >= exp_t:
+                stages["1204"] = {"t": now, "skip": "нет закрытой свечи к сроку"}
+                own.setdefault("alerts", []).append({"t": now, "text": "Лонги 04.12: условие не выполнено (закрытая свеча 20:00–24:00 Киев не получена к 00:15) — входа нет."})
+            out["why"] = "ждём закрытия 4ч 20:00–24:00 Киев"
+            return out
+        c4 = rows[0][4]
+        if c4 <= lvl or now >= exp_t:
+            stages["1204"] = {"t": now, "skip": f"закрытие {c4} ≤ {lvl:g}" if c4 <= lvl else "срок вышел", "c4": c4}
+            own.setdefault("alerts", []).append({"t": now, "text": f"Лонги 04.12: условие не выполнено — 4ч 20:00–24:00 Киев закрылась на {c4:g} "
+                                                 f"(нужно выше {lvl:g}). Входа нет, ключ истёк."})
+            return {**out, "skip": stages["1204"]["skip"]}
+        try:
+            pos = ctx.positions(fresh=True) or {}
+        except Exception:  # noqa: BLE001
+            pos = {}
+        recs, seq = [], 1200
+        for coin in k.get("coins") or ["BTC", "ETH", "SOL"]:
+            inst_id = f"{coin}-USDT-SWAP"
+            p = pos.get(inst_id)
+            if p and p.get("long"):          # a long of the 16:55 plan is still open: its stops would mix with the new one on OKX
+                recs.append({"coin": coin, "skip": "прежний лонг ещё открыт — новый не открываю (стопы смешались бы)"})
+                continue
+            try:
+                h1 = _closed(ctx, inst_id, "1H", 48)
+                a = RE.atr(h1)
+                lows = [r[3] for r in h1 if bar_from <= r[0] <= last_bar]
+                stop = min(lows) - float(k.get("stop_buffer_atr", 0.2)) * a if lows and a else None
+                px = float((ctx.ticker(inst_id) or {}).get("last") or 0)
+                if not stop or not px or stop >= px:
+                    recs.append({"coin": coin, "skip": f"нет стопа (минимум {min(lows) if lows else '—'}, цена {px})"})
+                    continue
+                if (px - stop) / px > float(k.get("max_stop_pct", 8)) / 100:
+                    recs.append({"coin": coin, "skip": f"стоп дальше {k.get('max_stop_pct', 8)} %"})
+                    continue
+                tp = (k.get("tp") or {}).get(coin)
+                if tp is None:
+                    pk_from = _ms(k.get("peak_from_utc") or cond["bar_from_utc"])
+                    tp = max([r[2] for r in h1 if r[0] >= pk_from] or [0])
+                tp = float(tp or 0)
+                if tp <= px * 1.003:
+                    tp = px + 2 * (px - stop)                       # the peak is already behind the price → 2R
+                for part, t_ in (("цель", tp), ("остаток", None)):
+                    seq += 1
+                    r = _open(ctx, FU, ap, st, k, coin, stop, t_, bud, now, seq, sleep, log, "1204", 0.5)
+                    r["part"] = part
+                    if part == "цель":
+                        r["tp1"] = round(tp, 6)
+                    recs.append(r)
+            except Exception as e:  # noqa: BLE001
+                recs.append({"coin": coin, "error": str(e)[:200]})
+                log({"ev": "owner_entry_error", "coin": coin, "stage": "1204", "error": str(e)[:200]})
+        stages["1204"] = {"t": now, "c4": c4, "fills": recs}
+        own.setdefault("alerts", []).append({"t": now, "text": f"Лонги 04.12 открыты (4ч 20:00–24:00 Киев закрылась на {c4:g} > {lvl:g}): " + "; ".join(
+            f"{r['coin']} ({r.get('part')}) {r.get('filled', 0)} контр. по {r.get('avg_px')}, стоп {r.get('stop')}, цель {r.get('tp') or 'трейлинг 1,5 ATR'}"
+            f", риск {r.get('risk_usd')} $" if r.get("filled") else f"{r['coin']}: {r.get('skip') or r.get('error') or r.get('state')}" for r in recs)})
+        out["opened"] = recs
+        return out
+    if not S.get("fills"):
+        return {**out, "skip": S.get("skip")}
+    out["runners"] = runners(ctx, FU, ap, st, k, now, log, stage="1204", rkey="runners1204")
+    pn = k.get("pre_nfp") or {}
+    if pn.get("t_utc") and now >= _ms(pn["t_utc"]) and not S.get("pre_nfp_done"):
+        S["pre_nfp_done"] = now
+        out["pre_nfp"] = pre_nfp(ctx, FU, st, S, float(pn.get("atr_mult", 1.0)), now, log)
+    return out
+
+
+def pre_nfp(ctx, FU, st: dict, S: dict, mult: float, now: int, log) -> list:
+    """30 min before NFP: every open 1204 long's stop → max(its stop, entry, price − mult × ATR1h), never at / above the price"""
+    from ..agents import reentry as RE
+    own = st.setdefault("own", {})
+    rs = own.setdefault("runners1204", {})
+    try:
+        pos = ctx.positions(fresh=True)
+    except Exception:  # noqa: BLE001
+        return []
+    out = []
+    by = {}
+    for f in S.get("fills") or []:
+        if f.get("filled"):
+            by.setdefault(f["coin"], []).append(f)
+    for coin, fs in by.items():
+        inst_id = f"{coin}-USDT-SWAP"
+        p = pos.get(inst_id)
+        if not p or not p.get("long"):
+            continue
+        inst = ctx.inst(inst_id) or {}
+        tick = float(inst.get("tickSz") or 0.0001)
+        entry = sum(f["filled"] * f["avg_px"] for f in fs) / sum(f["filled"] for f in fs)
+        a = RE.atr(_closed(ctx, inst_id, "1H", 30))
+        last = float((ctx.ticker(inst_id) or {}).get("last") or 0) or float(p.get("markPx") or 0)
+        cur = max(float((rs.get(coin) or {}).get("stop") or 0), max(float(f.get("stop") or 0) for f in fs))
+        new = max(cur, entry, last - mult * a if a else 0.0)
+        capped = False
+        if last and new >= last * 0.995:
+            new, capped = last * 0.995, True
+        new = FU._round_px(new, tick, True)
+        if new <= cur + tick / 2:
+            continue
+        held = p["sz"]
+        tgt_open = held > sum(f["filled"] for f in fs if f.get("part") == "остаток") * 1.05
+        tp = next((f.get("tp") for f in fs if f.get("part") == "цель" and f.get("tp")), None) if tgt_open else None
+        m = {"inst": inst_id, "side": "LONG", "stop": new, "tp": tp, "tick": inst.get("tickSz"), "lot": inst.get("lotSz")}
+        try:
+            how = FU.ensure_stop(ctx, m, held)
+            rs.setdefault(coin, {})["stop"] = new
+            log({"ev": "owner_pre_nfp_stop", "coin": coin, "stop": new, "how": how})
+            own.setdefault("alerts", []).append({"t": now, "text": f"Лонг {coin}: перед NFP стоп подтянут до {new:g}"
+                                                 + (" (цена ниже входа — стоп у самой цены)" if capped else "")})
+            out.append({"coin": coin, "stop": new})
+        except Exception as e:  # noqa: BLE001
+            own.setdefault("alerts", []).append({"t": now, "text": f"Лонг {coin}: стоп перед NFP не переставился ({str(e)[:120]})"})
+    return out
+
+
 def status(st: dict, env=None, now: int = 0) -> None:
     """owner-only status (data/owner_entry.json next to dca_real.json): the fills, stops and alerts — the API relays the alerts once"""
     import json
@@ -297,6 +477,7 @@ def status(st: dict, env=None, now: int = 0) -> None:
         p = os.path.join(d, "owner_entry.json")
         with open(p + ".tmp", "w", encoding="utf-8") as f:
             json.dump({"t": now, "stages": own.get("stages"), "last_check": own.get("last_check"), "runners": own.get("runners"),
+                       "runners1204": own.get("runners1204"),
                        "alerts": (own.get("alerts") or [])[-20:]},
                       f, ensure_ascii=False, default=str)
         os.replace(p + ".tmp", p)

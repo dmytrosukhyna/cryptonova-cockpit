@@ -128,3 +128,118 @@ def test_after_the_target_half_the_runner_trails_1_5_atr_without_a_break_even_ju
     assert r.get("stop", 97000.0) < run["avg_px"]                                          # no jump to break-even
     assert r.get("stop", 97000.0) >= 97000.0
     F.PX["BTC"] = 100000.0
+
+
+def test_total_owner_risk_is_capped_at_3_percent_of_equity(monkeypatch):
+    """03.12 20:21 (owner_sizing_1203 «общий открытый риск ≤ 3 %»): the cap is enforced, not only written in the key"""
+    fk, ctx = ctx_with(monkeypatch, 1, 1)
+    monkeypatch.setattr(OE, "_atr_stop", lambda c, coin, mult=1.5: F.PX[coin] * 0.95)
+    k = {"owner_entries_1203": {"on": True, "risk_pct": 0.005, "lev_max": 3, "tp_btc": 104000,
+                                "now": {"stops": {"BTC": 97000, "ETH": 2900}, "atr_coins": ["DOT"]}},
+         "owner_sizing_1203": {"risk_pct_of_equity": 0.5, "max_total_risk_pct": 3}}
+    monkeypatch.setattr(OE, "open_risk", lambda ctx, st: 2000 * 0.03 - 5.0)      # $55 of the $60 cap already at risk
+    st = {}
+    OE.step(ctx, FU, ap, st, k, 2000.0, NOW, F.nosleep, lambda *_: None)
+    fills = st["own"]["stages"]["now"]["fills"]
+    assert all(f.get("risk_usd", 0) <= 5.0 * 1.02 for f in fills)
+    monkeypatch.setattr(OE, "open_risk", lambda ctx, st: 2000 * 0.03)
+    st2 = {}
+    OE.step(ctx, FU, ap, st2, k, 2000.0, NOW, F.nosleep, lambda *_: None)
+    assert all("общий риск у предела" in (f.get("skip") or "") for f in st2["own"]["stages"]["now"]["fills"])
+
+
+def _iso(ms):
+    import datetime as _dt
+    return _dt.datetime.fromtimestamp(ms / 1000, _dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+H_ = 3_600_000
+
+
+def _k1204(lvl=99000.0):
+    return {"owner_entries_1204": {"armed": True, "approved": "owner 03.12 22:37 «Да»", "coins": ["BTC", "ETH", "SOL"], "lev_max": 3, "risk_pct": 0.005,
+                                   "condition": {"btc_close_above": lvl, "bar_from_utc": _iso(NOW - 4 * H_), "last_1h_bar_utc": _iso(NOW - H_)},
+                                   "expires_utc": _iso(NOW + 15 * 60_000), "tp": {"BTC": 104000}, "peak_from_utc": _iso(NOW - 20 * H_),
+                                   "max_stop_pct": 8, "stop_buffer_atr": 0.2, "trail_atr": 1.5,
+                                   "pre_nfp": {"t_utc": _iso(NOW + 15 * H_), "atr_mult": 1.0}},
+            "owner_sizing_1203": {"risk_pct_of_equity": 0.5, "max_total_risk_pct": 3}}
+
+
+def _bars1h(monkeypatch, btc_close):
+    def closed(ctx, inst, bar, n):
+        coin = inst.split("-")[0]
+        p = F.PX[coin]
+        rows = [(NOW - (30 - i) * H_, p, p * 1.004, p * 0.996, p) for i in range(30)]
+        rows = [(t, o, (p * 1.03 if t == NOW - 10 * H_ else h), (p * 0.98 if t == NOW - 3 * H_ else l), c) for t, o, h, l, c in rows]
+        if coin == "BTC":
+            rows[-1] = (rows[-1][0], p, p * 1.004, p * 0.996, btc_close)
+        return rows[-n:] if bar == "1H" and n < 30 else rows
+    monkeypatch.setattr(OE, "_closed", closed)
+
+
+def test_1204_condition_fails_no_entry_and_an_alert(monkeypatch):
+    fk, ctx = ctx_with(monkeypatch, 1, 1)
+    _bars1h(monkeypatch, 98500.0)
+    st = {}
+    r = OE.step(ctx, FU, ap, st, _k1204(), 10000.0, NOW + 60_000, F.nosleep, lambda *_: None)
+    assert not [o for o in fk.orders if o.get("attachAlgoOrds")] and r["1204"]["skip"].startswith("закрытие")
+    assert "условие не выполнено" in st["own"]["alerts"][-1]["text"]
+    OE.step(ctx, FU, ap, st, _k1204(), 10000.0, NOW + 120_000, F.nosleep, lambda *_: None)
+    assert not [o for o in fk.orders if o.get("attachAlgoOrds")]                 # never later
+
+
+def test_1204_condition_met_opens_two_halves_per_coin_at_50_usd_risk(monkeypatch):
+    fk, ctx = ctx_with(monkeypatch, 1, 1)
+    _bars1h(monkeypatch, 99500.0)
+    st = {}
+    OE.step(ctx, FU, ap, st, _k1204(), 10000.0, NOW + 60_000, F.nosleep, lambda *_: None)
+    ent = [o for o in fk.orders if o.get("attachAlgoOrds")]
+    assert len(ent) == 6 and {o["instId"] for o in ent} == {"BTC-USDT-SWAP", "ETH-USDT-SWAP", "SOL-USDT-SWAP"}
+    fills = st["own"]["stages"]["1204"]["fills"]
+    btc = [f for f in fills if f["coin"] == "BTC"]
+    assert all(f["stop"] < 100000 * 0.98 for f in btc)                           # under the 1h swing low since the bar start, minus a buffer
+    assert next(f for f in btc if f["part"] == "цель")["tp"] == 104000
+    eth_tp = next(f for f in fills if f["coin"] == "ETH" and f["part"] == "цель")["tp"]
+    assert abs(eth_tp - 3000 * 1.03) < 1                                          # ETH: its own bounce peak
+    for c in ("BTC", "ETH", "SOL"):
+        assert sum(f.get("risk_usd", 0) for f in fills if f["coin"] == c) <= 50 * 1.03   # ≈ $50 a coin (0.5 % of $10k)
+    assert all(float(x["lever"]) <= 3 for x in fk.levers)
+    assert "Лонги 04.12 открыты" in st["own"]["alerts"][-1]["text"]
+    n = len(fk.orders)
+    OE.step(ctx, FU, ap, st, _k1204(), 10000.0, NOW + 120_000, F.nosleep, lambda *_: None)
+    assert len([o for o in fk.orders[n:] if o.get("attachAlgoOrds")]) == 0       # once
+
+
+def test_1204_waits_then_expires_without_the_bar(monkeypatch):
+    fk, ctx = ctx_with(monkeypatch, 1, 1)
+    monkeypatch.setattr(OE, "_closed", lambda c, i, bar, n: [])
+    st = {}
+    OE.step(ctx, FU, ap, st, _k1204(), 10000.0, NOW, F.nosleep, lambda *_: None)
+    assert "1204" not in st["own"]["stages"]
+    OE.step(ctx, FU, ap, st, _k1204(), 10000.0, NOW + 16 * 60_000, F.nosleep, lambda *_: None)
+    assert st["own"]["stages"]["1204"]["skip"] and not fk.orders
+
+
+def test_1204_key_is_armed_with_the_owner_yes_and_guards_unchanged():
+    import json
+    ov = json.load(open("config/owner_overrides.json", encoding="utf-8"))
+    k = ov["owner_entries_1204"]
+    assert k["armed"] is True and k["approved"] == "owner 03.12 22:37 «Да»" and k["condition"]["btc_close_above"] == 52900
+    assert k["condition"]["last_1h_bar_utc"] == "2026-12-03T21:00:00Z" and k["expires_utc"] == "2026-12-03T22:15:00Z"
+    assert k["lev_max"] == 3 and k["risk_pct"] == 0.005 and k["tp"]["BTC"] == 55000 and k["pre_nfp"]["t_utc"] == "2026-12-04T13:00:00Z"
+    assert ov["fut_pause_1203"]["on"] is True and ov["dca_real_1202"]["pause"] is False and ov["owner_sizing_1203"]["max_total_risk_pct"] == 3
+    assert OE.cfg1204(ov) and not OE.cfg1204({"owner_entries_1204": {**k, "armed": False}})
+
+
+def test_1204_pre_nfp_tightens_every_open_stop(monkeypatch):
+    fk, ctx = ctx_with(monkeypatch, 1, 1)
+    _bars1h(monkeypatch, 99500.0)
+    st, logs = {}, []
+    OE.step(ctx, FU, ap, st, _k1204(), 10000.0, NOW + 60_000, F.nosleep, logs.append)
+    s0 = {f["coin"]: f["stop"] for f in st["own"]["stages"]["1204"]["fills"] if f.get("filled")}
+    OE.step(ctx, FU, ap, st, _k1204(), 10000.0, NOW + 15 * H_ + 60_000, F.nosleep, logs.append)
+    S = st["own"]["stages"]["1204"]
+    assert S.get("pre_nfp_done")
+    moved = {e["coin"]: e["stop"] for e in logs if e.get("ev") == "owner_pre_nfp_stop"}
+    assert moved and all(moved[c] > s0[c] for c in moved)
+    assert any("перед NFP" in a["text"] for a in st["own"]["alerts"])

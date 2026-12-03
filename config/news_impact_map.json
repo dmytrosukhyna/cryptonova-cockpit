@@ -1,0 +1,28 @@
+{
+  "about": "News impact map (owner 03.12.2026 13:53) used by cnq/agents/news_shock.py: per category the usual direction, size, duration, the coins hit hardest and the default response. INITIAL PRIORS from well-known episodes; the calibration on dated events of the last 2 years (scripts/research/news_impact_calib.py) overwrites «calib» fields. Documented in docs/research/news_impact_map.md.",
+  "categories": {
+    "security": {"direction": "bear", "size_pct": [5, 12], "duration_h": [6, 72], "coins": ["BTC", "ETH", "all"],
+                 "response": "pause new longs, no DCA safety orders on longs, short only on a confirmed BTC level break", "critical_from": 4,
+                 "examples": "03.12.2026 NSA/CISA/ONCD cryptography statement: BTC −10 % in 24 h"},
+    "hack":     {"direction": "bear", "size_pct": [1, 6], "duration_h": [2, 24], "coins": ["the exchange / chain token", "ETH for DeFi"],
+                 "response": "≥ $50M: pause longs in the affected token and chain; < $50M: no action", "critical_from": 4,
+                 "examples": "02.2025 Bybit $1.5B: BTC −3 %, ETH −8 % in 24 h"},
+    "exchange": {"direction": "bear", "size_pct": [5, 25], "duration_h": [24, 240], "coins": ["the exchange token", "all"],
+                 "response": "pause new longs, tighten stops, check the account's own exchange exposure", "critical_from": 4,
+                 "examples": "11.2022 FTX: BTC −25 % in a week"},
+    "depeg":    {"direction": "bear", "size_pct": [3, 15], "duration_h": [6, 72], "coins": ["the stablecoin's chain", "DeFi"],
+                 "response": "pause new longs; avoid the stablecoin", "critical_from": 4, "examples": "03.2023 USDC: BTC −4 % then +10 %"},
+    "regulation": {"direction": "bear", "size_pct": [2, 8], "duration_h": [4, 48], "coins": ["the named coins", "exchange tokens"],
+                 "response": "ban / lawsuit against a major venue: pause longs in the named coins", "critical_from": 4,
+                 "examples": "06.2023 SEC vs Binance/Coinbase: BTC −5 %, altcoins −10–20 %"},
+    "flows":    {"direction": "bull", "size_pct": [2, 8], "duration_h": [4, 72], "coins": ["BTC", "ETH"],
+                 "response": "bullish shock: no new shorts; follow a confirmed upside break", "critical_from": 4,
+                 "examples": "01.2024 spot BTC ETF approval: sell the news −15 % over 2 weeks"},
+    "macro":    {"direction": "both", "size_pct": [1, 4], "duration_h": [1, 24], "coins": ["BTC", "high-beta alts"],
+                 "response": "no automatic action; the macro calendar handles scheduled releases", "critical_from": 5,
+                 "examples": "see docs/research/macro-expectations-2026-12-03.md"},
+    "other":    {"direction": "both", "size_pct": [0, 2], "duration_h": [0, 4], "coins": [], "response": "log only", "critical_from": 5}
+  },
+  "confirm": {"btc_move_pct": 1.5, "window_min": [15, 60]},
+  "calib": {}
+}

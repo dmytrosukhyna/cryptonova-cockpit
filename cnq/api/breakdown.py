@@ -68,9 +68,27 @@ class Breakdown:
                     if c not in cache:
                         cache[c] = (candles_fn or candles)(c)
                     return cache[c]
-                st = BD.step(self._load("state.json"), now, cf, flow_doc if flow_doc is not None else flow())
+                fd = flow_doc if flow_doc is not None else flow()
+                st = BD.step(self._load("state.json"), now, cf, fd)
                 self._save("state.json", st)
-                self._save("breakdown_desk.json", BD.public(st, {c: cf(c)[-1][4] for c in BD.COINS if cf(c)}))
+                pub = BD.public(st, {c: cf(c)[-1][4] for c in BD.COINS if cf(c)})
+                # 03.12: the news-confirmed variant — the same rule, only while a confirmed critical bearish shock is < 6 h old
+                try:
+                    from cnq.agents import news_shock as NS
+                    ns = json.load(open(os.path.join(os.path.dirname(self.dir), "news_shock", "state.json"), encoding="utf-8"))
+                    on = bool(NS.active(ns, now, 6.0, "bear", True))
+                except (OSError, ValueError):
+                    on = False
+                stn = self._load("state_news.json")
+                if on or (stn and stn.get("open")):
+                    if not on:                                   # the shock is over: manage the open ones only, no new entries
+                        stn["last_t"] = {c: (cf(c) or [[0]])[-1][0] for c in BD.COINS}
+                    stn = BD.step(stn, now, cf, fd)
+                    self._save("state_news.json", stn)
+                if stn:
+                    pub["news_variant"] = BD.public(stn, {c: cf(c)[-1][4] for c in BD.COINS if cf(c)})
+                pub["news_active"] = on
+                self._save("breakdown_desk.json", pub)
                 self.last_err = None
                 return st
             except Exception as e:  # noqa: BLE001

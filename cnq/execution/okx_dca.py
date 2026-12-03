@@ -494,7 +494,7 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
         elif p["sz"] < float(b.get("sz") or 0) - 1e-12:
             b["sz"] = p["sz"]                         # the take profit partly filled — the rest stays on its order
         b["upl"] = p["upl"]
-        if not b.get("ladder_ok", True) and inst:      # a restart / an error mid-ladder: rebuild it once, never duplicated
+        if not b.get("ladder_ok", True) and inst and not (st.get("guard") and b["side"] == "L"):   # rebuild once, never duplicated
             try:
                 _cancel_all(ctx, b)
                 long = b["side"] == "L"
@@ -536,6 +536,21 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
                     c_["why"] = "ликвидация"
                     st.setdefault("alerts", []).append({"t": now, "text": f"DCA: ликвидация {c_['inst']}, {pnl:+.2f}$"})
                 log({"ev": "dca_close_resolved", "inst": c_["inst"], "pnl": c_["pnl"], "why": c_["why"]}, log_path)
+
+    # 1c. the news guard (owner key news_guard_1203, OFF until armed): no new long bots; long bots' resting safety orders cancelled
+    try:
+        from ..agents import news_shock as NSG
+        gd = NSG.guard(env, ov, now)
+    except Exception:  # noqa: BLE001
+        gd = None
+    st["guard"] = gd
+    if gd:
+        for inst_id, b in st["bots"].items():
+            if b["side"] == "L" and b.get("so_ids"):
+                for oid in b["so_ids"]:
+                    _cancel(ctx, inst_id, oid)
+                b["so_ids"], b["ladder_ok"] = [], False        # rebuilt (unfilled levels only) once the guard ends
+                log({"ev": "dca_guard_so_cancelled", "inst": inst_id, "why": gd["why"]}, log_path)
 
     # 1b. isolated, never topped up: a DCA position not isolated, or with more margin than its ladder → an alert (OKX auto-add?)
     if st["bots"]:
@@ -618,6 +633,9 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
                 continue
             fresh_n += 1
             sig = signal_from(rows)
+            if sig == "L" and st.get("guard"):
+                skips[coin] = "защитный режим новостей — новые лонги на паузе"
+                continue
             if sig and k_.get("regime_side"):              # S6 (owner key, OFF unless set): new bots only on the BTC 4h regime side
                 if regime is None:
                     regime = btc_regime(ctx)

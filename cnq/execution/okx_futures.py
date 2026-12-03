@@ -1381,6 +1381,15 @@ def step(env=None, opener=None, desks: list | None = None, now: int | None = Non
             if hg:
                 res["skipped"].append({"id": tid, "inst": t.get("inst") or t.get("coin"), "why": hg})
                 continue
+            if t.get("side") == "LONG":               # 03.12 (owner key news_guard_1203, OFF until armed): a confirmed news shock
+                try:
+                    from ..agents import news_shock as NSG
+                    gd = NSG.guard(env, ov.load(env=env), now)
+                except Exception:  # noqa: BLE001
+                    gd = None
+                if gd:
+                    res["skipped"].append({"id": tid, "inst": t.get("inst") or t.get("symbol"), "why": gd["why"] + " — новые лонги на паузе"})
+                    continue
             part = parts.get(dk, bud["usd"] / max(1, len(ds)))
             # 02.12 20:29 (owner): a DCA bot holds this coin → in profit it gives way (closed ≥ $0 net), at a loss it keeps running
             # and the copy is deferred until the bot closes; then the usual whale window / hedge gate / day stop decide (never netted)

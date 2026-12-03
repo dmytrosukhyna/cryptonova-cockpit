@@ -89,6 +89,12 @@ class Situation:
         except (OSError, ValueError):
             F["lean"] = None
         F["fng"], F["fng_d"] = fng()
+        try:                                       # 03.12: the news-shock input
+            from cnq.agents import news_shock as NS
+            ns = json.load(open(os.path.join(os.path.dirname(self.dir), "news_shock", "state.json"), encoding="utf-8"))
+            F["news"] = NS.news_score(ns, int(time.time() * 1000))
+        except (OSError, ValueError):
+            F["news"] = None
         return F
 
     def replay(self, F, now):

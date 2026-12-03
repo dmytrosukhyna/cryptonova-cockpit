@@ -20,3 +20,4 @@ jobs:
         with: { name: lab-data, run-id: "${{ inputs.data_run }}", github-token: "${{ github.token }}" }
       - run: python -W ignore scripts/research/breakdown_short.py lab.npz breakdown.json
       - run: python -W ignore scripts/research/breakout_alts.py lab.npz breakout_alts.json
+      - run: python -W ignore scripts/research/news_impact_calib.py lab.npz news_calib.json

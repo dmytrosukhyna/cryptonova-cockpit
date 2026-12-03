@@ -6,7 +6,8 @@ An adaptive stance (long / short / flat) for BTC and the high-beta alts from liv
              funding > 0.05 %/8h → −0.3, < −0.03 % → +0.3 (crowding); long/short account ratio > 2 → −0.3, < 0.7 → +0.3;
   analyst    the market-direction analyst's 24h lean (web/market_view.json): лонг +1, шорт −1, else 0;
   sentiment  FNG change over a day ≥ +10 → +0.5, ≤ −10 → −0.5; FNG < 15 → +0.3, > 85 → −0.3.
-  (Liquidation bursts and a news-shock flag have no reliable public history here — not used; said so in the status.)
+  news       a critical news shock (cnq/agents/news_shock.py): confirmed by price ±1, not yet confirmed ±0.6, else 0 (from 03.12).
+  (Liquidation bursts have no reliable public history here — not used.)
 stance = Σ w·score / Σ w → > +0.3 long, < −0.3 short, else flat. Weights start equal; every 7 days each weight becomes the
 correlation of that input's score with the BTC return over the next 4 h in the last 30 days (≤ 0 → 0; all 0 → equal) — logged.
 Trades: on a confirmed BTC break of its 24h low / high (a second 1h close beyond) in the stance's direction → BTC + the 4 alts with
@@ -16,7 +17,7 @@ from __future__ import annotations
 
 import math
 
-INPUTS = ("trend", "breadth", "derivs", "analyst", "sentiment")
+INPUTS = ("trend", "breadth", "derivs", "analyst", "sentiment", "news")
 START, RISK, COST, MAXPOS = 10_000.0, 0.01, 0.001, 5
 H = 3_600_000
 
@@ -58,6 +59,8 @@ def scores(F: dict) -> dict:
         d = 0.5 if (F.get("fng_d") or 0) >= 10 else -0.5 if (F.get("fng_d") or 0) <= -10 else 0.0
         d += 0.3 if F["fng"] < 15 else -0.3 if F["fng"] > 85 else 0.0
         s["sentiment"] = d
+    if F.get("news") is not None:          # 03.12: the news-shock input (cnq/agents/news_shock.news_score)
+        s["news"] = float(F["news"])
     return s
 
 
@@ -181,4 +184,4 @@ def public(st: dict, px: dict | None = None) -> dict:
             "weights_log": (st.get("w_log") or [])[-8:], "equity": round(st.get("cash", START) + u, 2), "trades": len(cl),
             "win_pct": round(sum(1 for x in cl if x["usd"] > 0) / len(cl) * 100, 1) if cl else None, "open": st.get("open"),
             "last_closed": cl[-10:][::-1], "replay": st.get("replay"),
-            "not_used_ru": "всплески ликвидаций и флаг новостного шока — нет надёжной публичной истории, не используются"}
+            "not_used_ru": "всплески ликвидаций — нет надёжной публичной истории, не используются"}

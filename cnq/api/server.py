@@ -456,8 +456,8 @@ class Api:
                                     "events": [[e.get("t"), e.get("coins"), e.get("opened")] for e in (hc_.get("events") or [])[:5]]}
             cr_ = self._read(os.path.join(vw.dir, "criteria.json")) or {}
             if cr_:
-                res["criteria"] = {"t": cr_.get("t"), "lean": cr_.get("lean"), "score": cr_.get("score"), "conf": cr_.get("confidence"),
-                                   "drivers": [[d.get("name"), d.get("side"), d.get("weight")] for d in cr_.get("drivers") or []]}
+                # owner-only content (03.12 17:21): the public pulse shows that the board runs, not what it says
+                res["criteria"] = {"t": cr_.get("t"), "n": cr_.get("n_criteria"), "active": len(cr_.get("pro") or []) + len(cr_.get("contra") or [])}
             i_ = self._read(os.path.join(vw.dir, "impulse_desk.json")) or {}
             res["impulse"] = {"err": getattr(vw, "impulse_err", None), "t": i_.get("t"),
                               **{k: {"tr": x.get("trades"), "eq": x.get("equity"), "r": x.get("sum_r"), "open": [[p.get("coin"), p.get("side")] for p in x.get("open") or []]}

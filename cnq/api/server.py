@@ -439,7 +439,10 @@ class Api:
                                                       "sz": v.get("sz")} for c, v in cs.items()},
                                        "qty": sp_.get("qty"), "missing": sp_.get("missing"),
                                        "fired": {c: {k: r.get(k) for k in ("fired_t", "stop_px")} for c, r in (sp_.get("protect") or {}).items()},
-                                       "alerts_n": len(sp_.get("alerts") or [])}
+                                       "alerts_n": len(sp_.get("alerts") or []),
+                                       "zec_legs": {k: {"status": L.get("status"), "free": L.get("free"),
+                                                        "orders": [[o.get("mode"), o.get("state"), o.get("px"), o.get("usd"), o.get("filled"), o.get("avg_px"), o.get("why")]
+                                                                   for o in L.get("orders") or []]} for k, L in (sp_.get("plan_legs") or {}).items()}}
             pt_ = self._read(os.path.join(vw.dir, "patterns.json")) or {}
             res["patterns"] = {"err": getattr(vw, "patterns_err", None), "t": pt_.get("t"),
                                "flags": [[f.get("coin"), f.get("tf"), f.get("kind"), f.get("status"), f.get("level"), f.get("target")] for f in pt_.get("flags") or []]}

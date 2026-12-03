@@ -1052,7 +1052,11 @@ def _protect_status(st: dict, core: dict, env=None, now: int = 0) -> None:
         ks = st.get("spot_stops") or {}
         doc = {"t": now, "core_stops_wanted": core, "core_stops": {c: {k: ks[c].get(k) for k in ("algoId", "px", "sz", "inst", "lead")} for c in core if c in ks},
                "missing": {c: v for c, v in (st.get("spot_stop_missing") or {}).items() if c in core},
-               "protect": st.get("spot_protect") or {}, "qty": st.get("spot_protect_qty") or {}, "alerts": st.get("spot_protect_alerts") or []}
+               "protect": st.get("spot_protect") or {}, "qty": st.get("spot_protect_qty") or {}, "alerts": st.get("spot_protect_alerts") or [],
+               # 03.12 17:43: the owner's spot legs (ZEC market / limit) — state, price, size, fills, why
+               "plan_legs": {k: {"status": L.get("status"), "free": L.get("free"), "scale": L.get("scale"),
+                              "orders": [{x: o.get(x) for x in ("ccy", "mode", "state", "px", "sz", "usd", "filled", "avg_px", "why")} for o in L.get("orders") or []]}
+                             for k, L in ((st.get("spot_plan") or {}).get("legs") or {}).items() if k.startswith("zec")}}
         p = os.path.join(d, "spot_protect.json")
         with open(p + ".tmp", "w", encoding="utf-8") as f:
             json.dump(doc, f, ensure_ascii=False)
@@ -1106,7 +1110,7 @@ def spot_stops(env=None, opener=None, model=None, now: int | None = None, sleep=
     if ss.protect_cfg(ov_) or st.get("spot_protect"):
         notes = ss.buybacks(cl, st, ov_, r.get("fired_k") or {}, now, log, _owner_alert(st, now), q_)
         save_state(st, env)
-    if core or st.get("spot_protect"):
+    if core or st.get("spot_protect") or (st.get("spot_plan") or {}).get("legs"):
         _protect_status(st, core, env, now)
     parts = [f"поставлен {x['ccy']} ≤ {x['px']:g}" for x in r["set"]] + [f"снят {c}" for c in r["cancelled"]] + [f"сработал {c}" for c in r["fired"]] + notes
     return ("Стопы спота на OKX: " + ", ".join(parts)) if parts else None

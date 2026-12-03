@@ -354,6 +354,7 @@ def step_1204(ctx, FU, ap, st: dict, k: dict, bud: float, now: int, sleep, log) 
                 stages["1204"] = {"t": now, "skip": "нет закрытой свечи к сроку"}
                 own.setdefault("alerts", []).append({"t": now, "text": "Лонги 04.12: условие не выполнено (закрытая свеча 20:00–24:00 Киев не получена к 00:15) — входа нет."})
             out["why"] = "ждём закрытия 4ч 20:00–24:00 Киев"
+            own["last_check"] = {"t": now, "key": KEY4, "armed": True, "why": out["why"], "level": lvl}    # the owner-only pulse shows it
             return out
         c4 = rows[0][4]
         if c4 <= lvl or now >= exp_t:

@@ -451,7 +451,8 @@ class Api:
                 res["owner_entry"] = {"t": oe_.get("t"), "last_check": oe_.get("last_check"),
                                       "fills": {k: [[f.get("coin"), f.get("part"), f.get("filled"), f.get("avg_px"), f.get("stop"), f.get("tp"), f.get("lev"),
                                                      f.get("risk_usd"), f.get("state") or f.get("skip") or f.get("error")] for f in (v or {}).get("fills") or []]
-                                                for k, v in (oe_.get("stages") or {}).items()}}
+                                                for k, v in (oe_.get("stages") or {}).items()},
+                                      "runners": oe_.get("runners")}
             hc_ = self._read(os.path.join(os.path.dirname(os.path.abspath(self.web)), "data", "hacks", "hack_coin.json")) if hasattr(self, "web") else None
             if hc_:
                 res["hack_coin"] = {"err": getattr(getattr(self, "hacks", None), "coin_err", None), "eq": hc_.get("equity"), "trades": hc_.get("trades"),

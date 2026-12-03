@@ -131,12 +131,80 @@ def step_now(ctx, FU, ap, st: dict, k: dict, bud: float, now: int, sleep, log) -
     return {"opened": recs}
 
 
+BE_FEE = 0.0012          # break-even + the round-trip fees and slippage
+
+
+def runners(ctx, FU, ap, st: dict, k: dict, now: int, log) -> list:
+    """03.12 (owner's 16:55 plan «then trail»): once a coin's target half has closed, its runner's stop → max(break-even + fees,
+    the highest 1h close since entry − atr_mult × the 1h ATR), never lower than before; amended on OKX (ensure_stop)"""
+    from ..agents import reentry as RE
+    own = st.setdefault("own", {})
+    fills = ((own.get("stages") or {}).get("now") or {}).get("fills") or []
+    rs = own.setdefault("runners", {})
+    out = []
+    try:
+        pos = ctx.positions(fresh=True)
+    except Exception:  # noqa: BLE001
+        return out
+    by = {}
+    for f in fills:
+        if f.get("filled"):
+            by.setdefault(f["coin"], []).append(f)
+    for coin, fs in by.items():
+        inst_id = f"{coin}-USDT-SWAP"
+        p = pos.get(inst_id)
+        if not p or not p.get("long"):
+            if coin in rs and not rs[coin].get("closed"):
+                rs[coin]["closed"] = now
+                own.setdefault("alerts", []).append({"t": now, "text": f"Лонг {coin}: остаток закрыт на OKX (стоп {rs[coin].get('stop')})"})
+            continue
+        run = [f for f in fs if f.get("part") == "остаток"]
+        tgt = [f for f in fs if f.get("part") == "цель"]
+        if not run:
+            continue
+        held = p["sz"]
+        if tgt and held > sum(f["filled"] for f in run) * 1.05:
+            continue                                            # the target half is still open → nothing to move yet
+        inst = ctx.inst(inst_id) or {}
+        tick = float(inst.get("tickSz") or 0.0001)
+        entry = sum(f["filled"] * f["avg_px"] for f in run) / sum(f["filled"] for f in run)
+        try:
+            rows = _closed(ctx, inst_id, "1H", 48)
+        except Exception:  # noqa: BLE001
+            rows = []
+        a = RE.atr(rows) if len(rows) >= 15 else 0.0
+        t0 = min(int(f.get("t") or now) for f in run)
+        hi = max([r[4] for r in rows if r[0] >= t0 - 3_600_000] or [entry])
+        r0 = rs.setdefault(coin, {"stop": run[0]["stop"]})
+        be = entry * (1 + BE_FEE)
+        trail = hi - float(k.get("trail_atr", 1.5)) * a if a else 0.0
+        new = FU._round_px(max(be, trail, float(r0.get("stop") or 0)), tick, True)
+        last = float((ctx.ticker(inst_id) or {}).get("last") or 0) or float(p.get("markPx") or 0)
+        if last and new >= last * 0.995:
+            new = FU._round_px(last * 0.995, tick, True)                        # never a stop at / above the price
+        if new <= float(r0.get("stop") or 0) + tick / 2:
+            continue
+        m = {"inst": inst_id, "side": "LONG", "stop": new, "tp": None, "tick": inst.get("tickSz"), "lot": inst.get("lotSz")}
+        try:
+            how = FU.ensure_stop(ctx, m, held)
+            r0.update(stop=new, hi=hi, atr=round(a, 6), t=now, be=round(be, 6))
+            log({"ev": "owner_runner_stop", "coin": coin, "stop": new, "be": round(be, 6), "hi": hi, "how": how})
+            own.setdefault("alerts", []).append({"t": now, "text": f"Лонг {coin} (остаток): стоп поднят до {new} (безубыток {be:.6g}, трейлинг 1,5 × ATR 1ч от {hi})"})
+            out.append({"coin": coin, "stop": new, "how": how})
+        except Exception as e:  # noqa: BLE001
+            log({"ev": "owner_runner_stop_error", "coin": coin, "error": str(e)[:200]})
+            own.setdefault("alerts", []).append({"t": now, "text": f"Лонг {coin}: стоп не переставился ({str(e)[:120]}) — остаётся {r0.get('stop')}"})
+    return out
+
+
 def step(ctx, FU, ap, st: dict, ov: dict, bud: float, now: int, sleep, log) -> dict | None:
     k = cfg(ov)
     if not k:
         return None
     if k.get("now"):
-        return step_now(ctx, FU, ap, st, k, bud, now, sleep, log)
+        r = step_now(ctx, FU, ap, st, k, bud, now, sleep, log) or {}
+        r["runners"] = runners(ctx, FU, ap, st, k, now, log)
+        return r
     own = st.setdefault("own", {})
     stages = own.setdefault("stages", {})
     btc = ctx.ticker("BTC-USDT-SWAP") or {}
@@ -216,7 +284,8 @@ def status(st: dict, env=None, now: int = 0) -> None:
         own = st.get("own") or {}
         p = os.path.join(d, "owner_entry.json")
         with open(p + ".tmp", "w", encoding="utf-8") as f:
-            json.dump({"t": now, "stages": own.get("stages"), "last_check": own.get("last_check"), "alerts": (own.get("alerts") or [])[-20:]},
+            json.dump({"t": now, "stages": own.get("stages"), "last_check": own.get("last_check"), "runners": own.get("runners"),
+                       "alerts": (own.get("alerts") or [])[-20:]},
                       f, ensure_ascii=False, default=str)
         os.replace(p + ".tmp", p)
     except Exception:  # noqa: BLE001

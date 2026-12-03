@@ -71,3 +71,27 @@ def test_now_mode_opens_every_coin_once_in_two_halves(monkeypatch):
     n = len(fk.orders)
     OE.step(ctx, FU, ap, st, k, 2000.0, NOW + 60_000, F.nosleep, logs.append)
     assert len(fk.orders) == n
+
+
+def test_runner_stop_goes_to_break_even_then_trails(monkeypatch):
+    """03.12 (owner's 16:55 plan «then trail»): after the target half closes, the runner's stop → break-even + fees, then 1.5 × ATR 1h
+    under the highest close; never lower; amended on OKX"""
+    fk, ctx = ctx_with(monkeypatch, 1, 1)
+    k = {"owner_entries_1203": {"on": True, "risk_pct": 0.005, "lev_max": 3, "tp_btc": 104000, "now": {"stops": {"BTC": 97000}}}}
+    st, logs = {}, []
+    OE.step(ctx, FU, ap, st, k, 2000.0, NOW, F.nosleep, logs.append)
+    fills = st["own"]["stages"]["now"]["fills"]
+    run = next(f for f in fills if f["part"] == "остаток")
+    entry = run["avg_px"]
+    fk.pos["BTC-USDT-SWAP"] = run["filled"]                       # the target half has closed on OKX
+    F.PX["BTC"] = 104500.0
+    rows = [(NOW + i * 3_600_000, 1, 1, 1, 100600.0 + 200 * i) for i in range(20)]       # rising closes to 104 400; ATR from the rows
+    monkeypatch.setattr(OE, "_closed", lambda c, i, bar, n: [(t, o, c_ + 300, c_ - 300, c_) for t, o, h, l, c_ in rows])
+    ctx.forget("BTC-USDT-SWAP")
+    OE.step(ctx, FU, ap, st, k, 2000.0, NOW + 20 * 3_600_000, F.nosleep, logs.append)
+    r = st["own"]["runners"]["BTC"]
+    assert r["stop"] >= entry * 1.0012 - 1 and r["stop"] < 104500 and any(e.get("ev") == "owner_runner_stop" for e in logs)
+    prev = r["stop"]
+    OE.step(ctx, FU, ap, st, k, 2000.0, NOW + 21 * 3_600_000, F.nosleep, logs.append)
+    assert st["own"]["runners"]["BTC"]["stop"] >= prev
+    F.PX["BTC"] = 100000.0

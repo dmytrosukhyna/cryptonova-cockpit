@@ -571,7 +571,7 @@ class Velocity:
                     s_ = SL.find(c, rows, (st.get("bars4h") or {}).get(c), (st.get("patterns") or {}).get("flags"))
                     if s_:
                         out.append(s_)
-            if out:
+            if out and SL.allowed():                   # 03.12 (lead): only a setup with a positive 2-year expectancy reaches the owner
                 q = os.path.join(os.path.dirname(self.dir), "inbox_queue.jsonl")
                 with open(q, "a", encoding="utf-8") as f:
                     f.write(json.dumps({"id": f"setups:{now // 3_600_000}", "t": now, "source": "точки входа", "level": "обычно",

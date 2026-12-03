@@ -187,7 +187,10 @@ def runners(ctx, FU, ap, st: dict, k: dict, now: int, log) -> list:
         r0 = rs.setdefault(coin, {"stop": run[0]["stop"]})
         be = entry * (1 + BE_FEE)
         trail = hi - float(k.get("trail_atr", 1.5)) * a if a else 0.0
-        new = FU._round_px(max(be, trail, float(r0.get("stop") or 0)), tick, True)
+        # 03.12 (lead decision after the break-even test): «half at the target + a 1.5 ATR trail» — no jump to break-even; the trail
+        # only ever moves the stop up (be_floor: true in the key brings the old break-even floor back)
+        floor = be if k.get("be_floor") else 0.0
+        new = FU._round_px(max(floor, trail, float(r0.get("stop") or 0)), tick, True)
         last = float((ctx.ticker(inst_id) or {}).get("last") or 0) or float(p.get("markPx") or 0)
         if last and new >= last * 0.995:
             new = FU._round_px(last * 0.995, tick, True)                        # never a stop at / above the price

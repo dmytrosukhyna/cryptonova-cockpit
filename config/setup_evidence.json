@@ -1,0 +1,6 @@
+{
+  "about": "Evidence gate for the setups the system may PROPOSE to the owner (lead decision 03.12): only setups with n ≥ 30 and a positive net expectancy on the last 2 years go to the owner. Filled by the research runs.",
+  "setups": {
+    "rebound_reclaim_1h": {"n": 533, "exp_R": -0.088, "win": 0.44, "max_dd_R": -58.4, "source": "scripts/research/be_test.py, run 47176394888", "allowed": false}
+  }
+}

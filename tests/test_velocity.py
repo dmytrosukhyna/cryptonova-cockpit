@@ -159,5 +159,5 @@ def test_hourly_long_setups_only_when_flat_and_concrete(tmp_path):
     assert vw.tick_setups(now=T, bars1h={"BTC": rows, "ETH": [], "SOL": []}, flat=False) == []      # longs open → nothing
     out = vw.tick_setups(now=T + H, bars1h={"BTC": rows, "ETH": [], "SOL": []}, flat=True)
     assert out and out[0]["coin"] == "BTC" and out[0]["R"] >= 1.5 and out[0]["stop"] < out[0]["level"] < out[0]["target"]
-    q = [json.loads(x) for x in open(tmp_path / "inbox_queue.jsonl")]
-    assert q[-1]["source"] == "точки входа" and "не авто-вход" in q[-1]["text"]
+    from cnq.agents import setups_long as SL
+    assert SL.allowed() is False and not (tmp_path / "inbox_queue.jsonl").exists()      # negative expectancy → never proposed

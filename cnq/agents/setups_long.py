@@ -53,6 +53,18 @@ EVIDENCE_RU = ("Правило входа на истории не доказа�
                "(docs/research/be_test_2026-12-03.md).")
 
 
+def allowed(setup_id: str = "rebound_reclaim_1h") -> bool:
+    """the evidence gate (config/setup_evidence.json): n ≥ 30 and a positive net expectancy, else the setup is never proposed"""
+    import json
+    import os
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "config", "setup_evidence.json"), encoding="utf-8") as f:
+            e = (json.load(f).get("setups") or {}).get(setup_id) or {}
+    except (OSError, ValueError):
+        return False
+    return bool(e.get("allowed")) and int(e.get("n") or 0) >= 30 and float(e.get("exp_R") or 0) > 0
+
+
 def text(s: dict) -> str:
     t = (f"{s['coin']}: лонг при {s['trigger']}; стоп {s['stop']:.6g} (−{s['stop_pct']}%), цель {s['target']:.6g}, R {s['R']:.1f}. Цена сейчас {s['price']:.6g}.")
     if s.get("counter"):

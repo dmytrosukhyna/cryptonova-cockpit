@@ -90,7 +90,8 @@ def test_runner_stop_goes_to_break_even_then_trails(monkeypatch):
     ctx.forget("BTC-USDT-SWAP")
     OE.step(ctx, FU, ap, st, k, 2000.0, NOW + 20 * 3_600_000, F.nosleep, logs.append)
     r = st["own"]["runners"]["BTC"]
-    assert r["stop"] >= entry * 1.0012 - 1 and r["stop"] < 104500 and any(e.get("ev") == "owner_runner_stop" for e in logs)
+    a = 600.0                                                       # the rows' 1h ATR (h − l = 600)
+    assert abs(r["stop"] - (104400 - 1.5 * a)) < 50 and r["stop"] < 104500 and any(e.get("ev") == "owner_runner_stop" for e in logs)
     prev = r["stop"]
     OE.step(ctx, FU, ap, st, k, 2000.0, NOW + 21 * 3_600_000, F.nosleep, logs.append)
     assert st["own"]["runners"]["BTC"]["stop"] >= prev
@@ -107,3 +108,23 @@ def test_owner_sizing_is_half_a_percent_of_the_whole_equity_and_keys_are_not_arm
     assert OE.risk_base({}, {"usd": 250.0, "total": 10_000.0}) == 250.0             # without the key: the futures budget as before
     assert ov["whale_resume_1203"]["armed"] is False and ov["reentry_auto_1203"]["armed"] is False
     assert ov["fut_pause_1203"]["on"] is True and ov["spot_plan_1121"]["usdt_floor_pct"] == 0.07
+
+
+
+def test_after_the_target_half_the_runner_trails_1_5_atr_without_a_break_even_jump(monkeypatch):
+    """03.12 (lead decision, the break-even test): the trail decides, not break-even — a low trail keeps the original stop"""
+    fk, ctx = ctx_with(monkeypatch, 1, 1)
+    k = {"owner_entries_1203": {"on": True, "risk_pct": 0.005, "lev_max": 3, "tp_btc": 104000, "now": {"stops": {"BTC": 97000}}}}
+    st, logs = {}, []
+    OE.step(ctx, FU, ap, st, k, 2000.0, NOW, F.nosleep, logs.append)
+    run = next(f for f in st["own"]["stages"]["now"]["fills"] if f["part"] == "остаток")
+    fk.pos["BTC-USDT-SWAP"] = run["filled"]
+    F.PX["BTC"] = 101000.0
+    rows = [(NOW + i * 3_600_000, 1, 1, 1, 100400.0 + 20 * i) for i in range(20)]          # highest close ~100 780, ATR 1 000
+    monkeypatch.setattr(OE, "_closed", lambda c, i, bar, n: [(t, o, c_ + 500, c_ - 500, c_) for t, o, h, l, c_ in rows])
+    ctx.forget("BTC-USDT-SWAP")
+    OE.step(ctx, FU, ap, st, k, 2000.0, NOW + 20 * 3_600_000, F.nosleep, logs.append)
+    r = (st["own"].get("runners") or {}).get("BTC") or {}
+    assert r.get("stop", 97000.0) < run["avg_px"]                                          # no jump to break-even
+    assert r.get("stop", 97000.0) >= 97000.0
+    F.PX["BTC"] = 100000.0

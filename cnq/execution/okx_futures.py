@@ -63,6 +63,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -1337,6 +1338,16 @@ def step(env=None, opener=None, desks: list | None = None, now: int | None = Non
     fresh = [(tid, w) for tid, w in want.items() if tid not in st["trades"] and tid not in st["skip"] and tid not in st["done"]
              and copy_sig(tid, env)
              and w[0].get("follow") is not False]      # 06.11: never a NEW entry for a whale no longer on the follow list
+    # 03.12 16:42 (owner, real money, explicit): the staged re-entry «owner_entries_1203» — its own positions, apart from the copies
+    try:
+        from . import okx_owner_entry as OE
+        ova_ = ov.load(env=env)
+        if OE.cfg(ova_):
+            res["owner_entry"] = OE.step(ctx, sys.modules[__name__], ap, st, ova_, budget(cl, st, env, now)["usd"], now, sleep,
+                                         lambda e: log(e, log_path))
+    except Exception as e:  # noqa: BLE001
+        res["owner_entry"] = {"error": str(e)[:200]}
+        log({"ev": "owner_entry_error", "error": str(e)[:200]}, log_path)
     if fresh:
         cap = caps(env)
         day = time.strftime("%Y-%m-%d", time.gmtime(now / 1000))

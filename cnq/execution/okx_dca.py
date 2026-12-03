@@ -621,9 +621,19 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
 
     # 3. new bots at a new closed 15m bar
     bar_t = now // BAR * BAR - BAR
-    if k_.get("pause"):
+    paused = bool(k_.get("pause"))
+    long_only = False
+    if paused:                                        # 03.12 16:42 (owner): the staged re-entry's stage 2 lifts the pause, long-only
+        try:
+            from . import okx_owner_entry as OE
+            oe = OE.cfg(ov) or {}
+            if (oe.get("stage2") or {}).get("dca_resume_long_only") and OE.resumed_dca(env):
+                paused, long_only = False, True
+        except Exception:  # noqa: BLE001
+            pass
+    if paused:
         st["skips"] = {"*": f"DCA на паузе: {k_.get('pause_reason') or 'решение владельца'}"}
-    if st.get("last_bar") != bar_t and not st.get("killed") and not k_.get("pause"):
+    if st.get("last_bar") != bar_t and not st.get("killed") and not paused:
         whale = {str(m.get("inst")) for m in (FU.load_state(env).get("trades") or {}).values()}
         fit_rep, fresh_n, seen_n, skips = {}, 0, 0, {}
         regime = None
@@ -657,7 +667,10 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
             if sig == "L" and st.get("guard"):
                 skips[coin] = "защитный режим новостей — новые лонги на паузе"
                 continue
-            if sig == "L" and k_.get("pause_longs"):        # 03.12 14:12 (owner): no NEW long bots; open bots continue
+            if sig == "S" and long_only:
+                skips[coin] = "после возврата (этап 2) — только лонги"
+                continue
+            if sig == "L" and k_.get("pause_longs") and not long_only:   # 03.12 14:12 (owner): no NEW long bots; open bots continue
                 skips[coin] = f"новые лонги на паузе: {k_.get('pause_reason') or 'решение владельца'}"
                 continue
             if sig and k_.get("regime_side"):              # S6 (owner key, OFF unless set): new bots only on the BTC 4h regime side

@@ -1,0 +1,151 @@
+"""Owner-ordered staged re-entry (03.12.2026 16:42 Athens, real money, explicit: «если подтвердится [разворот], то тогда надо будет снова
+открывать наши лонги… стартовать DCA-бота, ориентироваться на рост, но быть осторожными… оперативно»). config/owner_overrides.json
+«owner_entries_1203». Runs inside the futures pass (okx_futures.step) on the same account, under the same lease / kill switch / account
+checks; its positions are kept apart from the whale sleeve (state «own»), so the copy pause (fut_pause_1203) still blocks every copy.
+
+  stage 1 — at the pass when BTC last ≥ btc_min AND the last CLOSED 15m BTC close ≥ btc_min: LONG BTC / ETH / SOL perps;
+  stage 2 — after stage 1, a CLOSED 4h BTC bar (opening at or after «stage2_bar_from») closes ≥ btc_min: the same size again (and the
+            DCA pause lifts long-only — okx_dca reads «stage2» from this module's state);
+  stage 3 — a CLOSED 4h BTC close ≥ stage3_btc: LONG DOT / DOGE / LTC.
+Every entry: an IOC at ≤ 0.4% slippage, isolated, leverage ≤ lev_max, risk = risk_pct of the futures budget per coin (≤ total_pct per
+stage), an exchange stop (the owner's level, or for stage 3 the 4h pivot low − 0.3 ATR, ≤ 6% away) and the first target attached on
+OKX (BTC: tp_btc; others: the same % move as BTC to tp_btc; stage 3: 2R). Each stage runs ONCE. Every fill is logged and alerted."""
+from __future__ import annotations
+
+import time
+
+KEY = "owner_entries_1203"
+SLIP = 0.004
+H4, M15 = 4 * 3_600_000, 15 * 60_000
+
+
+def cfg(ov: dict | None) -> dict | None:
+    k = (ov or {}).get(KEY)
+    return k if isinstance(k, dict) and k.get("on") else None
+
+
+def _closed(ctx, inst_id: str, bar: str, n: int) -> list:
+    d = ctx.get("/api/v5/market/candles", {"instId": inst_id, "bar": bar, "limit": str(n)}, signed=False) or []
+    return sorted((int(r[0]), float(r[1]), float(r[2]), float(r[3]), float(r[4])) for r in d if len(r) < 9 or str(r[8]) == "1")
+
+
+def _stage3_stop(ctx, inst_id: str, px: float) -> float | None:
+    from ..agents import reentry as RE
+    rows = _closed(ctx, inst_id, "4H", 60)
+    if len(rows) < 20:
+        return None
+    a = RE.atr(rows)
+    pl = RE.pivots_low(rows)
+    stop = (pl[-1][1] if pl else min(r[3] for r in rows[-12:])) - 0.3 * a
+    if stop >= px * 0.995:
+        return None
+    return max(stop, px * 0.94)
+
+
+def _open(ctx, FU, ap, st, k, coin: str, stop: float, tp: float | None, bud: float, now: int, seq: int, sleep, log, stage: str) -> dict:
+    inst_id = f"{coin}-USDT-SWAP"
+    inst = ctx.inst(inst_id)
+    if not inst:
+        return {"coin": coin, "skip": "нет свопа"}
+    tk = ctx.ticker(inst_id) or {}
+    bid, ask = float(tk.get("bidPx") or tk.get("last") or 0), float(tk.get("askPx") or tk.get("last") or 0)
+    if not ask:
+        return {"coin": coin, "skip": "нет цены"}
+    tick = float(inst["tickSz"])
+    worst = ap.ceil_to(ask * (1 + SLIP), tick)
+    stop = FU._round_px(stop, tick, True)
+    if worst <= stop * 1.002:
+        return {"coin": coin, "skip": f"цена {ask} у стопа {stop}"}
+    lev = max(1, min(int(k.get("lev_max") or 3), int(float(inst.get("lever") or 3))))
+    risk_usd = float(k.get("risk_pct") or 0.005) * bud
+    coins = risk_usd / (worst - stop)
+    avail = ctx.avail_usdt()
+    if coins * worst > avail * 0.9 * lev:
+        coins = max(0.0, avail * 0.9 * lev) / worst
+    ct, lot, mn = float(inst["ctVal"]), float(inst["lotSz"]), float(inst["minSz"])
+    sz = ap.floor_to(coins / ct, lot)
+    if sz < mn:
+        return {"coin": coin, "skip": f"меньше минимума OKX ({inst['minSz']})"}
+    if tp is None and stage == "3":
+        tp = worst + 2 * (worst - stop)                     # stage 3: the first target at 2R
+    s = {"sz": ap.fmt(sz, inst["lotSz"]), "stop": stop, "tp": FU._round_px(tp, tick, True) if tp and tp > worst else None}
+    FU.set_leverage(ctx, inst_id, lev, True)
+    f = FU.fill(ctx, FU.entry_body(ctx, inst_id, inst, True, s, SLIP, FU._cid("cnqow", now, seq), FU._cid("cnqos", now, seq), bid, ask), sleep)
+    rec = {"coin": coin, "inst": inst_id, "stage": stage, "t": now, "sz": sz, "coins": round(sz * ct, 8), "filled": f["filled"],
+           "avg_px": f["avg_px"], "stop": stop, "tp": s["tp"], "lev": lev, "risk_usd": round(f["filled"] * ct * max(0.0, f["avg_px"] - stop), 2),
+           "ordId": f["ordId"], "state": f["state"]}
+    st.setdefault("own", {}).setdefault("fills", []).append(rec)
+    log({"ev": "owner_entry", **rec})
+    return rec
+
+
+def step(ctx, FU, ap, st: dict, ov: dict, bud: float, now: int, sleep, log) -> dict | None:
+    k = cfg(ov)
+    if not k:
+        return None
+    own = st.setdefault("own", {})
+    stages = own.setdefault("stages", {})
+    btc = ctx.ticker("BTC-USDT-SWAP") or {}
+    last = float(btc.get("last") or 0)
+    m15 = _closed(ctx, "BTC-USDT-SWAP", "15m", 3)
+    h4 = _closed(ctx, "BTC-USDT-SWAP", "4H", 3)
+    c15 = m15[-1][4] if m15 else 0.0
+    lvl = float(k.get("btc_min") or 52200)
+    out = {"btc": last, "c15": c15, "h4": h4[-1] if h4 else None, "opened": [], "why": None}
+    own["last_check"] = {"t": now, "btc": last, "c15": c15, "c4h": h4[-1][4] if h4 else None, "c4h_t": h4[-1][0] if h4 else None}
+    seq = 900
+
+    def run(stage, coins_stops, tp_fn):
+        nonlocal seq
+        recs = []
+        for coin, stop in coins_stops:
+            seq += 1
+            try:
+                recs.append(_open(ctx, FU, ap, st, k, coin, stop, tp_fn(coin), bud, now, seq, sleep, log, stage))
+            except Exception as e:  # noqa: BLE001 — one coin's refusal never stops the others; it is reported
+                recs.append({"coin": coin, "error": str(e)[:200]})
+                log({"ev": "owner_entry_error", "coin": coin, "stage": stage, "error": str(e)[:200]})
+        stages[stage] = {"t": now, "btc": last, "c15": c15, "fills": recs}
+        out["opened"] += recs
+        st.setdefault("own", {}).setdefault("alerts", []).append({"t": now, "text": f"Вход владельца, этап {stage}: " + "; ".join(
+            f"{r['coin']} {r.get('filled', 0)} контр. по {r.get('avg_px')} стоп {r.get('stop')} цель {r.get('tp')}" if r.get("filled")
+            else f"{r['coin']}: {r.get('skip') or r.get('error') or r.get('state')}" for r in recs)})
+
+    tp_btc = float(k.get("tp_btc") or 53750)
+
+    def tp_eq(coin):
+        if coin == "BTC" or not last:
+            return tp_btc
+        px = float((ctx.ticker(f"{coin}-USDT-SWAP") or {}).get("last") or 0)
+        return px * tp_btc / last if px else None
+    s1 = k.get("stage1") or {}
+    if "1" not in stages:
+        if last >= lvl and c15 >= lvl:
+            run("1", [(c, float(x)) for c, x in (s1.get("stops") or {}).items()], tp_eq)
+        else:
+            out["why"] = f"этап 1 ждёт: BTC {last} / закрытие 15м {c15} — нужно ≥ {lvl:g} оба"
+        return out
+    s2 = k.get("stage2") or {}
+    t2 = int(s2.get("bar_from_ms") or 0)
+    if "2" not in stages and h4 and h4[-1][0] >= t2 and h4[-1][4] >= lvl:
+        run("2", [(c, float(x)) for c, x in (s1.get("stops") or {}).items()], tp_eq)
+        return out
+    s3 = k.get("stage3") or {}
+    if "3" not in stages and h4 and h4[-1][4] >= float(s3.get("btc_4h_close") or 54000):
+        cs = []
+        for c in s3.get("coins") or []:
+            px = float((ctx.ticker(f"{c}-USDT-SWAP") or {}).get("last") or 0)
+            sp = _stage3_stop(ctx, f"{c}-USDT-SWAP", px) if px else None
+            if sp:
+                cs.append((c, sp))
+        run("3", cs, lambda c: None)
+    return out
+
+
+def resumed_dca(env=None) -> bool:
+    """stage 2 done → the DCA pause lifts (long-only)"""
+    try:
+        from . import okx_futures as FU
+        return "2" in ((FU.load_state(env).get("own") or {}).get("stages") or {})
+    except Exception:  # noqa: BLE001
+        return False

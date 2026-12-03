@@ -1,0 +1,53 @@
+"""03.12 16:42 (owner, real money): the staged re-entry — stage 1 only when BTC and its last 15m close are above the level; each
+stage once; exchange stop + first target attached; the copy pause stays. Made-up prices (the fake OKX: BTC 100 000)."""
+import okx_fake as F
+from cnq.execution import okx_autopilot as ap
+from cnq.execution import okx_futures as FU
+from cnq.execution import okx_owner_entry as OE
+
+NOW = F.NOW
+K = {"owner_entries_1203": {"on": True, "btc_min": 90000, "risk_pct": 0.005, "lev_max": 3, "tp_btc": 103000,
+                            "stage1": {"stops": {"BTC": 97000, "ETH": 2900, "SOL": 194}},
+                            "stage2": {"bar_from_ms": NOW - 4 * 3_600_000, "dca_resume_long_only": True},
+                            "stage3": {"btc_4h_close": 200000, "coins": ["DOT"]}},
+     "fut_pause_1203": {"on": True, "set": NOW - 1}}
+
+
+def ctx_with(monkeypatch, c15, c4h):
+    fk = F.FakeOkx(balances={"USDT": 10000.0})
+    cl = ap.connect(F.env(), fk, {}, F.nosleep)
+    ctx = FU.Ctx(cl, cl.config(), F.env())
+    monkeypatch.setattr(OE, "_closed", lambda c, i, bar, n: [(NOW - 3_600_000, 1, 1, 1, c15)] if bar == "15m" else [(NOW - 4 * 3_600_000, 1, 1, 1, c4h)])
+    return fk, ctx
+
+
+def test_stage1_waits_for_the_15m_close_then_opens_once_with_stops_and_targets(monkeypatch):
+    fk, ctx = ctx_with(monkeypatch, 89000, 89000)
+    st, logs = {}, []
+    r = OE.step(ctx, FU, ap, st, K, 2000.0, NOW, F.nosleep, logs.append)
+    assert not fk.orders and "ждёт" in r["why"]
+    fk, ctx = ctx_with(monkeypatch, 91000, 89000)
+    r = OE.step(ctx, FU, ap, st, K, 2000.0, NOW + 60_000, F.nosleep, logs.append)
+    ent = [o for o in fk.orders if o.get("attachAlgoOrds")]
+    assert {o["instId"] for o in ent} == {"BTC-USDT-SWAP", "ETH-USDT-SWAP", "SOL-USDT-SWAP"} and all(o["side"] == "buy" for o in ent)
+    btc = next(o for o in ent if o["instId"] == "BTC-USDT-SWAP")
+    assert float(btc["attachAlgoOrds"][0]["slTriggerPx"]) == 97000 and float(btc["attachAlgoOrds"][0]["tpTriggerPx"]) == 103000
+    assert all(float(x["lever"]) <= 3 for x in fk.levers)
+    fills = st["own"]["stages"]["1"]["fills"]
+    assert all(f.get("risk_usd", 0) <= 2000 * 0.005 * 1.01 for f in fills)       # 0.5% of the budget per coin at most
+    n = len(fk.orders)
+    OE.step(ctx, FU, ap, st, K, 2000.0, NOW + 120_000, F.nosleep, logs.append)
+    assert len(fk.orders) == n                                                    # stage 2 waits for its 4h close; stage 1 never twice
+    fk2, ctx2 = ctx_with(monkeypatch, 91000, 91000)
+    OE.step(ctx2, FU, ap, st, K, 2000.0, NOW + 180_000, F.nosleep, logs.append)
+    assert "2" in st["own"]["stages"] and len([o for o in fk2.orders if o.get("attachAlgoOrds")]) == 3
+
+
+def test_copies_stay_paused_for_the_real_sleeve():
+    from cnq.execution import owner_overrides as O
+    import json
+    ov = json.load(open("config/owner_overrides.json", encoding="utf-8"))
+    assert ov["fut_pause_1203"]["on"] is True and ov["owner_entries_1203"]["on"] is True
+    assert ov["owner_entries_1203"]["stage1"]["stops"] == {"BTC": 51300, "ETH": 1500, "SOL": 63.0} and ov["owner_entries_1203"]["lev_max"] == 3
+    a = O.active(ov, 1_796_320_000_000, real=True)
+    assert O.blocked(a, "ETH", "LONG", 1_796_320_000_000)

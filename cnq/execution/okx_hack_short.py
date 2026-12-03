@@ -59,7 +59,9 @@ def step(ctx, FU, ap, st: dict, ov: dict, bud: float, now: int, sleep, log, env=
             log({"ev": "hack_short_skip", "id": s.get("id"), "why": "дневной предел событий"})
             hs["done"].append(s.get("id"))
             continue
-        ents = [c for c, _ in E.extract(f"{s.get('title') or ''} {s.get('summary') or ''}", protos or {}) if ctx.inst(f"{c}-USDT-SWAP")][:int(P["max_coins"])]
+        roles = set(P.get("roles") or ["protocol", "exchange", "ticker"])      # the calibration: only the NAMED token pays
+        ents = [c for c, r in E.extract(f"{s.get('title') or ''} {s.get('summary') or ''}", protos or {}) if r in roles
+                and ctx.inst(f"{c}-USDT-SWAP")][:int(P["max_coins"])]
         hs["done"].append(s.get("id"))
         if not ents:
             continue

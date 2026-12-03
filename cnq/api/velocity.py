@@ -382,6 +382,94 @@ class Velocity:
             self.news._save("state.json", ns)
         self.news.chain({"step": "pattern_break", "id": s["id"], "level": p["level"], "target": p["target"]})
 
+    # ── 03.12 17:21: the «за / против» criteria board (config/criteria.json), every 15 min, owner-only ─────────────────────────
+    def tick_criteria(self, now=None, inputs=None):
+        from cnq.agents import criteria_scorer as CS
+        now = int(now or time.time() * 1000)
+        st = self._load()
+        if inputs is None and now - int((st.get("criteria") or {}).get("t") or 0) < 15 * 60_000:
+            return None
+        try:
+            if inputs is None:
+                I = {}
+                ns = (self.news._load("state.json") if self.news else None) or {}
+                I["shocks"], I["voice_shocks"] = ns.get("shocks") or [], ns.get("voice_shocks") or []
+                I["vel_hits"] = [[h.get("t"), h.get("tier"), h.get("dir")] for h in st.get("hits") or []]
+                I["patterns"] = (st.get("patterns") or {}).get("flags") or []
+                I["btc"] = st.get("btc")
+                for p in (os.path.join(os.path.dirname(os.path.dirname(self.dir)), "web", "factors.json"),
+                          os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "web", "factors.json")):
+                    try:
+                        with open(p, encoding="utf-8") as f:
+                            I["factors"] = json.load(f)
+                        break
+                    except (OSError, ValueError):
+                        continue
+            else:
+                I = inputs
+            b = CS.evaluate(I, now)
+            b["short_ru"] = CS.short_ru(b)
+            self._save("criteria.json", b)
+            with self.lock:
+                st = self._load()
+                st["criteria"] = {"t": now, "score": b["score"]}
+                self._save("state.json", st)
+            self.criteria_err = None
+            return b
+        except Exception as e:  # noqa: BLE001
+            self.criteria_err = f"{type(e).__name__}: {str(e)[:80]}"
+            return None
+
+    def tick_criteria_gen(self, now=None, llm=None):
+        """once a week: the LLM brainstorms new candidate criteria from the week's shocks / hits and the library → candidates.json
+        (status untested; merged into config/criteria.json and queued for the TA / factor tests by the research sessions)"""
+        now = int(now or time.time() * 1000)
+        st = self._load()
+        if llm is None and now - int((st.get("crit_gen") or {}).get("t") or 0) < 7 * 86_400_000:
+            return None
+        try:
+            if llm is None:
+                from cnq.agents.llm import LLM
+                llm = LLM(max_tokens=1200, timeout=60)
+                if not getattr(llm, "available", False):
+                    return None
+            from cnq.agents import criteria_scorer as CS
+            lib = CS.library()
+            ns = (self.news._load("state.json") if self.news else None) or {}
+            ctx = {"existing": [c["name_ru"] for c in lib["criteria"]],
+                   "week_shocks": [str(s.get("title_ru") or s.get("title"))[:100] for s in (ns.get("shocks") or [])[-20:]],
+                   "week_hits": [[h.get("tier"), h.get("dir")] for h in (st.get("hits") or [])[-20:]]}
+            sysm = ("Ты исследователь крипторынка. Предложи до 8 НОВЫХ проверяемых критериев (не повторяя существующие): JSON "
+                    "{\"criteria\": [{\"id\": латиница_snake, \"name_ru\", \"category\": news|on-chain|derivatives|flows|macro|sentiment|TA|pattern|velocity, "
+                    "\"how\": формула и порог на бесплатных данных, \"direction\": bull|bear|context, \"horizon\": 15m|4h|24h|72h, \"why_ru\"}]}. "
+                    "Только то, что можно проверить на 2 годах истории. Без выдумок о фактах.")
+            r = llm.json(sysm, json.dumps(ctx, ensure_ascii=False)) or {}
+            cands = [{**c, "status": "untested", "weight": 0.0, "t": now, "by": "llm"} for c in (r.get("criteria") or []) if isinstance(c, dict) and c.get("id")]
+            old = []
+            try:
+                with open(os.path.join(self.dir, "criteria_candidates.json"), encoding="utf-8") as f:
+                    old = json.load(f)
+            except (OSError, ValueError):
+                pass
+            have = {c.get("id") for c in old} | {c["id"] for c in lib["criteria"]}
+            old += [c for c in cands if c["id"] not in have]
+            self._save("criteria_candidates.json", old[-200:])
+            with self.lock:
+                st = self._load()
+                st["crit_gen"] = {"t": now, "added": len([c for c in cands if c["id"] not in have])}
+                self._save("state.json", st)
+            return cands
+        except Exception as e:  # noqa: BLE001
+            self.criteria_err = f"gen {type(e).__name__}: {str(e)[:60]}"
+            return None
+
+    def criteria(self):
+        try:
+            with open(os.path.join(self.dir, "criteria.json"), encoding="utf-8") as f:
+                return 200, {"name": "criteria", "data": json.load(f)}
+        except (OSError, ValueError):
+            return 503, {"error": "no_data", "last_error": getattr(self, "criteria_err", None)}
+
     def desk(self):
         try:
             with open(os.path.join(self.dir, "velocity.json"), encoding="utf-8") as f:
@@ -397,6 +485,8 @@ class Velocity:
                 self.relay()
                 self.reentry()
                 self.tick_patterns()
+                self.tick_criteria()
+                self.tick_criteria_gen()
                 time.sleep(EVERY_S)
         threading.Thread(target=loop, daemon=True, name="velocity").start()
 

@@ -454,6 +454,10 @@ class Api:
                 res["hack_coin"] = {"err": getattr(getattr(self, "hacks", None), "coin_err", None), "eq": hc_.get("equity"), "trades": hc_.get("trades"),
                                     "open": [[o.get("coin"), o.get("role")] for o in hc_.get("open") or []],
                                     "events": [[e.get("t"), e.get("coins"), e.get("opened")] for e in (hc_.get("events") or [])[:5]]}
+            cr_ = self._read(os.path.join(vw.dir, "criteria.json")) or {}
+            if cr_:
+                res["criteria"] = {"t": cr_.get("t"), "lean": cr_.get("lean"), "score": cr_.get("score"), "conf": cr_.get("confidence"),
+                                   "drivers": [[d.get("name"), d.get("side"), d.get("weight")] for d in cr_.get("drivers") or []]}
             i_ = self._read(os.path.join(vw.dir, "impulse_desk.json")) or {}
             res["impulse"] = {"err": getattr(vw, "impulse_err", None), "t": i_.get("t"),
                               **{k: {"tr": x.get("trades"), "eq": x.get("equity"), "r": x.get("sum_r"), "open": [[p.get("coin"), p.get("side")] for p in x.get("open") or []]}
@@ -854,6 +858,8 @@ class Api:
             return self.velocity.desk()
         if path == "/v2/owner/impulse":                                # 03.12: «Импульс BTC → рынок (тест)», owner only
             return self.velocity.impulse()
+        if path == "/v2/owner/criteria":                               # 03.12: the «за / против» criteria board, owner only
+            return self.velocity.criteria()
         if path == "/v2/owner/btcalts":                                # 03.12: «Пробой BTC → альты (тест)», owner only
             return self.situation.btcalts()
         if path == "/v2/owner/situation":                              # 03.12: «Ситуация сейчас (тест)», owner only

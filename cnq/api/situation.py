@@ -95,6 +95,11 @@ class Situation:
             F["news"] = NS.news_score(ns, int(time.time() * 1000))
         except (OSError, ValueError):
             F["news"] = None
+        try:                                       # 03.12 17:21: the criteria board (fresh ≤ 30 min)
+            cb = json.load(open(os.path.join(os.path.dirname(self.dir), "velocity", "criteria.json"), encoding="utf-8"))
+            F["criteria"] = cb.get("score") if int(time.time() * 1000) - int(cb.get("t") or 0) <= 30 * 60_000 else None
+        except (OSError, ValueError):
+            F["criteria"] = None
         return F
 
     def replay(self, F, now):

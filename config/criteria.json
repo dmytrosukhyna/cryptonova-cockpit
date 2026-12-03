@@ -1,0 +1,466 @@
+{
+ "about": "Библиотека критериев (владелец 03.12.2026 17:21): новости, ончейн, деривативы, потоки, макро, сентимент, ТА, фигуры, скорость — в одном месте. Каждый: как измеряем, сторона по умолчанию, горизонт, доказательства (2 года), статус works / unclear / dead / untested и текущий вес. cnq/agents/criteria_scorer.py каждые 15 минут собирает доску «за / против» (только владельцу); веса меняет недельная карточка факторов и ТА-программа; генератор критериев раз в неделю добавляет новые «untested».",
+ "statuses": [
+  "works",
+  "unclear",
+  "dead",
+  "untested"
+ ],
+ "criteria": [
+  {
+   "id": "news_security",
+   "name_ru": "Новость о безопасности / уязвимости",
+   "category": "news",
+   "how": "news_shock: категория security/hack, сила ≥ 3, по умолчанию медвежья",
+   "source": "cnq/agents/news_shock",
+   "direction": "bear",
+   "horizon": "24h",
+   "evidence": {
+    "n": 52,
+    "note": "взломы ≥ $10M: BTC −0,42% за 24 ч (t −0,99), не значимо; 03.12 квантовая новость — сильный медвежий случай"
+   },
+   "status": "unclear",
+   "weight": 0.6,
+   "interacts_ru": "медвежья только если цена подтверждает (−1% за час) — иначе вес 0,3",
+   "rule": {
+    "kind": "news",
+    "cats": [
+     "security",
+     "hack"
+    ],
+    "min_sev": 3
+   }
+  },
+  {
+   "id": "news_voice_calm",
+   "name_ru": "Успокоение от ключевых аккаунтов X в распродаже",
+   "category": "sentiment",
+   "how": "news_shock voices: tone=reassurance, сила ≥ 3, BTC за 24 ч < −3%",
+   "source": "TreeOfAlpha relay",
+   "direction": "bull",
+   "horizon": "4h",
+   "evidence": {
+    "n": 0,
+    "note": "идея владельца 03.12 (CZ); проверяется вперёд"
+   },
+   "status": "untested",
+   "weight": 0.4,
+   "interacts_ru": "в силе только с подтверждением: +1% и тейкеры ≥ 55%",
+   "rule": {
+    "kind": "voice",
+    "tone": "reassurance"
+   }
+  },
+  {
+   "id": "news_voice_warn",
+   "name_ru": "Предупреждение от ключевых аккаунтов X",
+   "category": "sentiment",
+   "how": "voices: tone=warning, сила ≥ 3",
+   "source": "TreeOfAlpha relay",
+   "direction": "bear",
+   "horizon": "4h",
+   "evidence": {
+    "n": 0
+   },
+   "status": "untested",
+   "weight": 0.4,
+   "interacts_ru": "подтверждение −1% и тейкеры ≤ 45%",
+   "rule": {
+    "kind": "voice",
+    "tone": "warning"
+   }
+  },
+  {
+   "id": "vel_t1_down",
+   "name_ru": "Быстрое падение BTC (T1)",
+   "category": "velocity",
+   "how": "BTC −1,2%/15м или −1,5%/60м",
+   "source": "cnq/api/velocity",
+   "direction": "bear",
+   "horizon": "4h",
+   "evidence": {
+    "n": "0,4–0,6 в день",
+    "note": "ловит 47–56 из 56 падений ≥ 4%, но ~55% ложных (нет продолжения 60 мин)"
+   },
+   "status": "unclear",
+   "weight": 0.5,
+   "interacts_ru": "сильнее при объёме и тейкер-продажах (исследование speed×volume)",
+   "rule": {
+    "kind": "velocity",
+    "tier": "T1",
+    "dir": "down"
+   }
+  },
+  {
+   "id": "vel_t2_down",
+   "name_ru": "Резкое падение BTC (T2)",
+   "category": "velocity",
+   "how": "BTC −2%/60м или −3,5%/4ч или пробой уровня 24ч закрытием 15м",
+   "source": "cnq/api/velocity",
+   "direction": "bear",
+   "horizon": "24h",
+   "evidence": {
+    "n": "0,28 в день",
+    "note": "49/56 падений ≥ 4% на медиане −2,7%; ложных ~56%"
+   },
+   "status": "unclear",
+   "weight": 0.7,
+   "interacts_ru": "во время флаша ликвидаций (OI падает) — возможен V-отскок",
+   "rule": {
+    "kind": "velocity",
+    "tier": "T2",
+    "dir": "down"
+   }
+  },
+  {
+   "id": "vel_t2_up",
+   "name_ru": "Резкий рост BTC (T2)",
+   "category": "velocity",
+   "how": "зеркально",
+   "source": "cnq/api/velocity",
+   "direction": "bull",
+   "horizon": "24h",
+   "evidence": {
+    "n": "—"
+   },
+   "status": "unclear",
+   "weight": 0.5,
+   "interacts_ru": "",
+   "rule": {
+    "kind": "velocity",
+    "tier": "T2",
+    "dir": "up"
+   }
+  },
+  {
+   "id": "speed_volume_sell",
+   "name_ru": "Быстрый сброс на большом объёме → продолжение (если OI растёт)",
+   "category": "velocity",
+   "how": "падение x% за w мин, объём ≥ k × медианы, тейкер-продажи ≥ 60%, OI растёт",
+   "source": "scripts/research/speed_volume.py",
+   "direction": "bear",
+   "horizon": "60m",
+   "evidence": {
+    "n": 0,
+    "note": "исследование 03.12 в работе"
+   },
+   "status": "untested",
+   "weight": 0.0,
+   "interacts_ru": "если OI падает (флаш ликвидаций) — наоборот, V-отскок",
+   "rule": null
+  },
+  {
+   "id": "btc_break_alts",
+   "name_ru": "BTC пробил уровень → альты следуют",
+   "category": "TA",
+   "how": "закрытие 1ч BTC за 24ч-диапазоном → та же сторона в альтах",
+   "source": "scripts/research/breakout_alts.py",
+   "direction": "context",
+   "horizon": "4h",
+   "evidence": {
+    "n": 525,
+    "note": "0 из 72 вариантов прошли; walk-forward −0,17R; альты не отстают от BTC на минутах (движение уже сделано на 100–108%)"
+   },
+   "status": "dead",
+   "weight": 0.0,
+   "interacts_ru": "",
+   "rule": null
+  },
+  {
+   "id": "pat_desc_tri",
+   "name_ru": "Нисходящий треугольник (4ч/1д)",
+   "category": "pattern",
+   "how": "cnq/agents/patterns: ≥ 3 касания плоской поддержки + ≥ 3 понижающихся максимума",
+   "source": "cnq/agents/patterns",
+   "direction": "bear",
+   "horizon": "72h",
+   "evidence": {
+    "n": 69,
+    "note": "2 года 4ч BTC/ETH/SOL: вниз 13, вверх 56; цель вниз достигнута 8/13; медиана 4 дня после пробоя вниз −1,4%"
+   },
+   "status": "unclear",
+   "weight": 0.4,
+   "interacts_ru": "флаг риска; пробой закрытием 4ч → вход «Ситуации сейчас»",
+   "rule": {
+    "kind": "pattern",
+    "kinds": [
+     "descending_triangle"
+    ]
+   }
+  },
+  {
+   "id": "pat_weak_sup",
+   "name_ru": "Слабеющая поддержка",
+   "category": "pattern",
+   "how": "≥ 3 касания, отскоки всё меньше",
+   "source": "cnq/agents/patterns",
+   "direction": "bear",
+   "horizon": "72h",
+   "evidence": {
+    "n": 203,
+    "note": "цель достигнута 164/203; медиана 4 дня −0,4%; ТА-лаборатория: «неясно» (лучшая ячейка — режим падения t 2,6)"
+   },
+   "status": "unclear",
+   "weight": 0.4,
+   "interacts_ru": "",
+   "rule": {
+    "kind": "pattern",
+    "kinds": [
+     "weakening_support"
+    ]
+   }
+  },
+  {
+   "id": "pat_asc_tri",
+   "name_ru": "Восходящий треугольник",
+   "category": "pattern",
+   "how": "зеркально",
+   "source": "cnq/agents/patterns",
+   "direction": "bull",
+   "horizon": "72h",
+   "evidence": {
+    "n": 80,
+    "note": "чаще ломается вниз (73/80)"
+   },
+   "status": "unclear",
+   "weight": 0.3,
+   "interacts_ru": "",
+   "rule": {
+    "kind": "pattern",
+    "kinds": [
+     "ascending_triangle"
+    ]
+   }
+  },
+  {
+   "id": "wy_sow_utad",
+   "name_ru": "Wyckoff: SOW / UTAD (распределение)",
+   "category": "TA",
+   "how": "ta_lab: UTAD (вынос над диапазоном и возврат) / SOW (пробой низа на объёме)",
+   "source": "scripts/research/ta_lab.py",
+   "direction": "bear",
+   "horizon": "24h",
+   "evidence": {
+    "n": "49–352",
+    "note": "пакет 1: UTAD «умер» (WF −0,58R), SOW/LPSY «неясно»; 03.12 на 1ч были UTAD 27.11 и 01.12, SOW+LPSY 27.11 до пробоя"
+   },
+   "status": "dead",
+   "weight": 0.1,
+   "interacts_ru": "",
+   "rule": null
+  },
+  {
+   "id": "realized_price",
+   "name_ru": "Касание реализованной цены BTC",
+   "category": "on-chain",
+   "how": "цена BTC ≤ realized price × 1,05 (CoinMetrics)",
+   "source": "web/factors.json",
+   "direction": "bull",
+   "horizon": "72h",
+   "evidence": {
+    "n": 0,
+    "note": "историческая зона дна; бесплатный источник с 03.12"
+   },
+   "status": "untested",
+   "weight": 0.3,
+   "interacts_ru": "",
+   "rule": {
+    "kind": "factor",
+    "path": [
+     "onchain",
+     "btc_realized_price"
+    ],
+    "rule": "near_rp"
+   }
+  },
+  {
+   "id": "mvrv",
+   "name_ru": "MVRV BTC",
+   "category": "on-chain",
+   "how": "MVRV < 1 — дно, > 3 — перегрев",
+   "source": "web/factors.json",
+   "direction": "context",
+   "horizon": "72h",
+   "evidence": {
+    "n": 0
+   },
+   "status": "untested",
+   "weight": 0.3,
+   "interacts_ru": "",
+   "rule": {
+    "kind": "factor_lean",
+    "key": "onchain"
+   }
+  },
+  {
+   "id": "dominance_alts_hold",
+   "name_ru": "Доминация BTC падает, альты держатся",
+   "category": "flows",
+   "how": "доминация BTC −0,5 п.п. за сутки при росте ETH/BTC",
+   "source": "web/factors.json",
+   "direction": "bull",
+   "horizon": "72h",
+   "evidence": {
+    "n": 0,
+    "note": "идея владельца"
+   },
+   "status": "untested",
+   "weight": 0.2,
+   "interacts_ru": "",
+   "rule": {
+    "kind": "factor_lean",
+    "key": "eth_btc"
+   }
+  },
+  {
+   "id": "stablecoin_mint",
+   "name_ru": "Минт стейблкоинов",
+   "category": "flows",
+   "how": "предложение всех стейблкоинов +$1 млрд за 7 дней",
+   "source": "web/factors.json",
+   "direction": "bull",
+   "horizon": "72h",
+   "evidence": {
+    "n": 0
+   },
+   "status": "untested",
+   "weight": 0.3,
+   "interacts_ru": "",
+   "rule": {
+    "kind": "factor_lean",
+    "key": "stablecoins"
+   }
+  },
+  {
+   "id": "etf_flows",
+   "name_ru": "Потоки BTC-ETF",
+   "category": "flows",
+   "how": "5 дней > +$500M / < −$500M",
+   "source": "web/factors.json (Farside)",
+   "direction": "context",
+   "horizon": "72h",
+   "evidence": {
+    "n": 0
+   },
+   "status": "untested",
+   "weight": 0.3,
+   "interacts_ru": "",
+   "rule": {
+    "kind": "factor_lean",
+    "key": "etf"
+   }
+  },
+  {
+   "id": "coinbase_premium",
+   "name_ru": "Премия Coinbase",
+   "category": "flows",
+   "how": "> +0,05% бычья, < −0,05% медвежья",
+   "source": "web/factors.json",
+   "direction": "context",
+   "horizon": "24h",
+   "evidence": {
+    "n": 0
+   },
+   "status": "untested",
+   "weight": 0.3,
+   "interacts_ru": "",
+   "rule": {
+    "kind": "factor_lean",
+    "key": "premiums"
+   }
+  },
+  {
+   "id": "funding_neg_selloff",
+   "name_ru": "Отрицательный фандинг в падении",
+   "category": "derivatives",
+   "how": "фандинг BTC < 0 при BTC −3% за 24 ч",
+   "source": "web/factors.json",
+   "direction": "bull",
+   "horizon": "24h",
+   "evidence": {
+    "n": 0
+   },
+   "status": "untested",
+   "weight": 0.3,
+   "interacts_ru": "топливо для отскока",
+   "rule": {
+    "kind": "factor_lean",
+    "key": "derivatives",
+    "lean_key": "lean_funding"
+   }
+  },
+  {
+   "id": "fng_extreme",
+   "name_ru": "Крайний страх / жадность",
+   "category": "sentiment",
+   "how": "F&G ≤ 20 / ≥ 80",
+   "source": "alternative.me",
+   "direction": "context",
+   "horizon": "72h",
+   "evidence": {
+    "n": "—",
+    "note": "входит в «Ситуацию сейчас»"
+   },
+   "status": "unclear",
+   "weight": 0.2,
+   "interacts_ru": "",
+   "rule": {
+    "kind": "factor_lean",
+    "key": "sentiment"
+   }
+  },
+  {
+   "id": "impulse_follow",
+   "name_ru": "Импульс BTC → альты",
+   "category": "velocity",
+   "how": "BTC ±1% за 2–3 мин → та же сторона в топ-5 бета",
+   "source": "scripts/research/impulse_study.py",
+   "direction": "context",
+   "horizon": "60m",
+   "evidence": {
+    "n": 9600,
+    "note": "0 из 9600 вариантов прошли Бонферрони; WF −0,39% на сделку"
+   },
+   "status": "dead",
+   "weight": 0.0,
+   "interacts_ru": "",
+   "rule": null
+  },
+  {
+   "id": "hack_named_token",
+   "name_ru": "Взлом протокола → шорт его токена",
+   "category": "news",
+   "how": "шок hack/security с названным токеном протокола",
+   "source": "scripts/research/hack_cascade.py",
+   "direction": "bear",
+   "horizon": "24h",
+   "evidence": {
+    "n": 17,
+    "hit": "—",
+    "mean": "+4,3…+5,3% шорт за 24 ч после издержек (t 2,7–3,0)",
+    "note": "токены сети/экосистемы ≈ 0"
+   },
+   "status": "unclear",
+   "weight": 0.6,
+   "interacts_ru": "только названный токен; сквиз 6–18%",
+   "rule": null
+  },
+  {
+   "id": "ta_methods_batch1",
+   "name_ru": "Классические индикаторы (Дончиан, SuperTrend, EMA 20/50)",
+   "category": "TA",
+   "how": "ta_lab пакет 1",
+   "source": "scripts/research/ta_lab.py",
+   "direction": "context",
+   "horizon": "24h",
+   "evidence": {
+    "n": "1 677–12 626",
+    "note": "все «умер» (WF ≤ 0)"
+   },
+   "status": "dead",
+   "weight": 0.0,
+   "interacts_ru": "в боковике EMA-кросс t 2,4 — не доказано",
+   "rule": null
+  }
+ ]
+}

@@ -1,6 +1,29 @@
 {
-  "about": "«Взлом → шорт по монете» (owner 03.12.2026 17:15). paper: the paper desk's parameters (cnq/agents/hack_coin.py); real: the PROPOSAL for the real account (cnq/execution/okx_hack_short.py) — it acts only when config/owner_overrides.json «hack_short_1203».armed is true (the owner's yes). The calibration (scripts/research/hack_cascade.py, workflow research-hack) sets the trail / stop / delay.",
-  "paper": {"trail": 0.05, "stop": 0.15, "hold_h": 72, "size_first": 2000, "size_rel": 1000, "max_coins": 6},
-  "real": {"risk_pct_event": 0.005, "max_events_day": 2, "max_coins": 4, "lev_max": 3, "stop": 0.12, "trail": 0.05, "trail_activate": 0.03,
-           "max_age_min": 30, "min_severity": 4}
+ "about": "«Взлом → шорт по монете» (owner 03.12.2026 17:15). paper: the paper desk's parameters (cnq/agents/hack_coin.py); real: the PROPOSAL for the real account (cnq/execution/okx_hack_short.py) — it acts only when config/owner_overrides.json «hack_short_1203».armed is true (the owner's yes). The calibration (scripts/research/hack_cascade.py, workflow research-hack) sets the trail / stop / delay.",
+ "paper": {
+  "trail": 0.08,
+  "stop": 0.15,
+  "hold_h": 72,
+  "size_first": 2000,
+  "size_rel": 1000,
+  "max_coins": 6
+ },
+ "real": {
+  "risk_pct_event": 0.005,
+  "max_events_day": 2,
+  "max_coins": 4,
+  "lev_max": 3,
+  "stop": 0.15,
+  "trail": 0.08,
+  "trail_activate": 0.03,
+  "max_age_min": 30,
+  "min_severity": 4,
+  "roles": [
+   "protocol",
+   "exchange",
+   "ticker"
+  ],
+  "hold_note": "24h"
+ },
+ "calibration_ru": "03.12, research-hack: 100 событий (76 DeFi ≥ $5M + 8 CEX с временем). Работает только шорт НАЗВАННОГО токена протокола: +4,3…+5,3% за 24 ч после издержек (n 17, t 2,7–3,0), лучший трейлинг 8% / стоп 15% (+2,9%, t 2,1); задержка входа до 4 ч не вредит; сквиз +5% за 24 ч — 6–18%. Токены сети и экосистемы: ≈0 или минус (n 79 / 232) — в реальной версии не шортим, на бумаге — для замера. CEX-взломы: шорт ETH и токенов сети без преимущества."
 }

@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import math
 
-INPUTS = ("trend", "breadth", "derivs", "analyst", "sentiment", "news")
+INPUTS = ("trend", "breadth", "derivs", "analyst", "sentiment", "news", "criteria")
 START, RISK, COST, MAXPOS = 10_000.0, 0.01, 0.001, 5
 H = 3_600_000
 
@@ -61,6 +61,8 @@ def scores(F: dict) -> dict:
         s["sentiment"] = d
     if F.get("news") is not None:          # 03.12: the news-shock input (cnq/agents/news_shock.news_score)
         s["news"] = float(F["news"])
+    if F.get("criteria") is not None:      # 03.12 17:21: the criteria board's score (cnq/agents/criteria_scorer), clipped to ±1
+        s["criteria"] = max(-1.0, min(1.0, float(F["criteria"])))
     return s
 
 

@@ -224,6 +224,22 @@ def step(cl, st: dict, ov: dict, now: int, log, quote: str = "USDT", usdt: float
     if not S:
         return res
     legs = S.setdefault("legs", {})
+    if c and c.get("off"):                                # 04.12 19:46 (owner: «не докупать, держать запас USDT»): no new legs, no
+        for L in legs.values():                           # breakout; every resting buy of the plan cancelled (nothing is sold; the
+            for o in L.get("orders") or []:               # plan coins' exchange stops — stops() — stay as they are)
+                if o.get("state") in LIVE and o.get("ord_id"):
+                    try:
+                        cl.cancel(o["inst"], o["ord_id"])
+                    except Exception as e:  # noqa: BLE001
+                        res["errors"].append(f"{o.get('inst')}: {str(e)[:80]}")
+                        continue
+                    s_ = cl.order_state(o["inst"], ord_id=o.get("ord_id")) or {}
+                    o["filled"] = ms._f(s_.get("accFillSz")) or o.get("filled") or 0.0
+                    o["state"] = "canceled"
+                    log({"ev": "spot_plan_cancel", "leg": L.get("id"), "inst": o.get("inst"), "filled": o["filled"], "why": c.get("off_ru") or "план выключен"})
+            if L.get("status") == "open":
+                L["status"] = "cancelled"
+        return res
     if c:
         free = above_floor(usdt, equity, c, st, other_resting)
         for nw in [c.get("now") or {}] + [x for x in (c.get("extra") or []) if isinstance(x, dict)]:   # 21.11: + one-off legs (BTC buy-back)

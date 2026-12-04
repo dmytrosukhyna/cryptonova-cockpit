@@ -118,3 +118,23 @@ def test_owner_zec_market_buy_now_and_a_resting_limit_at_820():
     import json as _j
     ov = _j.load(open(os.path.join(ROOT, "config", "owner_overrides.json"), encoding="utf-8"))
     assert ov["zec_spot_1203"]["spot_stop"] == {"ZEC": 760} and ov["zec_spot_1203"]["on"] is True
+
+
+def test_plan_off_cancels_the_resting_zec_limit_and_buys_nothing():
+    """04.12 19:46 (owner: «не докупать, держать запас USDT»): the 60k plan off, the ZEC 820 limit cancelled, nothing new; stops stay"""
+    c = {"spot_plan_1121": {"id": "plan1121", "usdt_floor_pct": 0.10, "fallback_min": 15, "max_slip": 0.003,
+                            "extra": [{"id": "zec1203l", "usd": {"ZEC": 150}, "max_share": 1.0, "px": 820}],
+                            "breakout": {"id": "breakout60k_1121", "level": 60000, "bar": "4H", "split": {"BTC": 1.0}}}}
+    fk, st, logs = Fake(free=2000.0, candles=[(NOW - 4 * 3_600_000, 61000, 59000, 60500)]), {}, []
+    fk.px["ZEC-USDT"] = 875.0
+    P.step(fk, st, c, NOW, logs.append, "USDT", usdt=2000.0, equity=10000.0)
+    lim = st["spot_plan"]["legs"]["zec1203l"]["orders"][0]
+    assert lim["state"] == "live"
+    off = {"spot_plan_1121": {**c["spot_plan_1121"], "off": True, "off_ru": "вариант 1"}}
+    n = len(fk.ioc)
+    P.step(fk, st, off, NOW + 60_000, logs.append, "USDT", usdt=1850.0, equity=10000.0)
+    assert lim["state"] == "canceled" and any(e.get("ev") == "spot_plan_cancel" for e in logs) and len(fk.ioc) == n
+    assert "breakout60k_1121:t1" not in st["spot_plan"]["legs"] or st["spot_plan"]["legs"]["breakout60k_1121:t1"]["status"] == "cancelled"
+    ov = json.load(open(os.path.join(ROOT, "config", "owner_overrides.json"), encoding="utf-8"))
+    assert ov["spot_plan_1121"]["off"] is True and "19:46" in ov["spot_plan_1121"]["off_ru"]
+    assert ov["zec_spot_1203"]["spot_stop"] == {"ZEC": 760} and ov["zec_spot_1203"]["on"] is True and ov["spot_protect_1203"]["on"] is True

@@ -1342,7 +1342,7 @@ def step(env=None, opener=None, desks: list | None = None, now: int | None = Non
     try:
         from . import okx_owner_entry as OE
         ova_ = ov.load(env=env)
-        if OE.cfg(ova_) or OE.cfg1204(ova_):            # 03.12 22:37: + owner_entries_1204 (the conditional night longs)
+        if OE.cfg(ova_) or OE.cfg1204(ova_) or OE.cfg_rebound(ova_):   # 03.12 22:37: + 1204; 04.12: + rebound_1204
             res["owner_entry"] = OE.step(ctx, sys.modules[__name__], ap, st, ova_, OE.risk_base(ova_, budget(cl, st, env, now)), now, sleep,
                                          lambda e: log(e, log_path))
             OE.status(st, env, now)

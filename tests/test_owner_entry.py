@@ -422,3 +422,61 @@ def test_pre_nfp_below_entry_is_one_atr_under_the_price(monkeypatch):
     import json
     k = json.load(open("config/owner_overrides.json", encoding="utf-8"))["owner_entries_1204"]["pre_nfp"]
     assert k["t_utc"] == "2026-12-04T13:00:00Z" and "08:46" in k["approved"]
+
+
+def _kreb(**kw):
+    return {"rebound_1204": {"armed": True, "from_utc": _iso(NOW - 8 * H_), "expires_utc": _iso(NOW + 48 * H_), "level": 99000.0, "retest_tol_pct": 0.3,
+                             "cancel_below": 95000.0, "coins": ["ETH", "SOL", "BTC"], "max_coins": 2, "risk_pct": 0.005, "lev_max": 3, "max_stop_pct": 6,
+                             "be_floor": True, **kw}, "owner_sizing_1203": {"risk_pct_of_equity": 0.5, "max_total_risk_pct": 3}}
+
+
+def _reb_bars(monkeypatch, btc4h_close, retest=True, btc1h_min=None):
+    t4 = NOW - 8 * H_                                                     # the reclaim 4h bar: NOW−8h … NOW−4h
+    def closed(ctx, inst, bar, n):
+        coin = inst.split("-")[0]
+        p = {"BTC": 99000.0, "ETH": 3000.0, "SOL": 200.0}.get(coin, F.PX.get(coin, 1.0))
+        if bar == "4H":
+            return [(t4 - 4 * H_, 1, 1, 1, p * 0.99), (t4, 1, 1, 1, btc4h_close)] if coin == "BTC" else []
+        rows = [(NOW - (30 - i) * H_, p, p * 1.004, p * 0.98 if i == 20 else p * 0.996, p * 1.002) for i in range(30)]
+        if btc1h_min and coin == "BTC":
+            rows[-2] = (rows[-2][0], p, p, btc1h_min - 1, btc1h_min - 1)
+        if retest:
+            last = rows[-1]
+            rows[-1] = (last[0], p, p * 1.005, p * 0.999, p * 1.004)
+        return rows
+    monkeypatch.setattr(OE, "_closed", closed)
+
+
+def test_rebound_waits_for_the_4h_reclaim_then_enters_two_coins_once(monkeypatch):
+    fk, ctx = ctx_with(monkeypatch, 1, 1)
+    _reb_bars(monkeypatch, 98900.0)
+    st = {}
+    r = OE.step(ctx, FU, ap, st, _kreb(), 10000.0, NOW, F.nosleep, lambda *_: None)
+    assert not [o for o in fk.orders if o.get("attachAlgoOrds")] and "ждём закрытия 4ч" in r["1204"]["rebound"]["why"]
+    _reb_bars(monkeypatch, 99300.0)
+    OE.step(ctx, FU, ap, st, _kreb(), 10000.0, NOW + 60_000, F.nosleep, lambda *_: None)
+    ent = [o for o in fk.orders if o.get("attachAlgoOrds")]
+    assert {o["instId"] for o in ent} == {"ETH-USDT-SWAP", "SOL-USDT-SWAP"} and len(ent) == 4                # ≤ 2 coins, two halves each
+    S = st["own"]["stages"]["rebound"]
+    assert S.get("done") and all(f["stop"] < {"ETH": 3000 * 0.996, "SOL": 200 * 0.996}[f["coin"]] for f in S["fills"] if f.get("filled"))   # under the window low
+    for c in ("ETH", "SOL"):
+        assert sum(f.get("risk_usd", 0) for f in S["fills"] if f["coin"] == c) <= 50 * 1.03
+    n = len(fk.orders)
+    OE.step(ctx, FU, ap, st, _kreb(), 10000.0, NOW + 120_000, F.nosleep, lambda *_: None)
+    assert len([o for o in fk.orders[n:] if o.get("attachAlgoOrds")]) == 0
+    assert any(a["text"].startswith("Сделки системы — отскок: лонг ETH") for a in st["own"]["alerts"])
+
+
+def test_rebound_cancelled_by_an_hourly_close_below_the_low(monkeypatch):
+    fk, ctx = ctx_with(monkeypatch, 1, 1)
+    _reb_bars(monkeypatch, 99300.0, btc1h_min=95000.0)
+    st = {}
+    OE.step(ctx, FU, ap, st, _kreb(), 10000.0, NOW, F.nosleep, lambda *_: None)
+    assert not fk.orders and st["own"]["stages"]["rebound"]["done"] and "Отскок отменён" in st["own"]["alerts"][-1]["text"]
+
+
+def test_rebound_key_is_prepared_not_armed():
+    import json
+    k = json.load(open("config/owner_overrides.json", encoding="utf-8"))["rebound_1204"]
+    assert k["armed"] is False and k["max_coins"] == 2 and k["risk_pct"] == 0.005 and k["be_floor"] is True
+    assert k["level"] == 50810 and k["cancel_below"] == 50068 and not OE.cfg_rebound({"rebound_1204": k})

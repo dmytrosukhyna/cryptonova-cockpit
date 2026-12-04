@@ -361,11 +361,98 @@ def _cap(ov, k: dict, bud: float) -> dict:
     return k
 
 
+# ── 04.12 (owner 14:13: «wait until it's clearer after NFP, but be ready for a rebound»): rebound_1204 — PREPARED, armed false.
+# Trigger: after «from_utc» a CLOSED 4h BTC bar closed above «level» (the broken 50 810), then a CLOSED 1h bar of the coin touched its
+# retest zone (BTC: the level ± tol; ETH / SOL: their own close at that 4h close ± tol) and closed above it → entry at market;
+# stop = the coin's window low since «from_utc» − 0.3 ATR1h (skip if > max_stop_pct); half at 2R, the rest trails 1.5 ATR (be_floor).
+# Cancel: a CLOSED 1h BTC bar below «cancel_below» (the 50 068 low) → no entry, the key is spent. ≤ max_coins coins, once each.
+KEYR = "rebound_1204"
+
+
+def cfg_rebound(ov: dict | None) -> dict | None:
+    k = (ov or {}).get(KEYR)
+    return k if isinstance(k, dict) and k.get("armed") is True else None
+
+
+def step_rebound(ctx, FU, ap, st: dict, k: dict, bud: float, now: int, sleep, log) -> dict:
+    from ..agents import reentry as RE
+    own = st.setdefault("own", {})
+    stages = own.setdefault("stages", {})
+    S = stages.setdefault("rebound", {"fills": []})
+    out = {"stage": "rebound"}
+    if S.get("done"):
+        out["runners"] = runners(ctx, FU, ap, st, k, now, log, stage="rebound", rkey="runners_rebound")
+        return out
+    t0, lvl, tol = _ms(k["from_utc"]), float(k["level"]), float(k.get("retest_tol_pct", 0.3)) / 100
+    if now >= _ms(k["expires_utc"]):
+        S["done"] = now
+        own.setdefault("alerts", []).append({"t": now, "text": "Отскок: срок ключа вышел — входа нет."})
+        return out
+    b1 = [r for r in _closed(ctx, "BTC-USDT-SWAP", "1H", 24) if r[0] >= t0]
+    if b1 and min(r[4] for r in b1) < float(k["cancel_below"]):
+        S["done"] = now
+        own.setdefault("alerts", []).append({"t": now, "text": f"Отскок отменён: часовое закрытие BTC ниже {float(k['cancel_below']):g} — уклон в шорт, входа нет."})
+        return out
+    b4 = [r for r in _closed(ctx, "BTC-USDT-SWAP", "4H", 12) if r[0] >= t0 and r[4] > lvl]
+    if not b4:
+        out["why"] = f"ждём закрытия 4ч BTC выше {lvl:g}"
+        return out
+    rc = b4[0]                                                       # the reclaim bar
+    taken = {f["coin"] for f in S["fills"]}
+    for coin in k.get("coins") or ["BTC", "ETH", "SOL"]:
+        if len(taken) >= int(k.get("max_coins", 2)):
+            break
+        if coin in taken:
+            continue
+        inst_id = f"{coin}-USDT-SWAP"
+        try:
+            h1 = _closed(ctx, inst_id, "1H", 72)
+        except Exception:  # noqa: BLE001
+            continue
+        after = [r for r in h1 if r[0] >= rc[0] + 4 * H4 // 4]
+        if not after:
+            continue
+        ref = lvl if coin == "BTC" else next((r[4] for r in h1 if r[0] == rc[0] + 3 * H4 // 4), None)
+        if not ref:
+            continue
+        last = after[-1]
+        if not (last[3] <= ref * (1 + tol) and last[4] > ref and last[4] >= last[1]):
+            continue
+        a = RE.atr(h1)
+        lo = min(r[3] for r in h1 if r[0] >= t0)
+        px = float((ctx.ticker(inst_id) or {}).get("last") or 0)
+        stop = lo - 0.3 * a
+        if not px or stop >= px or (px - stop) / px > float(k.get("max_stop_pct", 6)) / 100:
+            S.setdefault("skips", {})[coin] = f"стоп {stop:.6g} дальше {k.get('max_stop_pct', 6)} % или выше цены {px}"
+            continue
+        recs = []
+        for n, (part, t_) in enumerate((("цель", px + 2 * (px - stop)), ("остаток", None))):
+            r = _open(ctx, FU, ap, st, k, coin, stop, t_, bud, now, 1500 + 10 * len(taken) + n, sleep, log, "rebound", 0.5)
+            r["part"] = part
+            recs.append(r)
+            if r.get("skip") and not r.get("filled"):
+                break
+        S["fills"] += recs
+        if any(f.get("filled") for f in recs):
+            taken.add(coin)
+            own.setdefault("alerts", []).append({"t": now, "text": f"Сделки системы — отскок: лонг {coin} " + "; ".join(
+                f"({f.get('part')}) {f.get('filled')} контр. по {f.get('avg_px')}, стоп {f.get('stop')}, цель {f.get('tp') or 'трейлинг 1,5 ATR'}, риск {f.get('risk_usd')} $"
+                for f in recs if f.get("filled"))})
+    if len(taken) >= int(k.get("max_coins", 2)):
+        S["done"] = now
+    out["runners"] = runners(ctx, FU, ap, st, k, now, log, stage="rebound", rkey="runners_rebound")
+    return out
+
+
 def step(ctx, FU, ap, st: dict, ov: dict, bud: float, now: int, sleep, log) -> dict | None:
     r1204 = None
     k4 = cfg1204(ov)
     if k4:
         r1204 = step_1204(ctx, FU, ap, st, _cap(ov, k4, bud), bud, now, sleep, log)
+    kr = cfg_rebound(ov)
+    if kr:
+        rr = step_rebound(ctx, FU, ap, st, _cap(ov, kr, bud), bud, now, sleep, log)
+        r1204 = {**(r1204 or {}), "rebound": rr}
     k = cfg(ov)
     if not k:
         return {"1204": r1204} if r1204 is not None else None

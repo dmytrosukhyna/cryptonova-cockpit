@@ -978,6 +978,21 @@ body.ls-min .lspanel .lsb,body.ls-min .lspanel .lsmeta{display:none}
   <div class="pnlfoot muted" id="pnlFoot"></div>
 </section>
 <section class="card" id="realBlockCard" hidden aria-label="Реальный счёт CRYPTO NOVA AI на OKX"><h2>Реальный счёт <span class="r muted">OKX · публичные данные</span></h2><div id="realBlock"></div></section>
+<section class="card" id="demoAccCard" hidden aria-label="Демо-счёт CRYPTO NOVA AI"><h2>CRYPTO NOVA AI <span class="demobadge">ДЕМО · виртуальный счёт с 04.12</span> <span class="r muted" id="demoAccMeta"></span></h2><div id="demoAccBody" class="muted"></div></section>
+<style>.demobadge{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:9px;font-size:11px;font-weight:600;background:#f5a623;color:#111;vertical-align:middle}</style>
+<script>/* 04.12 (owner 18:57 / 19:27): the virtual account «CRYPTO NOVA AI · демо» — a separate DEMO desk seeded from the real account's
+snapshot; the badge is always shown, it is never presented as the real account (the real account stays in «Доход онлайн»). */
+(function(){ function money(v){ return (v<0?'−$':'$')+Math.abs(v).toLocaleString('ru-RU',{maximumFractionDigits:2}); }
+ function load(){ fetch('./virtual_account.json?'+Math.floor(Date.now()/60000),{cache:'no-store'}).then(function(r){ return r.ok?r.json():null; }).then(function(V){
+  var c=document.getElementById('demoAccCard'); if(!c||!V||!V.is_demo||V.equity_usd==null){ return; }
+  var P=V.parts||{}, pnl=V.pnl_usd!=null?+V.pnl_usd:0, rows=[['Спот (по живым ценам)',P.spot_usd],['USDT',P.usdt_usd],['DCA (открытые до тейка)',(+P.dca_open_usd||0)+(+P.dca_realized_usd||0)],['DCA-стол',P.dca_desk_usd],['Бумажные столы',P.desks_usd]];
+  document.getElementById('demoAccMeta').textContent='обновлено '+new Date(V.asof||Date.now()).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+  document.getElementById('demoAccBody').innerHTML='<div style="font-size:20px;font-weight:700;color:var(--fg,#fff)">'+money(+V.equity_usd)+' <small style="font-size:13px;color:'+(pnl>=0?'#2ecc71':'#e74c3c')+'">'+(pnl>=0?'+':'')+money(pnl).replace('$','$')+'</small></div>'
+   +'<div>Старт '+money(+V.start_usd||0)+' · '+rows.filter(function(x){return x[1]!=null;}).map(function(x){return x[0]+': '+money(+x[1]);}).join(' · ')+'</div>'
+   +'<div style="margin-top:4px">'+(V.note_ru||'')+' Это не реальные деньги.</div>';
+  c.hidden=false; }).catch(function(){}); }
+ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',load); else load(); setInterval(function(){ if(!document.hidden) load(); },5*60000); })();
+</script>
 <div class="kpi" id="kpi"></div>
 <section id="earn" class="earn"></section>
 

@@ -943,6 +943,21 @@ def btc_daily(conn: sqlite3.Connection | None, out: str) -> dict:
             "about_ru": "Дневные закрытия биткоина (UTC). day = номер дня от 1970-01-01; closes[i] — закрытие дня start_day + i."}
 
 
+def _demo_account(out: str) -> dict | None:
+    """04.12 (owner 18:57 / 19:27): the virtual account «CRYPTO NOVA AI · демо» (web/virtual_account.json, cnq/api/virtual.py) — a
+    DEMO desk; the app shows it only with its badge, never in place of the real account (public_portfolio stays the real one)"""
+    try:
+        with open(os.path.join(out, "virtual_account.json"), encoding="utf-8") as f:
+            v = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(v, dict) or not v.get("is_demo") or v.get("equity_usd") is None:
+        return None
+    return {"is_demo": True, "name": "CRYPTO NOVA AI · демо", "badge": str(v.get("badge") or "демо · виртуальный счёт с 04.12"),
+            "since": v.get("since"), "start_usd": v.get("start_usd"), "equity_usd": v.get("equity_usd"), "pnl_usd": v.get("pnl_usd"),
+            "parts": v.get("parts"), "asof": v.get("asof"), "note_ru": "Демо-счёт: без реальных денег."}
+
+
 def _public_portfolio(out: str) -> dict | None:
     """The public portfolio of the app (owner 20.10: «нашу лучшую версию… полностью распределить $10 000, как на практике»):
     «CRYPTO NOVA AI Портфолио», its main «balanced» model (web/capital.json) — one $10 000 demo account spread over 7 sources
@@ -1956,6 +1971,7 @@ def build(paper: dict, pf: dict, mk: dict, out: str, now: int, lang: str = DEFAU
     return {"v": 1, "asof": now, "mode": "demo", "lang": lang, "since": paper.get("since") or "2026-10-17",
             "total": {"usd": total, "futures_usd": fut["usd"], "spot_usd": spot["usd"]}, "portfolio": pub, "public": public,
             "public_portfolio": pport, "market_view": mv, "report": _report_safe(pport, mv, now, lang, issues, mk),
+            "demo_account": _demo_account(out),
             "sources": [{"key": "futures", "usd": fut["usd"]}, {"key": "spot", "usd": spot["usd"]},
                         {"key": "piggy", "usd": None}, {"key": "soon", "label": t(lang, "sources.soon")}],
             "market": market, "futures": fut, "spot": spot, "engine": engine, "config": _config(out, lang),

@@ -61,3 +61,25 @@ def test_real_card_stays_real_and_new_entries_stay_off():
     assert ov["dca_real_1202"]["no_new_buys"] is True and "19:27" in ov["dca_real_1202"]["no_new_buys_ru"] and ov["cn_system_1204"]["armed"] is False and ov["hack_short_1203"]["armed"] is False
     assert ov["spot_protect_1203"]["on"] is True and ov["zec_spot_1203"]["on"] is True                    # the spot stops stay
     assert ov["fut_pause_1203"]["on"] is True
+
+
+def test_paper_desks_count_as_250_sleeves():
+    from cnq.api import virtual as V
+    D = {"real": ("Реальный", [{"t": NOW + 1, "usd": 999.0, "pct": None, "r": None}], 1500.0),
+         "levels": ("Уровни", [{"t": NOW - 10, "usd": 50.0, "pct": None, "r": None}, {"t": NOW + 10, "usd": 100.0, "pct": None, "r": None}], 5000.0),
+         "exp_x": ("Эксперимент", [{"t": NOW + 10, "usd": None, "pct": 2.0, "r": None}, {"t": NOW + 20, "usd": None, "pct": -1.0, "r": None}], 1000.0)}
+    tot, by = V.desks_usd(D, NOW)
+    assert by == {"Уровни": 5.0, "Эксперимент": 2.5} and tot == 7.5                    # since the switch only; the real account is not a desk
+    v = V.seed(snap(), {}, None)
+    v = V.mark(v, {"BTC-USDT": 50000.0, "ZEC-USDT": 800.0, "XRP-USDT-SWAP": 2.0}, None, NOW + 900_000, D)
+    assert v["parts"]["desks_usd"] == 7.5 and V.public_doc(v)["parts"]["desks"]["Уровни"] == 5.0
+
+
+def test_app_feed_shows_the_demo_only_with_its_badge(tmp_path):
+    from cnq.agents import app_home as AH
+    assert AH._demo_account(str(tmp_path)) is None
+    (tmp_path / "virtual_account.json").write_text(json.dumps({"is_demo": True, "equity_usd": 9650.0, "badge": "демо · виртуальный счёт с 04.12"}), encoding="utf-8")
+    d = AH._demo_account(str(tmp_path))
+    assert d["is_demo"] is True and "демо" in d["name"] and "виртуальный счёт с 04.12" in d["badge"]
+    (tmp_path / "virtual_account.json").write_text(json.dumps({"equity_usd": 9650.0}), encoding="utf-8")
+    assert AH._demo_account(str(tmp_path)) is None                                       # without the demo flag: never shown

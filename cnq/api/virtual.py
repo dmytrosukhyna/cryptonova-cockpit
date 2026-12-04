@@ -5,8 +5,8 @@ public record so far (web/public_real.json: the curve, the closed trades). Every
   • USDT — the snapshot's cash;
   • the DCA pilot — the snapshot's open DCA positions marked to market until their take-profit price trades (then closed there, fees
     0.05 % a side), and the DCA sleeve continues as the paper desk d1 does: $250 × (d1 equity now / d1 equity at the switch);
-  • the other sleeves were off at the switch (their history did not pass the evidence gate) — they keep running on paper on their own
-    desks and are not added here.
+  • every paper desk (cnq/agents/strategy_board.collect: levels, QM, DCA d2–d4, the protected DCA, the experiments, the hack / breakdown
+    / situation desks, …) counts as a $250 sleeve from the switch on: its closed result ÷ its start × $250 (or its per-trade % × $250).
 Published as web/virtual_account.json (GitHub contents API, every 30 min). Every page that shows it must carry the badge
 «виртуальный счёт с 04.12» — a demo is never presented as real (standing rule)."""
 from __future__ import annotations
@@ -52,7 +52,30 @@ def seed(snap: dict, public: dict | None, d1_eq: float | None) -> dict:
             "curve": []}
 
 
-def mark(v: dict, px: dict, d1_eq: float | None, now: int) -> dict:
+DESK_ALLOC = 250.0          # 04.12 (coordinator): every paper desk counts as a $250 sleeve of the demo account (the DCA pilot's size)
+SKIP = ("real", "dca_d1")   # the real account itself; d1 is already the DCA sleeve
+
+
+def desks_usd(D: dict, since: int) -> tuple[float, dict]:
+    """strategy_board.collect → each desk's closed result since the switch, as a $250 sleeve: $ result ÷ its start × 250, or the sum of
+    its per-trade % × 250 / 100 when the desk keeps percentages only"""
+    tot, by = 0.0, {}
+    for k, (name, tr, start) in (D or {}).items():
+        if k in SKIP:
+            continue
+        xs = [x for x in tr if x["t"] >= since]
+        if not xs:
+            continue
+        if all(x["usd"] is not None for x in xs) and start:
+            u = sum(x["usd"] for x in xs) / float(start) * DESK_ALLOC
+        else:
+            u = sum((x["pct"] or 0.0) for x in xs) / 100 * DESK_ALLOC
+        by[name] = round(u, 2)
+        tot += u
+    return round(tot, 2), by
+
+
+def mark(v: dict, px: dict, d1_eq: float | None, now: int, desks: dict | None = None) -> dict:
     spot_usd = sum(x["qty"] * px.get(f"{c}-USDT", 0.0) for c, x in v["spot"].items())
     dca_open_usd = 0.0
     for p in list(v["dca_open"]):
@@ -69,10 +92,12 @@ def mark(v: dict, px: dict, d1_eq: float | None, now: int) -> dict:
             continue
         dca_open_usd += notional * r
     d1 = (v["dca_budget"] * (float(d1_eq) / float(v["d1_eq0"]) - 1)) if d1_eq and v.get("d1_eq0") else 0.0
-    eq = spot_usd + v["usdt"] + dca_open_usd + v["dca_realized"] + d1
+    dk, dk_by = desks_usd(desks or {}, int(v["since"]))
+    eq = spot_usd + v["usdt"] + dca_open_usd + v["dca_realized"] + d1 + dk
     v["equity_usd"] = round(eq, 2)
     v["parts"] = {"spot_usd": round(spot_usd, 2), "usdt_usd": round(v["usdt"], 2), "dca_open_usd": round(dca_open_usd, 2),
-                  "dca_realized_usd": round(v["dca_realized"], 2), "dca_desk_usd": round(d1, 2)}
+                  "dca_realized_usd": round(v["dca_realized"], 2), "dca_desk_usd": round(d1, 2),
+                  "desks_usd": dk, "desks": dict(sorted(dk_by.items(), key=lambda x: -abs(x[1]))[:30])}
     v["curve"] = (v["curve"] + [[now, round(eq, 2)]])[-3000:]
     v["asof"] = now
     return v
@@ -116,7 +141,12 @@ class Virtual:
                 if not snap:
                     return None                           # the autopilot has not taken the snapshot yet
                 v = seed(snap, self._read(os.path.join(self.web, "public_real.json")), self.d1_eq())
-            v = mark(v, px if px is not None else okx_tickers(), self.d1_eq(), now)
+            try:
+                from cnq.agents import strategy_board as SB
+                D = SB.collect(self.web, os.path.dirname(self.dir))
+            except Exception:  # noqa: BLE001
+                D = {}
+            v = mark(v, px if px is not None else okx_tickers(), self.d1_eq(), now, D)
             with open(p + ".tmp", "w", encoding="utf-8") as f:
                 json.dump(v, f, ensure_ascii=False)
             os.replace(p + ".tmp", p)

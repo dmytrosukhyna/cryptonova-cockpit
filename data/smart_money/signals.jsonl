@@ -45,3 +45,4 @@
 {"day":"2026-12-03","t":1796342347518,"key":"hl:UBTC","src":"hl","chain":"hl","address":null,"symbol":"UBTC","n":2,"wallets":["x.com/SilkBtc","0x6859…7e1e"],"price":52855.0,"liq":null,"fdv":null,"flags":0}
 {"day":"2026-12-04","t":1796365340296,"key":"hl:HYPE","src":"hl","chain":"hl","address":null,"symbol":"HYPE","n":2,"wallets":["0xfe7c…b7ae","0x6859…7e1e"],"price":62.429,"liq":null,"fdv":null,"flags":0}
 {"day":"2026-12-04","t":1796393168838,"key":"hl:UBTC","src":"hl","chain":"hl","address":null,"symbol":"UBTC","n":2,"wallets":["x.com/SilkBtc","0x6859…7e1e"],"price":52174.0,"liq":null,"fdv":null,"flags":0}
+{"day":"2026-12-04","t":1796426143118,"key":"hl:UPUMP","src":"hl","chain":"hl","address":null,"symbol":"UPUMP","n":2,"wallets":["0xfe7c…b7ae","0xecb6…2b00"],"price":0.0021296,"liq":null,"fdv":null,"flags":0}

@@ -1,0 +1,23 @@
+name: research-reclaim355
+# 04.12 backlog 355: downtrend BTC 4h reclaim → long BTC vs ETH vs SOL (scripts/research/reclaim355.py, pre-registered)
+on:
+  workflow_dispatch:
+    inputs:
+      data_run: { description: "research-dca-lab run id holding the lab-data artifact", required: true, default: "46863333226" }
+permissions:
+  contents: read
+  actions: read
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q numpy
+      - uses: actions/download-artifact@v4
+        with: { name: lab-data, run-id: "${{ inputs.data_run }}", github-token: "${{ github.token }}" }
+      - run: python -W ignore scripts/research/reclaim355.py lab.npz reclaim355.json
+      - uses: actions/upload-artifact@v4
+        with: { name: reclaim355, path: reclaim355.json }

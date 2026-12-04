@@ -232,6 +232,21 @@ class NewsShock:
                 if first and items:                          # the first run only learns what is already out there (no alerts on old news)
                     st["learned_at"] = now
                     new = []
+                try:                                            # 04.12 (owner 17:42): «квант-новость» — every quantum item, classed
+                    from cnq.agents import quantum as QT
+                    bq = QT.basket()
+                    for it in new:
+                        q_ = QT.classify(it.get("title"), it.get("summary"), bq)
+                        if not q_:
+                            continue
+                        rec = {"id": it.get("id"), "t": now, "cls": q_["cls"], "coins": q_["coins"], "title": str(it.get("title") or "")[:200],
+                               "source": it.get("source"), "link": it.get("link")}
+                        st["quantum"] = ((st.get("quantum") or []) + [rec])[-300:]
+                        with open(os.path.join(os.path.dirname(self.dir), "inbox_queue.jsonl"), "a", encoding="utf-8") as f:
+                            f.write(json.dumps({"id": f"q:{it.get('id')}", "t": now, "source": "квант-новость", "level": "обычно",
+                                                "text": QT.text_ru(it, q_)}, ensure_ascii=False) + "\n")
+                except Exception:  # noqa: BLE001
+                    pass
                 for it in new:
                     if NS.attach(st, it, now):                  # the same story from another source: its lag, no new event
                         continue

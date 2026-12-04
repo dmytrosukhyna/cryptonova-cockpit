@@ -1,0 +1,15 @@
+name: research-quantum
+# 04.12 (owner 17:42): «квантовая тема» — the event study on our own news archive + GDELT (scripts/research/quantum_study.py), research only
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python -W ignore scripts/research/quantum_study.py quantum.json

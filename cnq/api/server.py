@@ -1287,7 +1287,7 @@ def main() -> int:
         here = os.path.dirname(os.path.realpath(__file__))
         agents = os.path.join(os.path.dirname(here), "agents")            # what the API imports from the engine's package
         files = lambda: [os.path.join(here, f) for f in os.listdir(here) if f.endswith(".py")] + \
-            [os.path.join(agents, f) for f in ("i18n.py", "llm.py", "reversal_desk.py", "listing_short_desk.py", "smart_alts_desk.py", "ivan_study.py", "levels_desk.py", "qm_desk.py", "levels_lab_desk.py", "weekend_desk.py", "dca_desk.py", "dca_safe.py", "breakdown_desk.py", "situation_desk.py", "news_shock.py", "velocity.py", "impulse_desk.py", "patterns.py", "criteria_scorer.py", "forecast.py", "setups_long.py", "pump_desk.py", "hack_coin.py", "hack_entities.py", "reentry.py", "hack_desk.py", "exp_desks.py", "strategy_board.py", "exp_factory.py", "influencer.py") if os.path.exists(os.path.join(agents, f))]
+            [os.path.join(agents, f) for f in ("i18n.py", "llm.py", "reversal_desk.py", "listing_short_desk.py", "smart_alts_desk.py", "ivan_study.py", "levels_desk.py", "qm_desk.py", "levels_lab_desk.py", "weekend_desk.py", "dca_desk.py", "dca_safe.py", "breakdown_desk.py", "situation_desk.py", "news_shock.py", "velocity.py", "impulse_desk.py", "patterns.py", "criteria_scorer.py", "forecast.py", "setups_long.py", "pump_desk.py", "quantum.py", "hack_coin.py", "hack_entities.py", "reentry.py", "hack_desk.py", "exp_desks.py", "strategy_board.py", "exp_factory.py", "influencer.py") if os.path.exists(os.path.join(agents, f))]
         stamp = lambda: max(os.path.getmtime(p) for p in files())
         first = stamp()
         while True:

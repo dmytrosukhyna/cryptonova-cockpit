@@ -655,6 +655,49 @@ class Velocity:
             self.pump_err = f"{type(e).__name__}: {str(e)[:80]}"
             return None
 
+    def tick_quantum(self, now=None, news=None, px=None, candles=None):
+        """04.12 (owner 17:42): the «квантовая тема» PAPER desk (cnq/agents/quantum), every 15 min"""
+        from cnq.agents import quantum as QT
+        now = int(now or time.time() * 1000)
+        p = os.path.join(self.dir, "quantum_desk.json")
+        try:
+            with open(p, encoding="utf-8") as f:
+                st = json.load(f)
+        except (OSError, ValueError):
+            st = {}
+        if news is None and now - int(st.get("t") or 0) < 15 * 60_000:
+            return None
+        try:
+            bq = QT.basket()
+            if news is None:
+                ns = (self.news._load("state.json") if self.news else None) or {}
+                news = ns.get("quantum") or []
+            if px is None:
+                px = {r["instId"].split("-")[0]: float(r["last"]) for r in okx("/api/v5/market/tickers", instType="SWAP") or []
+                      if r["instId"].endswith("-USDT-SWAP")}
+
+            def cnd(coin):
+                if candles is not None:
+                    return candles(coin)
+                d = okx("/api/v5/market/candles", instId=f"{coin}-USDT-SWAP", bar="1H", limit=100) or []
+                return sorted([int(r[0]), float(r[1]), float(r[2]), float(r[3]), float(r[4])] for r in d if len(r) < 9 or str(r[8]) == "1")
+            q = os.path.join(os.path.dirname(self.dir), "inbox_queue.jsonl")
+
+            def inbox(text):
+                import hashlib
+                with open(q, "a", encoding="utf-8") as f:
+                    f.write(json.dumps({"id": "qd:" + hashlib.sha1(text.encode()).hexdigest()[:12], "t": now, "source": "квант-стол",
+                                        "level": "обычно", "text": text}, ensure_ascii=False) + "\n")
+            out = QT.step(st, now, news, px, cnd, inbox, bq)
+            st["t"] = now
+            with open(p + ".tmp", "w", encoding="utf-8") as f:
+                json.dump(st, f, ensure_ascii=False)
+            os.replace(p + ".tmp", p)
+            return out
+        except Exception as e:  # noqa: BLE001
+            self.quantum_err = f"{type(e).__name__}: {str(e)[:80]}"
+            return None
+
     def start(self):
         def loop():
             while True:
@@ -667,6 +710,7 @@ class Velocity:
                 self.tick_criteria_gen()
                 self.tick_setups()
                 self.tick_pump()
+                self.tick_quantum()
                 time.sleep(EVERY_S)
         threading.Thread(target=loop, daemon=True, name="velocity").start()
 

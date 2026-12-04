@@ -48,10 +48,31 @@ def coinbase(coin, tf):
     return [out[k] for k in sorted(out) if k + 14_400_000 <= now]
 
 
+QUANTUM = ["ZEC", "STRK", "ALGO"]                         # 04.12 (owner 17:42): the «квантовая тема» basket, read-only
+Q_CANDIDATES = ["QRL", "IOTA", "QANX", "ABEL", "CELL", "XX"]  # added only if OKX lists them as USDT perps (web/okx_swaps.json)
+
+
+def okx_swaps(outp):
+    """the OKX USDT perps actually listed (public instrument list) → web/okx_swaps.json; the coins of the quantum basket that exist"""
+    import os
+    try:
+        d = get("https://www.okx.com/api/v5/public/instruments?instType=SWAP")
+        coins = sorted({x["instId"].split("-")[0] for x in d.get("data") or [] if str(x.get("instId", "")).endswith("-USDT-SWAP") and x.get("state") == "live"})
+    except Exception:  # noqa: BLE001
+        return []
+    if coins:
+        with open(os.path.join(os.path.dirname(os.path.abspath(outp)), "okx_swaps.json"), "w", encoding="utf-8") as f:
+            json.dump({"asof": int(time.time() * 1000), "source": "OKX /api/v5/public/instruments?instType=SWAP (live)", "coins": coins,
+                       "quantum_basket": QUANTUM + [c for c in Q_CANDIDATES if c in coins]}, f)
+    return coins
+
+
 def main(outp):
     doc = {"asof": int(time.time() * 1000), "note_ru": "Публичные свечи для сессий (закрытые бары: t — начало бара, o, h, l, c, объём в $).",
            "coins": {}}
-    for coin in COINS:
+    listed = okx_swaps(outp)
+    extra = [c for c in QUANTUM + [c for c in Q_CANDIDATES if c in listed] if c not in COINS]
+    for coin in COINS + extra:
         c = {}
         for tf in WANT:
             for name, fn in (("okx", okx), ("binance", binance), ("coinbase", coinbase)):

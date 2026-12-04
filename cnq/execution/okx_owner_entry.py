@@ -97,7 +97,7 @@ def _open(ctx, FU, ap, st, k, coin: str, stop: float, tp: float | None, bud: flo
 
 
 ALGO_TYPES = ("conditional", "oco", "move_order_stop", "trigger")
-OURS = ("cnqos", "cnqow", "cnqfs")            # the owner entries' attached stops / targets and the desk stops (ours only)
+OURS = ("cnqos", "cnqow", "cnqfs", "cnqhs", "cnqht")            # the owner entries' attached stops / targets and the desk stops (ours only)
 
 
 def _cur_lev(ctx, inst_id: str, long: bool = True) -> int | None:

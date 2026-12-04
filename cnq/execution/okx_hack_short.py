@@ -70,6 +70,49 @@ def desk_incidents(env=None) -> list:
              "title": f"{i.get('name') or ''} ${i.get('token')}", "token": i.get("token")} for i in d.get("incidents") or [] if i.get("token")]
 
 
+# 04.12 03:34 Kyiv: an APE short opened on The Block's post-mortem of the ApeChain exploit first reported 15.6 h earlier — the calibration
+# (+4…5 % over 24 h) is measured from the FIRST report, and the approved rule is «≤ 4 h after the incident». So: (1) a follow-up story
+# (post-mortem, recap, refund, relaunch…) never opens a short; (2) the first report of a hack naming the same token in the news-shock
+# history or the hack desk's incidents (72 h) must be ≤ max_age_min old.
+LATE_WORDS = ("post-mortem", "postmortem", "post mortem", "recap", "retrospective", "root cause", "refund", "reimburse", "compensat",
+              "relaunch", "resum", "restor", "recover", "returned", "bounty", "update:", "follow-up", "explains", "details how")
+
+
+def follow_up(title: str) -> bool:
+    t = " " + str(title or "").lower() + " "
+    return any(w in t for w in LATE_WORDS)
+
+
+def first_report(token: str, items: list, now: int, names_of) -> int | None:
+    """the earliest time (seen or published) of a hack / security item naming this token within 72 h"""
+    ts = []
+    for x in items:
+        if x.get("category") not in ("hack", "security"):
+            continue
+        t = min([int(v) for v in (x.get("seen_t"), x.get("published")) if v] or [0])
+        if not t or now - t > 72 * 3_600_000:
+            continue
+        try:
+            names = [x["token"]] if x.get("token") else names_of(x)
+        except Exception:  # noqa: BLE001
+            names = []
+        if token in names:
+            ts.append(t)
+    return min(ts) if ts else None
+
+
+def cancel_trailing(ctx, inst_id: str) -> int:
+    """our trailing take-profit (move_order_stop) left behind once the short is gone — it would block a later leverage change (59668)"""
+    try:
+        rows = ctx.get("/api/v5/trade/orders-algo-pending", {"ordType": "move_order_stop", "instType": "SWAP", "instId": inst_id}) or []
+        al = [{"instId": inst_id, "algoId": a["algoId"]} for a in rows if a.get("instId") == inst_id and a.get("algoId") and a.get("side") == "buy"]
+        if al:
+            ctx.post("/api/v5/trade/cancel-algos", al)
+        return len(al)
+    except Exception:  # noqa: BLE001
+        return 0
+
+
 def alert(st: dict, now: int, text: str) -> None:
     st.setdefault("hack_short", {}).setdefault("alerts", []).append({"t": now, "text": text})
     st["hack_short"]["alerts"] = st["hack_short"]["alerts"][-30:]
@@ -111,13 +154,34 @@ def step(ctx, FU, ap, st: dict, ov: dict, bud: float, now: int, sleep, log, env=
         for inst_id, rec in list(op.items()):
             p = pos.get(inst_id)
             if not p or p.get("long"):
+                cancel_trailing(ctx, inst_id)
                 op.pop(inst_id)
                 alert(st, now, f"Взлом → шорт: {rec['coin']} закрыт на OKX (стоп +15% или трейлинг 8%), вход был {rec.get('avg_px')}")
                 log({"ev": "hack_short_exit", **rec})
                 out["closed"].append(rec)
+        for inst_id, why in (P.get("close_now") or {}).items():
+            rec = op.get(inst_id)
+            p = pos.get(inst_id)
+            if not rec or not p or p.get("long") or rec.get("close_sent"):
+                continue
+            try:
+                inst = ctx.inst(inst_id) or {}
+                ok = FU.close(ctx, {"inst": inst_id, "side": "SHORT", "lot": inst.get("lotSz") or "1"}, None, now, 790, sleep, why)
+                rec["close_sent"] = now
+                if ok:
+                    cancel_trailing(ctx, inst_id)
+                    op.pop(inst_id, None)
+                    alert(st, now, f"Взлом → шорт: {rec['coin']} закрыт по рынку — {why}")
+                    log({"ev": "hack_short_close_rule", "inst": inst_id, "why": why})
+                    out["closed"].append(rec)
+                else:
+                    alert(st, now, f"Взлом → шорт: {rec['coin']} — закрыть не удалось (позиция не найдена), остаются стоп и трейлинг")
+            except Exception as e:  # noqa: BLE001
+                alert(st, now, f"Взлом → шорт: {rec['coin']} — закрыть не удалось ({str(e)[:120]}), остаются стоп и трейлинг")
     if protos is None:
         protos = protocols(now)
-    for s in shocks(env) + desk_incidents(env):
+    hist = shocks(env) + desk_incidents(env)
+    for s in hist:
         if s.get("category") not in ("hack", "security") or int(s.get("severity") or 0) < int(P["min_severity"]):
             continue
         if now - int(s.get("seen_t") or 0) > float(P["max_age_min"]) * 60_000 or s.get("id") in hs["done"]:
@@ -132,6 +196,18 @@ def step(ctx, FU, ap, st: dict, ov: dict, bud: float, now: int, sleep, log, env=
         ents = [c for c in named if c not in never and ctx.inst(f"{c}-USDT-SWAP")][:int(P["max_coins"])]
         hs["done"].append(s.get("id"))
         if not ents:
+            continue
+        if follow_up(s.get("title")):
+            log({"ev": "hack_short_skip", "id": s.get("id"), "why": "продолжение старой истории"})
+            alert(st, now, f"Взлом → шорт: {', '.join(ents)} пропущен — это продолжение истории (разбор / возврат), а не первая новость: "
+                           f"{str(s.get('title') or '')[:100]}")
+            continue
+        names_of = lambda x: [c for c, r in E.extract(f"{x.get('title') or ''} {x.get('summary') or ''}", protos or {}) if r in roles]  # noqa: E731
+        late = [(c, fr) for c in ents if (fr := first_report(c, hist, now, names_of)) and now - fr > float(P["max_age_min"]) * 60_000]
+        if late:
+            log({"ev": "hack_short_skip", "id": s.get("id"), "why": "первое сообщение старше окна", "first": late})
+            alert(st, now, "Взлом → шорт: " + ", ".join(f"{c} пропущен — первое сообщение о взломе {(now - fr) / 3_600_000:.1f} ч назад "
+                                                       f"(окно {float(P['max_age_min']) / 60:g} ч)" for c, fr in late))
             continue
         hs["days"][day] = hs["days"].get(day, 0) + 1
         risk_each = float(P["risk_pct_event"]) * bud / len(ents)
@@ -169,6 +245,7 @@ def step(ctx, FU, ap, st: dict, ov: dict, bud: float, now: int, sleep, log, env=
                 if f["filled"] and f["avg_px"]:
                     try:                                   # the trailing take-profit on OKX
                         body = {"instId": inst_id, "tdMode": "isolated", "side": "buy", "ordType": "move_order_stop", "sz": ap.fmt(f["filled"], inst["lotSz"]),
+                                "algoClOrdId": FU._cid("cnqht", now, 700 + n),
                                 "callbackRatio": str(P["trail"]), "activePx": ap.fmt(f["avg_px"] * (1 - float(P["trail_activate"])), inst["tickSz"])}
                         if ctx.net:
                             body["reduceOnly"] = True

@@ -80,3 +80,62 @@ def test_armed_real_hack_short_dry_run_on_cetus(tmp_path):
     n = len(fk.orders)
     HS.step(ctx, FU, ap, st, ov, 2000.0, T + 60_000, F.nosleep, logs.append, env, protos={"cetus": ("CETUS", ["sui"])})
     assert len(fk.orders) == n                                                                        # one event, one entry
+
+
+def _hs_ctx(tmp_path, shocks):
+    import json
+    F.PX["CETUS"] = 0.25
+    F.SWAP_CT["CETUS"] = "10"
+    ns = tmp_path / "ns.json"
+    json.dump({"shocks": shocks}, open(ns, "w"))
+    env = {**F.env(), "CNQ_NEWS_SHOCK": str(ns), "CNQ_HACKS_STATE": str(tmp_path / "none.json"), "CNQ_DATA_DIR": str(tmp_path)}
+    fk = F.FakeOkx(balances={"USDT": 5000.0})
+    cl = ap.connect(env, fk, {}, F.nosleep)
+    return fk, FU.Ctx(cl, cl.config(), env), env
+
+
+def test_hack_short_skips_a_post_mortem_and_a_story_first_reported_long_ago(tmp_path):
+    """04.12 03:34 Kyiv: an APE short opened on a post-mortem 15.6 h after the exploit's first report — never again"""
+    ov = {"hack_short_1203": {"armed": True}}
+    pr = {"cetus": ("CETUS", ["sui"])}
+    # (1) a follow-up story (post-mortem) → no entry, an alert
+    fk, ctx, env = _hs_ctx(tmp_path, [{"id": "pm", "category": "hack", "severity": 4, "seen_t": T - 60_000,
+                                       "title": "Cetus said in its post-mortem that a bug let an attacker drain $223M"}])
+    st = {}
+    HS.step(ctx, FU, ap, st, ov, 2000.0, T, F.nosleep, lambda *_: None, env, protos=pr)
+    assert not [o for o in fk.orders if o.get("attachAlgoOrds")] and "продолжение истории" in st["hack_short"]["alerts"][-1]["text"]
+    # (2) a fresh-looking title, but the first report about the same token is 15 h old → no entry
+    fk, ctx, env = _hs_ctx(tmp_path, [{"id": "old", "category": "hack", "severity": 4, "seen_t": T - 15 * 3_600_000, "title": "Cetus exploited for $223M on Sui"},
+                                      {"id": "new", "category": "hack", "severity": 4, "seen_t": T - 60_000, "title": "Cetus attacker moves stolen funds, Cetus exploited"}])
+    st = {}
+    HS.step(ctx, FU, ap, st, ov, 2000.0, T, F.nosleep, lambda *_: None, env, protos=pr)
+    assert not [o for o in fk.orders if o.get("attachAlgoOrds")]
+    assert "первое сообщение о взломе 15.0 ч назад" in st["hack_short"]["alerts"][-1]["text"]
+    # (3) the first report itself (1 h old) still opens
+    fk, ctx, env = _hs_ctx(tmp_path, [{"id": "s1", "category": "hack", "severity": 4, "seen_t": T - 3_600_000, "title": "Cetus exploited for $223M on Sui"}])
+    HS.step(ctx, FU, ap, {}, ov, 2000.0, T, F.nosleep, lambda *_: None, env, protos=pr)
+    assert [o["instId"] for o in fk.orders if o.get("attachAlgoOrds")] == ["CETUS-USDT-SWAP"]
+    tr = [b for b in fk.algo_posts if b.get("ordType") == "move_order_stop"]
+    assert tr and tr[0]["algoClOrdId"].startswith("cnqht")                       # ours: identifiable when it is left behind
+
+
+def test_hack_short_close_now_closes_a_rule_breaking_short(tmp_path, monkeypatch):
+    ov = {"hack_short_1203": {"armed": True}}
+    pr = {"cetus": ("CETUS", ["sui"])}
+    fk, ctx, env = _hs_ctx(tmp_path, [{"id": "s1", "category": "hack", "severity": 4, "seen_t": T - 3_600_000, "title": "Cetus exploited for $223M on Sui"}])
+    st = {}
+    HS.step(ctx, FU, ap, st, ov, 2000.0, T, F.nosleep, lambda *_: None, env, protos=pr)
+    assert "CETUS-USDT-SWAP" in st["hack_short"]["open"]
+    P = HS.params()
+    monkeypatch.setattr(HS, "params", lambda: {**P, "close_now": {"CETUS-USDT-SWAP": "вход нарушил правило"}})
+    HS.step(ctx, FU, ap, st, ov, 2000.0, T + 60_000, F.nosleep, lambda *_: None, env, protos=pr)
+    assert "CETUS-USDT-SWAP" not in st["hack_short"]["open"] and "закрыт по рынку — вход нарушил правило" in st["hack_short"]["alerts"][-1]["text"]
+    n = len(fk.orders)
+    HS.step(ctx, FU, ap, st, ov, 2000.0, T + 120_000, F.nosleep, lambda *_: None, env, protos=pr)
+    assert len(fk.orders) == n
+
+
+def test_ape_close_is_configured_once_with_its_reason():
+    import json
+    r = json.load(open("config/hack_short.json", encoding="utf-8"))["real"]
+    assert list(r["close_now"]) == ["APE-USDT-SWAP"] and "≤ 4 ч после инцидента" in r["close_now"]["APE-USDT-SWAP"]

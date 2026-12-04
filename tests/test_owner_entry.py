@@ -378,10 +378,10 @@ def test_a_stopped_out_owner_long_always_gets_an_alert(monkeypatch):
     assert len([a for a in st["own"]["alerts"] if a["text"].startswith("Сделка системы ETH")]) == 1                # once
 
 
-def test_cn_system_1204_is_prepared_and_not_armed():
+def test_cn_system_1204_armed_with_the_owner_yes_and_its_limits():
     import json
     m = json.load(open("config/owner_overrides.json", encoding="utf-8"))["cn_system_1204"]
-    assert m["armed"] is False and all(x["armed"] is False for x in m["sleeves"].values())
+    assert m["armed"] is True and m["approved"] == "owner 04.12 08:46 «Да»" and all(x["armed"] is True for x in m["sleeves"].values())
     assert m["global"]["max_total_risk_pct"] == 3 and m["global"]["weekly_loss_cap_usd"] == -300
     assert m["sleeves"]["levels"]["risk_pct_of_equity"] == 0.25 and m["sleeves"]["whales"]["max_open"] == 3 and m["sleeves"]["own"]["kill_usd"] == -100
 

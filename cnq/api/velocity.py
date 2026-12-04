@@ -238,7 +238,8 @@ class Velocity:
     def relay(self, path=None, send=None):
         n = 0
         for p in ([path] if path else [self.protect_path(), os.path.join(os.environ.get("CNQ_OKX_HOME") or "/var/lib/cnq-okx", "data", "owner_entry.json"),
-                                               os.path.join(os.environ.get("CNQ_OKX_HOME") or "/var/lib/cnq-okx", "data", "hack_short.json")]):
+                                               os.path.join(os.environ.get("CNQ_OKX_HOME") or "/var/lib/cnq-okx", "data", "hack_short.json"),
+                                               os.path.join(os.environ.get("CNQ_OKX_HOME") or "/var/lib/cnq-okx", "data", "cn_system.json")]):
             if p and os.path.exists(p):
                 n += self._relay_one(p, send)
         return n
@@ -252,7 +253,7 @@ class Velocity:
         st = self._load()
         sent = set(st.get("relayed") or [])
         boxed = set(st.get("inboxed") or [])
-        src = {"spot_protect.json": "стопы спота", "owner_entry.json": "сделки системы", "hack_short.json": "шорт на взломах"}.get(os.path.basename(p), "система")
+        src = {"spot_protect.json": "стопы спота", "owner_entry.json": "сделки системы", "hack_short.json": "шорт на взломах", "cn_system.json": "система CRYPTO NOVA AI"}.get(os.path.basename(p), "система")
         n = 0
         for a in d.get("alerts") or []:
             k = f"{a.get('t')}:" + __import__("hashlib").sha1(str(a.get("text")).encode()).hexdigest()[:10]

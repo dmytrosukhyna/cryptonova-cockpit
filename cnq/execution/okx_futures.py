@@ -1351,6 +1351,13 @@ def step(env=None, opener=None, desks: list | None = None, now: int | None = Non
             res["hack_short"] = HS.step(ctx, sys.modules[__name__], ap, st, ova_, budget(cl, st, env, now)["usd"], now, sleep,
                                         lambda e: log(e, log_path), env)
             HS.status(st, env, now)
+        from . import cn_system as CN                   # 04.12 (owner 08:42): «система CRYPTO NOVA AI» — OFF unless cn_system_1204 armed
+        kcn = CN.armed(ova_)
+        if kcn:
+            res["cn_system"] = CN.step(ctx, sys.modules[__name__], ap, st, ova_, float(budget(cl, st, env, now).get("total") or 0), now, sleep,
+                                       lambda e: log(e, log_path), env)
+            CN.evening(kcn, st, now)
+            CN.status(st, env, now)
     except Exception as e:  # noqa: BLE001
         res["owner_entry"] = {"error": str(e)[:200]}
         log({"ev": "owner_entry_error", "error": str(e)[:200]}, log_path)

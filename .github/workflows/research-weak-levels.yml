@@ -1,0 +1,21 @@
+name: research-weak-levels
+# 04.12 (owner 15:08 «сделай как лучше всего»): weak (intraday) levels for the levels sleeve (scripts/research/weak_levels.py)
+on:
+  workflow_dispatch:
+    inputs:
+      data_run: { description: "research-dca-lab run id holding the lab-data artifact", required: true, default: "46863333226" }
+permissions:
+  contents: read
+  actions: read
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q numpy
+      - uses: actions/download-artifact@v4
+        with: { name: lab-data, run-id: "${{ inputs.data_run }}", github-token: "${{ github.token }}" }
+      - run: python -W ignore scripts/research/weak_levels.py lab.npz weak_levels.json

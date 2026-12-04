@@ -144,6 +144,7 @@ def test_alerts_go_to_telegram_and_the_lead_manager_inbox(tmp_path, monkeypatch)
     paths = EN.inbox_append(items)
     md = open(repo / paths[0], encoding="utf-8").read()
     assert paths[0].startswith("docs/inbox/") and "· шорт на взломах · СРОЧНО" in md and "CETUS" in md
+    assert EN.inbox_append(items) == [] and open(repo / paths[0], encoding="utf-8").read() == md   # retry after a landed push → no repeat
     EN.inbox_mark(items)
     assert EN.inbox_pending() == []
 

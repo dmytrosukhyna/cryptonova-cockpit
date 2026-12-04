@@ -315,6 +315,15 @@ def inbox_append(items: list) -> list[str]:
         p = os.path.join(REPO, rel)
         os.makedirs(os.path.dirname(p), exist_ok=True)
         block = f"\n## {k:%H:%M} Киев · {x.get('source') or 'система'} · {x.get('level') or 'СРОЧНО'}\n\n{str(x.get('text') or '').strip()}\n"
+        # 04.12 (researcher): 15:07 + 15:10 UTC wrote the same 6 blocks twice — a push that reported failure but landed, then the
+        # retry reset onto origin/main (already holding the blocks) and stage() appended them again. A block already in the file is
+        # skipped (its header carries the minute, so a real repeat later still goes in).
+        try:
+            with open(p, encoding="utf-8") as f:
+                if block in f.read():
+                    continue
+        except OSError:
+            pass
         try:
             with open(p, "a", encoding="utf-8") as f:
                 f.write(block)

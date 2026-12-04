@@ -36,7 +36,7 @@ DXY — максимум с апреля 2025, заявки на пособие 
 - [KuCoin, дневной обзор 4.12: квантовые страхи, DXY на максимуме с апреля 2025, перевод 1 600 старых BTC](https://www.kucoin.com/news/articles/crypto-daily-market-report-december-4-2026)
 - [Индексы США 3.12: S&P 500 +0.1%, Nasdaq +0.3%, Dow −0.2%](https://finance.yahoo.com/markets/world-indices/articles/major-us-stock-indexes-fared-212014343.html)
 
-## Проверка на истории (20.11, 21.11; перепроверки 26.11, 27.11 и 29.11) — ни одно правило не прошло
+## Проверка на истории (20.11, 21.11; перепроверки 26.11, 27.11, 29.11 и 04.12) — ни одно правило не прошло
 
 Полностью: [market_view_history.md](market_view_history.md), скрипт `scripts/research/market_view_history.py` (8 правил записаны до прогона 20.11; R9 добавлено 21.11, тестов стало 18).
 BTC/ETH 2023-01…2026-11 (data.binance.vision), сделка от закрытия дня на 24/72 ч, издержки 0.10% + фандинг, только независимые эпизоды,

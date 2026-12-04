@@ -160,8 +160,18 @@ def market_view_facts(out: str, now_ms: float | None = None) -> dict | None:
     keep = [sn for sn in sents if not re.search(r"склон|проверка на истории|ниже \$|выше \$|^дальше", sn, re.I)]
     return {"lean_24h": _lean(a.get("direction"), a.get("confidence")), "lean_72h": _lean(a.get("direction_72h"), a.get("confidence_72h")),
             "levels": levels[:3], "pro": _no_prob(pro) if pro else None, "against": _no_prob(against) if against else None,
-            "events": [str(e) for e in (mv.get("events_48h") or [])][:3], "summary": _no_prob(" ".join(keep))[:700],
+            "events": [_event_ru(e) for e in (mv.get("events_48h") or [])][:3], "summary": _no_prob(" ".join(keep))[:700],
             "updated": mv.get("updated")}
+
+
+def _event_ru(e) -> str:
+    """calendar item → «05.12 — Выходные…»; never a raw dict"""
+    if isinstance(e, dict):
+        t, ru = str(e.get("t") or ""), str(e.get("ru") or e.get("en") or "").strip()
+        m = re.match(r"\d{4}-(\d{2})-(\d{2})", t)
+        d = f"{m.group(2)}.{m.group(1)}" if m else t
+        return f"{d} — {ru}" if d and ru else (ru or d)
+    return str(e)
 
 
 def verdict_of(text: str) -> str:

@@ -378,9 +378,47 @@ def test_a_stopped_out_owner_long_always_gets_an_alert(monkeypatch):
     assert len([a for a in st["own"]["alerts"] if a["text"].startswith("Сделка системы ETH")]) == 1                # once
 
 
-def test_mix_1204_is_prepared_and_not_armed():
+def test_cn_system_1204_is_prepared_and_not_armed():
     import json
-    m = json.load(open("config/owner_overrides.json", encoding="utf-8"))["mix_1204"]
+    m = json.load(open("config/owner_overrides.json", encoding="utf-8"))["cn_system_1204"]
     assert m["armed"] is False and all(x["armed"] is False for x in m["sleeves"].values())
     assert m["global"]["max_total_risk_pct"] == 3 and m["global"]["weekly_loss_cap_usd"] == -300
     assert m["sleeves"]["levels"]["risk_pct_of_equity"] == 0.25 and m["sleeves"]["whales"]["max_open"] == 3 and m["sleeves"]["own"]["kill_usd"] == -100
+
+
+def test_be_floor_1204_keeps_the_runner_at_entry_plus_fees(monkeypatch):
+    """04.12 08:46 (owner «Да»): after target 1 the runner's stop is max(trail 1.5 ATR, entry + fees) — the tested d15 variant"""
+    fk, ctx = ctx_with(monkeypatch, 1, 1)
+    k = {"owner_entries_1203": {"on": True, "risk_pct": 0.005, "lev_max": 3, "tp_btc": 104000, "now": {"stops": {"BTC": 97000}}},
+         "be_floor_1204": {"armed": True, "approved": "owner 04.12 08:46 «Да»"}}
+    st, logs = {}, []
+    OE.step(ctx, FU, ap, st, k, 2000.0, NOW, F.nosleep, logs.append)
+    run = next(f for f in st["own"]["stages"]["now"]["fills"] if f["part"] == "остаток")
+    fk.pos["BTC-USDT-SWAP"] = run["filled"]
+    monkeypatch.setitem(F.PX, "BTC", 103000.0)
+    rows = [(NOW + i * 3_600_000, 1, 1, 1, 100400.0 + 20 * i) for i in range(20)]          # the trail (~99 300) is below entry
+    monkeypatch.setattr(OE, "_closed", lambda c, i, bar, n: [(t, o, c_ + 500, c_ - 500, c_) for t, o, h, l, c_ in rows])
+    ctx.forget("BTC-USDT-SWAP")
+    OE.step(ctx, FU, ap, st, k, 2000.0, NOW + 20 * 3_600_000, F.nosleep, logs.append)
+    r = st["own"]["runners"]["BTC"]
+    assert r["stop"] >= run["avg_px"] * (1 + OE.BE_FEE) - 1                                   # not below entry + fees
+    import json
+    ov = json.load(open("config/owner_overrides.json", encoding="utf-8"))
+    assert ov["be_floor_1204"]["armed"] is True and "08:46" in ov["be_floor_1204"]["approved"]
+
+
+def test_pre_nfp_below_entry_is_one_atr_under_the_price(monkeypatch):
+    """04.12 08:46 (owner «Да»): price under entry → stop = max(stop, price − 1 ATR 1h), not 0.5 % under the price"""
+    fk, ctx = ctx_with(monkeypatch, 1, 1)
+    _bars1h(monkeypatch, 99500.0)
+    st, logs = {}, []
+    OE.step(ctx, FU, ap, st, _k1204(), 10000.0, NOW + 60_000, F.nosleep, logs.append)
+    monkeypatch.setitem(F.PX, "BTC", 99000.0)                                                  # below the ~100 500 entry
+    OE.step(ctx, FU, ap, st, _k1204(), 10000.0, NOW + 15 * H_ + 60_000, F.nosleep, logs.append)
+    moved = {e["coin"]: e["stop"] for e in logs if e.get("ev") == "owner_pre_nfp_stop"}
+    from cnq.agents import reentry as RE
+    a = RE.atr(OE._closed(ctx, "BTC-USDT-SWAP", "1H", 30))
+    assert abs(moved["BTC"] - (99000.0 - a)) < 1.0 and moved["BTC"] < 99000.0 * 0.995
+    import json
+    k = json.load(open("config/owner_overrides.json", encoding="utf-8"))["owner_entries_1204"]["pre_nfp"]
+    assert k["t_utc"] == "2026-12-04T13:00:00Z" and "08:46" in k["approved"]

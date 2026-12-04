@@ -97,7 +97,7 @@ def _open(ctx, FU, ap, st, k, coin: str, stop: float, tp: float | None, bud: flo
 
 
 ALGO_TYPES = ("conditional", "oco", "move_order_stop", "trigger")
-OURS = ("cnqos", "cnqow", "cnqfs", "cnqhs", "cnqht")            # the owner entries' attached stops / targets and the desk stops (ours only)
+OURS = ("cnqos", "cnqow", "cnqfs", "cnqhs", "cnqht", "cnqcs", "cnqct")            # the owner entries' attached stops / targets and the desk stops (ours only)
 
 
 def _cur_lev(ctx, inst_id: str, long: bool = True) -> int | None:
@@ -141,21 +141,21 @@ def orphan_algos(ctx, inst_id: str, long: bool = True) -> tuple[list, list]:
     return mine, other
 
 
-def ensure_lev(ctx, FU, inst_id: str, lev: int, st: dict, now: int, log) -> int:
+def ensure_lev(ctx, FU, inst_id: str, lev: int, st: dict, now: int, log, long: bool = True) -> int:
     """the leverage for a new owner long → the leverage used (0 = do not open). Already at ≤ lev → no call at all. OKX 59668 (pending
     algo orders block a leverage change) → cancel ONLY our orphaned ones (no position behind them) and try once more; a non-ours or
     a live one is reported and the entry skipped rather than opened above the approved leverage."""
     own = st.setdefault("own", {})
-    cur = _cur_lev(ctx, inst_id)
+    cur = _cur_lev(ctx, inst_id, long)
     if cur is not None and cur == lev:
         return lev
     try:
-        FU.set_leverage(ctx, inst_id, lev, True)
+        FU.set_leverage(ctx, inst_id, lev, long)
         return lev
     except Exception as e:  # noqa: BLE001
         if "59668" not in str(e):
             raise
-    mine, other = orphan_algos(ctx, inst_id)
+    mine, other = orphan_algos(ctx, inst_id, long)
     if mine:
         try:
             ctx.post("/api/v5/trade/cancel-algos", [{"instId": inst_id, "algoId": a["algoId"]} for a in mine])
@@ -170,7 +170,7 @@ def ensure_lev(ctx, FU, inst_id: str, lev: int, st: dict, now: int, log) -> int:
                                          f"«сирот» (без позиции) {len(mine)}" + (f"; не тронуто чужих / живых {len(other)}: "
                                          + ", ".join(f"{a['type']} {a['cid'] or a['algoId']} sl {a['sl']} tp {a['tp']}" for a in other[:4]) if other else "")})
     try:
-        FU.set_leverage(ctx, inst_id, lev, True)
+        FU.set_leverage(ctx, inst_id, lev, long)
         return lev
     except Exception as e:  # noqa: BLE001
         if cur is not None and cur <= lev:
@@ -352,6 +352,9 @@ def runners(ctx, FU, ap, st: dict, k: dict, now: int, log, stage: str = "now", r
 
 
 def _cap(ov, k: dict, bud: float) -> dict:
+    bf = (ov or {}).get("be_floor_1204") or {}
+    if bf.get("armed") is True:                  # 04.12 08:46 (owner «Да»): after target 1 the runner's stop never below entry + fees
+        k = {**k, "be_floor": True}
     sz_ = (ov or {}).get("owner_sizing_1203") or {}
     if sz_.get("risk_pct_of_equity") and sz_.get("max_total_risk_pct"):     # bud is the whole equity here (risk_base)
         return {**k, "_cap_usd": bud * float(sz_["max_total_risk_pct"]) / 100}
@@ -627,7 +630,9 @@ def pre_nfp(ctx, FU, st: dict, S: dict, mult: float, now: int, log) -> list:
         a = RE.atr(_closed(ctx, inst_id, "1H", 30))
         last = float((ctx.ticker(inst_id) or {}).get("last") or 0) or float(p.get("markPx") or 0)
         cur = max(float((rs.get(coin) or {}).get("stop") or 0), max(float(f.get("stop") or 0) for f in fs))
-        new = max(cur, entry, last - mult * a if a else 0.0)
+        # 04.12 08:46 (owner «Да»): price below entry → one hourly ATR under the price (not at the entry); at / above entry → not below entry
+        soft = last - mult * a if a else 0.0
+        new = max(cur, soft) if last < entry else max(cur, entry, soft)
         capped = False
         if last and new >= last * 0.995:
             new, capped = last * 0.995, True

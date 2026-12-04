@@ -47,10 +47,10 @@ def test_copies_stay_paused_for_the_real_sleeve():
     from cnq.execution import owner_overrides as O
     import json
     ov = json.load(open("config/owner_overrides.json", encoding="utf-8"))
-    assert ov["fut_pause_1203"]["on"] is True and ov["owner_entries_1203"]["on"] is True
+    assert ov["fut_pause_1203"]["on"] is True and ov["owner_entries_1203"]["on"] is False       # 04.12 18:57: demo only
     oe = ov["owner_entries_1203"]
     assert oe["now"]["stops"] == {"BTC": 50700, "ETH": 1475, "SOL": 62.2} and oe["lev_max"] == 3 and oe["risk_pct"] == 0.005
-    assert ov["dca_real_1202"]["pause"] is False and ov["dca_real_1202"]["long_only"] is True
+    assert ov["dca_real_1202"]["no_new_buys"] is True and ov["dca_real_1202"]["long_only"] is True
     a = O.active(ov, 1_796_320_000_000, real=True)
     assert O.blocked(a, "ETH", "LONG", 1_796_320_000_000)
 
@@ -224,11 +224,11 @@ def test_1204_key_is_armed_with_the_owner_yes_and_guards_unchanged():
     import json
     ov = json.load(open("config/owner_overrides.json", encoding="utf-8"))
     k = ov["owner_entries_1204"]
-    assert k["armed"] is True and k["approved"] == "owner 03.12 22:37 «Да»" and k["condition"]["btc_close_above"] == 52900
+    assert k["armed"] is False and k["approved"] == "owner 03.12 22:37 «Да»" and k["condition"]["btc_close_above"] == 52900
     assert k["condition"]["last_1h_bar_utc"] == "2026-12-03T21:00:00Z" and k["expires_utc"] == "2026-12-03T22:15:00Z"
     assert k["lev_max"] == 3 and k["risk_pct"] == 0.005 and k["tp"]["BTC"] == 55000 and k["pre_nfp"]["t_utc"] == "2026-12-04T13:00:00Z"
-    assert ov["fut_pause_1203"]["on"] is True and ov["dca_real_1202"]["pause"] is False and ov["owner_sizing_1203"]["max_total_risk_pct"] == 3
-    assert OE.cfg1204(ov) and not OE.cfg1204({"owner_entries_1204": {**k, "armed": False}})
+    assert ov["fut_pause_1203"]["on"] is True and ov["dca_real_1202"]["no_new_buys"] is True and ov["owner_sizing_1203"]["max_total_risk_pct"] == 3
+    assert not OE.cfg1204(ov) and OE.cfg1204({"owner_entries_1204": {**k, "armed": True}})
 
 
 def test_1204_pre_nfp_tightens_every_open_stop(monkeypatch):
@@ -381,8 +381,8 @@ def test_a_stopped_out_owner_long_always_gets_an_alert(monkeypatch):
 def test_cn_system_1204_armed_with_the_owner_yes_and_its_limits():
     import json
     m = json.load(open("config/owner_overrides.json", encoding="utf-8"))["cn_system_1204"]
-    assert m["armed"] is True and m["approved"] == "owner 04.12 08:46 «Да»"
-    assert m["sleeves"]["dca"]["armed"] is True and m["sleeves"]["whales"]["armed"] is True
+    assert m["armed"] is False and m["approved"] == "owner 04.12 08:46 «Да»" and "18:57" in m["disarmed_ru"]   # 04.12: demo only
+    assert all(x["armed"] is False for x in m["sleeves"].values())
     assert m["sleeves"]["levels"]["armed"] is False and m["sleeves"]["own"]["armed"] is False and "−0,19R" in m["sleeves"]["levels"]["disarmed_ru"]
     assert m["global"]["max_total_risk_pct"] == 3 and m["global"]["weekly_loss_cap_usd"] == -300
     assert m["sleeves"]["levels"]["risk_pct_of_equity"] == 0.25 and m["sleeves"]["whales"]["max_open"] == 3 and m["sleeves"]["own"]["kill_usd"] == -100
@@ -406,7 +406,7 @@ def test_be_floor_1204_keeps_the_runner_at_entry_plus_fees(monkeypatch):
     assert r["stop"] >= run["avg_px"] * (1 + OE.BE_FEE) - 1                                   # not below entry + fees
     import json
     ov = json.load(open("config/owner_overrides.json", encoding="utf-8"))
-    assert ov["be_floor_1204"]["armed"] is True and "08:46" in ov["be_floor_1204"]["approved"]
+    assert "08:46" in ov["be_floor_1204"]["approved"]
 
 
 def test_pre_nfp_below_entry_is_one_atr_under_the_price(monkeypatch):

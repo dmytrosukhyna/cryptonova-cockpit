@@ -32,7 +32,7 @@ def test_real_version_is_off_until_armed():
     assert HS.step(ctx, FU, ap, {}, {"hack_short_1203": {"armed": False}}, 2000.0, T, F.nosleep, lambda e: None) is None
     import json
     ov = json.load(open("config/owner_overrides.json", encoding="utf-8"))
-    assert ov["hack_short_1203"]["armed"] is True                       # 03.12 17:43 (owner): «Включай»
+    assert ov["hack_short_1203"]["armed"] is False and "18:57" in ov["hack_short_1203"]["disarmed_ru"]   # 04.12: demo only
 
 
 def test_enforcement_shock_maps_to_the_exchange_token_and_dca_excludes_bnb():
@@ -63,7 +63,8 @@ def test_armed_real_hack_short_dry_run_on_cetus(tmp_path):
     cl = ap.connect(env, fk, {}, F.nosleep)
     ctx = FU.Ctx(cl, cl.config(), env)
     ov = json.load(open("config/owner_overrides.json", encoding="utf-8"))
-    assert ov["hack_short_1203"]["armed"] is True and "включай" in ov["hack_short_1203"]["reason"]
+    assert "включай" in ov["hack_short_1203"]["reason"] and ov["hack_short_1203"]["armed"] is False      # 04.12 18:57: real trading stopped
+    ov = {**ov, "hack_short_1203": {**ov["hack_short_1203"], "armed": True}}                            # the dry run of the armed path
     st, logs = {}, []
     out = HS.step(ctx, FU, ap, st, ov, 2000.0, T, F.nosleep, logs.append, env, protos={"cetus": ("CETUS", ["sui"])})
     ent = [o for o in fk.orders if o.get("attachAlgoOrds")]

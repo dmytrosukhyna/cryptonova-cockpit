@@ -64,7 +64,7 @@ from . import myspot_watch as ms
 PATH = "web/public_real.json"
 KEYS = ("exchange", "since", "start_usd", "equity_usd", "pnl_usd", "pnl_pct", "today_usd", "today_pct", "spot", "usdt_pct", "usdt_usd",
         "alloc", "futures", "closed_n", "curve", "asof", "stale", "copiers", "copy_url", "spot_pnl_usd", "fut_pnl_usd", "closed", "fut_curve",
-        "actions", "flows", "copy_skips", "spot_stops", "spot_orders", "label_ru", "start_label_ru", "fut_realized_usd")
+        "actions", "flows", "copy_skips", "spot_stops", "spot_orders", "label_ru", "start_label_ru", "fut_realized_usd", "stopped_ru")
 # 06.11 (owner: «счёт не копирует новые позиции китов»): why the futures sleeve did NOT open a desk trade — the latest reason per
 # trade, last COPY_SKIPS_MAX, from okx_futures state «copy_skips» (desk trade id = «sig», OKX instrument, plain Russian reason)
 COPY_SKIPS_MAX = 30
@@ -374,6 +374,18 @@ def running(lease: dict | None) -> bool:
     return bool(lease) and not lease.get("error") and bool(lease.get("holder")) and not lease.get("stop")
 
 
+def stopped_ru(ov: dict | None = None) -> str | None:
+    """04.12 18:57 (owner: «продолжать… только на демо счете»): the real account's card says the trading stopped — never a fake curve"""
+    try:
+        if ov is None:
+            from . import owner_overrides as O
+            ov = O.load()
+        k = (ov or {}).get("real_stop_1204") or {}
+        return str(k.get("label_ru") or "торговля остановлена 04.12") if k.get("on") else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def writer(env=None) -> bool:
     """22.10: exactly one writer of web/public_real.json — the machine the autopilot runs on (the lease's «node»): the Mac mirror
     while it is «mac», the server's autopilot service while it is «server». Unknown (no token, unreadable lease) → nobody."""
@@ -448,7 +460,8 @@ def build(s: dict, st: dict, now: int, closed_n: int | None = None, fut_realized
             # 21.11 (fix): OKX's realized P/L of the swaps CLOSED since «since» only — the closed-trade total; fut_pnl_usd also holds
             # the open positions' P/L after the restart (their P/L before it, upl0, is taken off) and is not a closed total
             "fut_realized_usd": _r(fut_realized),
-            "start_label_ru": ("стартовый капитал ≈ $" + f"{round(s0, -3):,.0f}".replace(",", " ")) if rs else None}
+            "start_label_ru": ("стартовый капитал ≈ $" + f"{round(s0, -3):,.0f}".replace(",", " ")) if rs else None,
+            "stopped_ru": stopped_ru()}
 
 
 def spot_orders(env=None) -> dict | None:
@@ -560,6 +573,8 @@ def clean(doc: dict) -> dict:
     out["label_ru"] = lb if isinstance(lb, str) and 0 < len(lb) <= 80 and "\n" not in lb else None
     sl = doc.get("start_label_ru")
     out["start_label_ru"] = sl if isinstance(sl, str) and 0 < len(sl) <= 60 and "\n" not in sl else None
+    sr = doc.get("stopped_ru")
+    out["stopped_ru"] = sr if isinstance(sr, str) and 0 < len(sr) <= 60 and "\n" not in sr else None
     fr = doc.get("fut_realized_usd")
     out["fut_realized_usd"] = fr if isinstance(fr, (int, float)) and not isinstance(fr, bool) else None
     out["copiers"] = int(doc["copiers"]) if isinstance(doc.get("copiers"), (int, float)) else None

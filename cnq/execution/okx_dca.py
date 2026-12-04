@@ -494,7 +494,7 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
         elif p["sz"] < float(b.get("sz") or 0) - 1e-12:
             b["sz"] = p["sz"]                         # the take profit partly filled — the rest stays on its order
         b["upl"] = p["upl"]
-        if not b.get("ladder_ok", True) and inst and not (st.get("guard") and b["side"] == "L"):   # rebuild once, never duplicated
+        if not b.get("ladder_ok", True) and inst and not (st.get("guard") and (b["side"] == "L" or st["guard"].get("all"))):   # rebuild once
             try:
                 _cancel_all(ctx, b)
                 long = b["side"] == "L"
@@ -543,10 +543,12 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
         gd = NSG.guard(env, ov, now)
     except Exception:  # noqa: BLE001
         gd = None
+    if k_.get("no_new_buys"):                          # 04.12 18:57 (owner: «продолжать… только на демо счете»): no new bots, no safety
+        gd = {"why": str(k_.get("no_new_buys_ru") or "торговля остановлена владельцем"), "until": 10 ** 15, "all": True}  # orders; TPs stay
     st["guard"] = gd
     if gd:
         for inst_id, b in st["bots"].items():
-            if b["side"] == "L" and b.get("so_ids"):
+            if (b["side"] == "L" or gd.get("all")) and b.get("so_ids"):
                 for oid in b["so_ids"]:
                     _cancel(ctx, inst_id, oid)
                 b["so_ids"], b["ladder_ok"] = [], False        # rebuilt (unfilled levels only) once the guard ends
@@ -621,13 +623,13 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
 
     # 3. new bots at a new closed 15m bar
     bar_t = now // BAR * BAR - BAR
-    paused = bool(k_.get("pause"))
+    paused = bool(k_.get("pause")) or bool(k_.get("no_new_buys"))
     long_only = bool(k_.get("long_only"))             # 03.12 16:55 (owner): the pilot restarts long-only
     if paused:                                        # 03.12 16:42 (owner): the staged re-entry's stage 2 lifts the pause, long-only
         try:
             from . import okx_owner_entry as OE
             oe = OE.cfg(ov) or {}
-            if (oe.get("stage2") or {}).get("dca_resume_long_only") and OE.resumed_dca(env):
+            if (oe.get("stage2") or {}).get("dca_resume_long_only") and OE.resumed_dca(env) and not k_.get("no_new_buys"):
                 paused, long_only = False, True
         except Exception:  # noqa: BLE001
             pass

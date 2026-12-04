@@ -22,7 +22,7 @@ def test_virtual_seed_mark_and_badge(tmp_path):
     v = V.mark(v, {"BTC-USDT": 50000.0, "ZEC-USDT": 800.0, "XRP-USDT-SWAP": 2.03}, 5050.0, NOW + 1_800_000)
     assert not v["dca_open"] and v["dca_realized"] > 0                                          # the TP traded → closed there
     d = V.public_doc(v)
-    assert d["is_demo"] is True and "виртуальный счёт с 04.12" in d["badge"] and "демо" in d["badge"] and d["name"] == "CRYPTO NOVA AI"
+    assert d["is_demo"] is True and "виртуальный счёт с 04.12" in d["badge"] and "демо" in d["badge"] and d["name"] == "CRYPTO NOVA AI · демо"
     assert "avg_px" not in json.dumps(d) and "qty" not in json.dumps(d)                          # no cost basis or quantities in public
 
 
@@ -53,10 +53,11 @@ def test_snapshot_is_read_only_and_once(tmp_path):
     assert "средняя 60000" in a["text"] and "средняя" not in a["inbox_text"] and "Открытых фьючерсов (DCA-ботов) нет" in a["text"]
 
 
-def test_real_card_says_stopped_and_keys_off():
+def test_real_card_stays_real_and_new_entries_stay_off():
     from cnq.execution import public_real as PR
     ov = json.load(open("config/owner_overrides.json", encoding="utf-8"))
-    assert PR.stopped_ru(ov) == "торговля остановлена 04.12"
-    assert ov["dca_real_1202"]["no_new_buys"] is True and ov["cn_system_1204"]["armed"] is False and ov["hack_short_1203"]["armed"] is False
+    assert PR.stopped_ru(ov) is None and "19:27" in ov["real_stop_1204"]["changed_ru"]          # 04.12 19:27: no «stopped» card
+    assert PR.stopped_ru({"real_stop_1204": {"on": True}}) == "торговля остановлена 04.12"
+    assert ov["dca_real_1202"]["no_new_buys"] is True and "19:27" in ov["dca_real_1202"]["no_new_buys_ru"] and ov["cn_system_1204"]["armed"] is False and ov["hack_short_1203"]["armed"] is False
     assert ov["spot_protect_1203"]["on"] is True and ov["zec_spot_1203"]["on"] is True                    # the spot stops stay
     assert ov["fut_pause_1203"]["on"] is True

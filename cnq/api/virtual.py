@@ -20,7 +20,7 @@ import time
 EVERY_S = 900
 PUB_MS = 30 * 60_000
 BADGE = "демо · виртуальный счёт с 04.12"
-NAME = "CRYPTO NOVA AI"
+NAME = "CRYPTO NOVA AI · демо"   # 04.12 19:27: a separate demo desk; the real account stays real
 FEE = 0.0005
 
 
@@ -85,7 +85,7 @@ def public_doc(v: dict) -> dict:
     return {"name": NAME, "badge": BADGE, "is_demo": True, "since": v["since"], "start_usd": v.get("start_usd"), "equity_usd": eq,
             "pnl_usd": round(eq - (v.get("start_usd") or eq), 2), "parts": v.get("parts"), "curve": v["curve"][-1000:], "asof": v.get("asof"),
             "spot_coins": [s["sym"] for s in spot], "history_real": {"note_ru": "до 04.12 — реальный счёт (история)", **v["history"]},
-            "note_ru": "Виртуальный счёт: те же стратегии на живых ценах с комиссиями, без реальных сделок. Реальная торговля остановлена 04.12."}
+            "note_ru": "Демо-счёт: те же стратегии на живых ценах с комиссиями, без реальных сделок. Здесь стратегии доказываются, прежде чем вернуться к реальным деньгам."}
 
 
 class Virtual:

@@ -249,6 +249,22 @@ def step_now(ctx, FU, ap, st: dict, k: dict, bud: float, now: int, sleep, log) -
 BE_FEE = 0.0012          # break-even + the round-trip fees and slippage
 
 
+def _close_result(ctx, inst_id: str, since: int) -> dict | None:
+    """OKX positions-history: the latest long of this instrument closed after `since` → {px, pnl, t}"""
+    try:
+        rows = ctx.get("/api/v5/account/positions-history", {"instType": "SWAP", "instId": inst_id, "limit": "10"}) or []
+    except Exception:  # noqa: BLE001
+        return None
+    rows = [r for r in rows if int(r.get("uTime") or 0) >= since and str(r.get("direction") or r.get("posSide") or "long") in ("long", "net")]
+    if not rows:
+        return None
+    r = max(rows, key=lambda x: int(x.get("uTime") or 0))
+    try:
+        return {"px": float(r.get("closeAvgPx")), "pnl": float(r.get("realizedPnl") or r.get("pnl") or 0), "t": int(r.get("uTime"))}
+    except (TypeError, ValueError):
+        return None
+
+
 def runners(ctx, FU, ap, st: dict, k: dict, now: int, log, stage: str = "now", rkey: str = "runners") -> list:
     """03.12 (owner's 16:55 plan «then trail»): once a coin's target half has closed, its runner's stop → max(break-even + fees,
     the highest 1h close since entry − atr_mult × the 1h ATR), never lower than before; amended on OKX (ensure_stop)"""
@@ -269,10 +285,26 @@ def runners(ctx, FU, ap, st: dict, k: dict, now: int, log, stage: str = "now", r
         inst_id = f"{coin}-USDT-SWAP"
         p = pos.get(inst_id)
         if not p or not p.get("long"):
+            # 04.12 (ETH 1204 stopped out at 07:55 with no alert): the alert went out only for a coin already trailing; now every coin of
+            # the stage whose position is gone gets one — with OKX's own close price and result when the history has it
+            done = own.setdefault(f"closed_{stage}", {})
+            if coin not in done and not (coin in rs and rs[coin].get("closed")):
+                done[coin] = now
+                res = _close_result(ctx, inst_id, min(int(f.get("t") or 0) for f in fs))
+                stop_ = (rs.get(coin) or {}).get("stop") or fs[0].get("stop")
+                what = "остаток закрыт" if (rs.get(coin) or {}).get("t") else "позиция закрыта целиком"
+                if res:
+                    txt = f"Лонг {coin}: {what} на OKX по {res['px']:g} (стоп был {stop_:g}), итог {res['pnl']:+.2f} $"
+                else:
+                    est = sum(f["filled"] * float((ctx.inst(inst_id) or {}).get("ctVal") or 1) * (float(stop_) - f["avg_px"]) for f in fs)
+                    txt = f"Лонг {coin}: {what} на OKX (стоп {stop_:g}), итог ≈ {est:+.2f} $ по стопу"
+                own.setdefault("alerts", []).append({"t": now, "text": txt})
+                log({"ev": "owner_position_gone", "coin": coin, "stage": stage, **(res or {})})
             if coin in rs and not rs[coin].get("closed"):
                 rs[coin]["closed"] = now
-                what = "остаток закрыт" if rs[coin].get("t") else "позиция закрыта целиком"
-                own.setdefault("alerts", []).append({"t": now, "text": f"Лонг {coin}: {what} на OKX (стоп {rs[coin].get('stop')})"})
+                if own.get(f"closed_{stage}", {}).get(coin) != now:
+                    what = "остаток закрыт" if rs[coin].get("t") else "позиция закрыта целиком"
+                    own.setdefault("alerts", []).append({"t": now, "text": f"Лонг {coin}: {what} на OKX (стоп {rs[coin].get('stop')})"})
             continue
         # 04.12: a full stop before the target half closed left no runner state → no alert (ETH 07:54, BTC 09:50 Kyiv);
         # remember every open coin, so its close is always reported once

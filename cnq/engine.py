@@ -299,6 +299,7 @@ def inbox_pending() -> list:
                 except ValueError:
                     continue
                 if x.get("id") and x["id"] not in done:
+                    done.add(x["id"])                    # 04.12: the same id twice in the queue (two ticks) → one block
                     out.append(x)
     except OSError:
         pass

@@ -465,37 +465,40 @@ class Velocity:
                 if fc["sanity"]:                       # 03.12 (coordinator): an insane forecast never reaches the inbox
                     raise ValueError("forecast sanity: " + "; ".join(fc["sanity"])[:120])
                 day = time.strftime("%Y-%m-%d", time.gmtime(now / 1000 + 2 * 3600))
-                lean_prev = st.get("forecast_lean")
-                st["forecast_lean"] = fc["lean"]
+                q = os.path.join(os.path.dirname(self.dir), "inbox_queue.jsonl")
+                posts = []
                 if st.get("forecast_ver") != FC.VERSION:       # the forecast logic changed → one recomputed block
-                    q = os.path.join(os.path.dirname(self.dir), "inbox_queue.jsonl")
-                    with open(q, "a", encoding="utf-8") as f:
-                        f.write(json.dumps({"id": f"forecast-ver:{FC.VERSION}", "t": now, "source": "прогноз пересчитан", "level": "обычно",
-                                            "text": fc["text_ru"]}, ensure_ascii=False) + "\n")
+                    posts.append({"id": f"forecast-ver:{FC.VERSION}", "source": "прогноз пересчитан", "text": fc["text_ru"]})
                     st["forecast_ver"] = FC.VERSION
-                if lean_prev and lean_prev != fc["lean"]:      # 03.12: a changed lean is news for the lead manager
-                    q = os.path.join(os.path.dirname(self.dir), "inbox_queue.jsonl")
-                    with open(q, "a", encoding="utf-8") as f:
-                        f.write(json.dumps({"id": f"forecast-change:{now}", "t": now, "source": "прогноз изменился", "level": "обычно",
-                                            "text": f"Сторона сменилась: {lean_prev} → {fc['lean']}. " + fc["text_ru"]}, ensure_ascii=False) + "\n")
-                if time.gmtime(now / 1000 + 2 * 3600).tm_hour >= 7 and (st.get("forecast_inbox") or "") != day:
-                    q = os.path.join(os.path.dirname(self.dir), "inbox_queue.jsonl")
-                    with open(q, "a", encoding="utf-8") as f:
-                        f.write(json.dumps({"id": f"forecast:{day}", "t": now, "source": "прогноз дня", "level": "обычно", "text": fc["text_ru"]},
-                                           ensure_ascii=False) + "\n")
+                # 04.12: hysteresis — the reported side changes only past ±0.3 held for 2 runs (no bear ↔ neutral flapping)
+                lean_prev = st.get("forecast_lean")
+                side, st["forecast_pending"], changed = FC.stable_side(lean_prev, st.get("forecast_pending"), float(fc.get("score") or 0))
+                st["forecast_lean"] = side
+                change = f"Сторона сменилась: {lean_prev} → {side}. " if changed else ""
+                daily = time.gmtime(now / 1000 + 2 * 3600).tm_hour >= 7 and (st.get("forecast_inbox") or "") != day
+                if daily:                                      # the daily block carries the change line too — never two identical blocks
+                    posts.append({"id": f"forecast:{day}", "source": "прогноз дня", "text": change + fc["text_ru"]})
                     st["forecast_inbox"] = day
+                elif changed:
+                    posts.append({"id": f"forecast-change:{lean_prev}>{side}:{now // 900_000}", "source": "прогноз изменился",
+                                  "text": change + fc["text_ru"]})
+                import hashlib
+                for x in posts:
+                    h = hashlib.sha1(x["text"].encode()).hexdigest()[:12]
+                    if x["source"] != "прогноз дня" and h == st.get("forecast_last_h"):
+                        continue                                 # the same text as the last block → not again
+                    st["forecast_last_h"] = h
+                    with open(q, "a", encoding="utf-8") as f:
+                        f.write(json.dumps({**x, "t": now, "level": "обычно"}, ensure_ascii=False) + "\n")
             except Exception as e:  # noqa: BLE001
                 self.criteria_err = f"forecast {type(e).__name__}: {str(e)[:60]}"
-            fi, fl, fv = st.get("forecast_inbox"), st.get("forecast_lean"), st.get("forecast_ver")
+            keep = {k: st.get(k) for k in ("forecast_inbox", "forecast_lean", "forecast_ver", "forecast_pending", "forecast_last_h")}
             with self.lock:
                 st = self._load()
                 st["criteria"] = {"t": now, "score": b["score"]}
-                if fi:
-                    st["forecast_inbox"] = fi
-                if fl:
-                    st["forecast_lean"] = fl
-                if fv:
-                    st["forecast_ver"] = fv
+                for k_, v_ in keep.items():
+                    if v_ is not None or k_ == "forecast_pending":
+                        st[k_] = v_
                 self._save("state.json", st)
             self.criteria_err = None
             return b

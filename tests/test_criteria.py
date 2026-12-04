@@ -118,3 +118,50 @@ def test_the_24h_range_fills_in_when_the_pivots_are_far():
     rows = [[T + i * 4 * H, p, p * 1.003, p * 0.997, p] for i, p in enumerate(down)]
     fc = FC.build(CS.evaluate({}, T), T, 53000, {"low": 50810, "high": 55030}, [], {}, None, rows, None)
     assert [x["name"] for x in fc["resistance"]] == ["максимум 24 ч"] and fc["support"] and FC.sanity(fc) == []
+
+
+def test_forecast_side_hysteresis():
+    """04.12 (coordinator): bear ↔ neutral flapped 6+ times overnight — the side changes only past ±0.3 held for 2 runs"""
+    from cnq.agents import forecast as FC
+    side, pend = "bear", None
+    seq = [-0.37, 0.08, -0.62, 0.08, -0.37, 0.05, -1.8]          # the overnight scores: one-run blips → no change
+    changes = 0
+    for sc in seq:
+        side, pend, ch = FC.stable_side(side, pend, sc)
+        changes += ch
+    assert changes == 0 and side == "bear"
+    side, pend, ch = FC.stable_side("bear", None, -0.2)           # −0.2 is inside ±0.3 → neutral candidate, run 1
+    assert side == "bear" and not ch and pend == {"side": "neutral", "n": 1}
+    side, pend, ch = FC.stable_side(side, pend, 0.1)              # run 2 → changes
+    assert side == "neutral" and ch and pend is None
+    side, pend, ch = FC.stable_side("neutral", None, 0.29)        # not past +0.3 → stays
+    assert side == "neutral" and not ch
+
+
+def test_forecast_inbox_once_no_duplicates(tmp_path, monkeypatch):
+    """the change block and the daily block are never two identical blocks; the same text is not queued twice"""
+    import json, time
+    from cnq.api import velocity as V
+    vw = V.Velocity(str(tmp_path / "velocity"))
+    q = tmp_path / "inbox_queue.jsonl"
+    scores = iter([-0.5, 0.1, 0.1, 0.1, 0.1])
+    from cnq.agents import criteria_scorer as CS
+    real = CS.evaluate
+
+    def ev(I, now, *a):
+        b = real(I, now, *a)
+        if not a:
+            b["score"] = next(scores)
+        return b
+    monkeypatch.setattr(CS, "evaluate", ev)
+    from cnq.agents import forecast as FC
+    monkeypatch.setattr(FC, "sanity", lambda fc: [])
+    base = 1_796_360_000_000 - 1_796_360_000_000 % 86_400_000 + 3 * 3_600_000      # 05:00 Kyiv: before the daily block
+    for i in range(4):
+        vw.tick_criteria(now=base + i * 900_000)
+    lines = [json.loads(x) for x in open(q, encoding="utf-8")] if q.exists() else []
+    ch = [x for x in lines if x["source"] == "прогноз изменился"]
+    assert len(ch) == 1 and len({x["id"] for x in lines}) == len(lines)
+    vw.tick_criteria(now=base + 3 * 3_600_000)                     # 08:00 Kyiv: the daily block, no second change block
+    lines = [json.loads(x) for x in open(q, encoding="utf-8")]
+    assert [x["source"] for x in lines].count("прогноз дня") == 1 and len([x for x in lines if x["source"] == "прогноз изменился"]) == 1

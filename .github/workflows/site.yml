@@ -327,6 +327,10 @@ jobs:
         continue-on-error: true
         timeout-minutes: 1
         run: python scripts/ci_seal.py
+      - name: Public candles again, right before the commit (04.12 — the first pass runs ~8 min before the commit; sessions saw 15–25 min old prices)
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python scripts/ci_candles.py web/candles.json
       - name: Commit refreshed data (state also survives in the cache)
         continue-on-error: true
         run: |

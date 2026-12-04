@@ -87,6 +87,20 @@ BULL_WORDS = ("рост", "отскок", "успокоен", "минимум в
 BEAR_WORDS = ("падени", "сброс", "медвеж", "пик ниже", "ниже минимума", "отток", "взлом", "уязвим", "предупрежд")
 
 
+def stable_side(prev: str | None, pending: dict | None, score: float, thr: float = 0.3, need: int = 2) -> tuple:
+    """04.12 (coordinator: bear ↔ neutral 6+ times a night): the side the inbox reports changes only when the score is past ±thr
+    (bear ≤ −thr, bull ≥ +thr, neutral in between) for `need` runs in a row → (side, pending, changed)"""
+    raw = "bear" if score <= -thr else "bull" if score >= thr else "neutral"
+    if prev is None:
+        return raw, None, False
+    if raw == prev:
+        return prev, None, False
+    n = int(pending["n"]) + 1 if pending and pending.get("side") == raw else 1
+    if n >= need:
+        return raw, None, True
+    return prev, {"side": raw, "n": n}, False
+
+
 def sanity(fc: dict) -> list:
     """03.12 (coordinator): a forecast goes to the inbox only if its drivers read the way they vote and its levels are near the price"""
     bad = []

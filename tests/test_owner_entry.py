@@ -352,3 +352,27 @@ def test_a_full_stop_before_the_target_half_is_reported_once(monkeypatch):
     OE.step(ctx, FU, ap, st, k, 2000.0, NOW + 180_000, F.nosleep, logs.append)
     al = [a for a in st["own"].get("alerts") or [] if "закрыт" in a["text"]]
     assert len(al) == 1 and "целиком" in al[0]["text"]
+
+
+def test_a_stopped_out_owner_long_always_gets_an_alert(monkeypatch):
+    """04.12 07:55 Kyiv: ETH (1204) hit its exchange stop before its target half — no runner record, so no alert went out"""
+    fk, ctx = ctx_with(monkeypatch, 1, 1)
+    _bars1h(monkeypatch, 99500.0)
+    st = {}
+    OE.step(ctx, FU, ap, st, _k1204(), 10000.0, NOW + 60_000, F.nosleep, lambda *_: None)
+    pos = ctx.positions(fresh=True)
+    gone = {k: v for k, v in pos.items() if k != "ETH-USDT-SWAP"}
+    monkeypatch.setattr(ctx, "positions", lambda fresh=False: gone)
+    real_get = ctx.get
+
+    def get(path, params=None, **kw):
+        if path.endswith("positions-history"):
+            return [{"instId": "ETH-USDT-SWAP", "direction": "long", "closeAvgPx": "2900.1", "realizedPnl": "-48.6", "uTime": str(NOW + 3_600_000)}]
+        return real_get(path, params, **kw)
+    monkeypatch.setattr(ctx, "get", get)
+    logs = []
+    OE.step(ctx, FU, ap, st, _k1204(), 10000.0, NOW + 2 * 3_600_000, F.nosleep, logs.append)
+    eth = [a["text"] for a in st["own"]["alerts"] if a["text"].startswith("Лонг ETH")]
+    assert eth == ["Лонг ETH: позиция закрыта целиком на OKX по 2900.1 (стоп был " + f"{[f for f in st['own']['stages']['1204']['fills'] if f['coin'] == 'ETH'][0]['stop']:g}" + "), итог -48.60 $"]
+    OE.step(ctx, FU, ap, st, _k1204(), 10000.0, NOW + 3 * 3_600_000, F.nosleep, logs.append)
+    assert len([a for a in st["own"]["alerts"] if a["text"].startswith("Лонг ETH")]) == 1                # once

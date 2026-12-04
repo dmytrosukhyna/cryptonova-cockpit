@@ -1,0 +1,21 @@
+name: research-exit-ladder
+# 04.12 (owner 15:08 «сделай как лучше всего»): exit design — half + trail (now) vs the owner's take ladder (scripts/research/exit_ladder.py)
+on:
+  workflow_dispatch:
+    inputs:
+      data_run: { description: "research-dca-lab run id holding the lab-data artifact", required: true, default: "46863333226" }
+permissions:
+  contents: read
+  actions: read
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q numpy
+      - uses: actions/download-artifact@v4
+        with: { name: lab-data, run-id: "${{ inputs.data_run }}", github-token: "${{ github.token }}" }
+      - run: python -W ignore scripts/research/exit_ladder.py lab.npz exit_ladder.json

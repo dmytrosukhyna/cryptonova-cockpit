@@ -425,58 +425,80 @@ def test_pre_nfp_below_entry_is_one_atr_under_the_price(monkeypatch):
 
 
 def _kreb(**kw):
-    return {"rebound_1204": {"armed": True, "from_utc": _iso(NOW - 8 * H_), "expires_utc": _iso(NOW + 48 * H_), "level": 99000.0, "retest_tol_pct": 0.3,
-                             "cancel_below": 95000.0, "coins": ["ETH", "SOL", "BTC"], "max_coins": 2, "risk_pct": 0.005, "lev_max": 3, "max_stop_pct": 6,
-                             "be_floor": True, **kw}, "owner_sizing_1203": {"risk_pct_of_equity": 0.5, "max_total_risk_pct": 3}}
+    return {"rebound_1204": {"armed": True, "event_end_utc": _iso(NOW - 20 * H_), "not_before_utc": _iso(NOW - H_), "expires_utc": _iso(NOW + 48 * H_),
+                             "cancel_below": 50000.0, "coins": ["ETH", "SOL", "BTC"], "max_coins": 2, "risk_pct": 0.005, "lev_max": 3,
+                             "max_stop_pct": 6, "be_floor": True, **kw}, "owner_sizing_1203": {"risk_pct_of_equity": 0.5, "max_total_risk_pct": 3}}
 
 
-def _reb_bars(monkeypatch, btc4h_close, retest=True, btc1h_min=None):
-    t4 = NOW - 8 * H_                                                     # the reclaim 4h bar: NOW−8h … NOW−4h
+def _reb_rows(p, t_end, retest=True):
+    """before the event flat; after it: a drop to the low, a bounce ≥ 1.5 ATR, then the last bar tests the low and closes green above"""
+    rows = [(t_end - (30 - i) * H_, p, p * 1.003, p * 0.997, p) for i in range(30)]
+    seq = [0.97, 0.95, 0.93, 0.925, 0.94, 0.96, 0.975, 0.98, 0.97, 0.955, 0.94, 0.932]
+    for j, c in enumerate(seq):
+        o = (seq[j - 1] if j else 1.0) * p
+        rows.append((t_end + j * H_, o, max(o, c * p) * 1.002, min(o, c * p) * 0.998, c * p))
+    t = t_end + len(seq) * H_
+    rows.append((t, 0.932 * p, 0.939 * p, 0.926 * p, 0.936 * p) if retest else (t, 0.932 * p, 0.95 * p, 0.93 * p, 0.948 * p))
+    return rows
+
+
+def _reb_ctx(monkeypatch, funding, btc_close=None, retest=True):
+    t_end = NOW - 20 * H_
     def closed(ctx, inst, bar, n):
         coin = inst.split("-")[0]
-        p = {"BTC": 99000.0, "ETH": 3000.0, "SOL": 200.0}.get(coin, F.PX.get(coin, 1.0))
-        if bar == "4H":
-            return [(t4 - 4 * H_, 1, 1, 1, p * 0.99), (t4, 1, 1, 1, btc4h_close)] if coin == "BTC" else []
-        rows = [(NOW - (30 - i) * H_, p, p * 1.004, p * 0.98 if i == 20 else p * 0.996, p * 1.002) for i in range(30)]
-        if btc1h_min and coin == "BTC":
-            rows[-2] = (rows[-2][0], p, p, btc1h_min - 1, btc1h_min - 1)
-        if retest:
-            last = rows[-1]
-            rows[-1] = (last[0], p, p * 1.005, p * 0.999, p * 1.004)
+        p = {"BTC": 100000.0, "ETH": 3000.0, "SOL": 200.0}[coin]
+        rows = _reb_rows(p, t_end, retest)
+        if coin == "BTC" and btc_close:
+            rows[-1] = rows[-1][:4] + (btc_close,)
         return rows
     monkeypatch.setattr(OE, "_closed", closed)
+    monkeypatch.setattr(OE, "_funding", lambda ctx, inst: funding.get(inst.split("-")[0]))
+    for c, p in (("ETH", 3000.0), ("SOL", 200.0), ("BTC", 100000.0)):
+        monkeypatch.setitem(F.PX, c, p * 0.937)
 
 
-def test_rebound_waits_for_the_4h_reclaim_then_enters_two_coins_once(monkeypatch):
+def test_rebound_setup1_enters_two_coins_with_negative_funding_once(monkeypatch):
     fk, ctx = ctx_with(monkeypatch, 1, 1)
-    _reb_bars(monkeypatch, 98900.0)
-    st = {}
-    r = OE.step(ctx, FU, ap, st, _kreb(), 10000.0, NOW, F.nosleep, lambda *_: None)
-    assert not [o for o in fk.orders if o.get("attachAlgoOrds")] and "ждём закрытия 4ч" in r["1204"]["rebound"]["why"]
-    _reb_bars(monkeypatch, 99300.0)
-    OE.step(ctx, FU, ap, st, _kreb(), 10000.0, NOW + 60_000, F.nosleep, lambda *_: None)
-    ent = [o for o in fk.orders if o.get("attachAlgoOrds")]
-    assert {o["instId"] for o in ent} == {"ETH-USDT-SWAP", "SOL-USDT-SWAP"} and len(ent) == 4                # ≤ 2 coins, two halves each
-    S = st["own"]["stages"]["rebound"]
-    assert S.get("done") and all(f["stop"] < {"ETH": 3000 * 0.996, "SOL": 200 * 0.996}[f["coin"]] for f in S["fills"] if f.get("filled"))   # under the window low
-    for c in ("ETH", "SOL"):
-        assert sum(f.get("risk_usd", 0) for f in S["fills"] if f["coin"] == c) <= 50 * 1.03
-    n = len(fk.orders)
-    OE.step(ctx, FU, ap, st, _kreb(), 10000.0, NOW + 120_000, F.nosleep, lambda *_: None)
-    assert len([o for o in fk.orders[n:] if o.get("attachAlgoOrds")]) == 0
-    assert any(a["text"].startswith("Сделки системы — отскок: лонг ETH") for a in st["own"]["alerts"])
-
-
-def test_rebound_cancelled_by_an_hourly_close_below_the_low(monkeypatch):
-    fk, ctx = ctx_with(monkeypatch, 1, 1)
-    _reb_bars(monkeypatch, 99300.0, btc1h_min=95000.0)
+    _reb_ctx(monkeypatch, {"ETH": -0.0001, "SOL": 0.0002, "BTC": -0.0001})
     st = {}
     OE.step(ctx, FU, ap, st, _kreb(), 10000.0, NOW, F.nosleep, lambda *_: None)
-    assert not fk.orders and st["own"]["stages"]["rebound"]["done"] and "Отскок отменён" in st["own"]["alerts"][-1]["text"]
+    ent = [o for o in fk.orders if o.get("attachAlgoOrds")]
+    assert {o["instId"] for o in ent} == {"ETH-USDT-SWAP", "BTC-USDT-SWAP"} and len(ent) == 4      # SOL: funding positive → no
+    S = st["own"]["stages"]["rebound"]
+    for c, p in (("ETH", 3000.0), ("BTC", 100000.0)):
+        fs = [f for f in S["fills"] if f["coin"] == c and f.get("filled")]
+        assert all(f["stop"] < p * 0.925 for f in fs) and sum(f["risk_usd"] for f in fs) <= 50 * 1.03
+        assert next(f for f in fs if f["part"] == "цель")["tp"] > fs[0]["avg_px"]
+    assert S.get("done") and any("отскок (второй тест минимума" in a["text"] for a in st["own"]["alerts"])
+    n = len(fk.orders)
+    OE.step(ctx, FU, ap, st, _kreb(), 10000.0, NOW + 60_000, F.nosleep, lambda *_: None)
+    assert len([o for o in fk.orders[n:] if o.get("attachAlgoOrds")]) == 0
 
 
-def test_rebound_key_is_prepared_not_armed():
+def test_rebound_waits_until_16_kyiv_and_needs_the_retest(monkeypatch):
+    fk, ctx = ctx_with(monkeypatch, 1, 1)
+    _reb_ctx(monkeypatch, {"ETH": -0.0001, "SOL": -0.0001, "BTC": -0.0001})
+    st = {}
+    r = OE.step(ctx, FU, ap, st, _kreb(not_before_utc=_iso(NOW + H_)), 10000.0, NOW, F.nosleep, lambda *_: None)
+    assert not fk.orders and "16:00" in r["1204"]["rebound"]["why"]
+    fk2, ctx2 = ctx_with(monkeypatch, 1, 1)
+    _reb_ctx(monkeypatch, {"ETH": -0.0001, "SOL": -0.0001, "BTC": -0.0001}, retest=False)
+    OE.step(ctx2, FU, ap, {}, _kreb(), 10000.0, NOW, F.nosleep, lambda *_: None)
+    assert not fk2.orders                                                                          # no test of the low → no entry
+
+
+def test_rebound_cancelled_by_an_hourly_btc_close_below_the_low(monkeypatch):
+    fk, ctx = ctx_with(monkeypatch, 1, 1)
+    _reb_ctx(monkeypatch, {"ETH": -0.0001, "SOL": -0.0001, "BTC": -0.0001})
+    st = {}
+    OE.step(ctx, FU, ap, st, _kreb(cancel_below=95000.0, not_before_utc=_iso(NOW - 10 * H_)), 10000.0, NOW, F.nosleep, lambda *_: None)
+    assert not fk.orders and st["own"]["stages"]["rebound"]["done"] and "отскок отменён" in st["own"]["alerts"][-1]["text"]
+
+
+def test_rebound_key_armed_with_the_owner_yes_setup1_only():
     import json
     k = json.load(open("config/owner_overrides.json", encoding="utf-8"))["rebound_1204"]
-    assert k["armed"] is False and k["max_coins"] == 2 and k["risk_pct"] == 0.005 and k["be_floor"] is True
-    assert k["level"] == 50810 and k["cancel_below"] == 50068 and not OE.cfg_rebound({"rebound_1204": k})
+    assert k["armed"] is True and k["approved"] == "owner 04.12 14:50 «Заливай» + «И включай»" and k["setup"] == "post_crash_retest_low_fundneg"
+    assert k["max_coins"] == 2 and k["risk_pct"] == 0.005 and k["be_floor"] is True and k["coins"] == ["ETH", "SOL", "BTC"]
+    assert k["cancel_below"] == 50068 and k["not_before_utc"] == "2026-12-04T14:00:00Z" and k["expires_utc"] == "2026-12-06T00:00:00Z"
+    assert "level" not in k and OE.cfg_rebound({"rebound_1204": k})

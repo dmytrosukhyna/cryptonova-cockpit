@@ -361,11 +361,12 @@ def _cap(ov, k: dict, bud: float) -> dict:
     return k
 
 
-# ── 04.12 (owner 14:13: «wait until it's clearer after NFP, but be ready for a rebound»): rebound_1204 — PREPARED, armed false.
-# Trigger: after «from_utc» a CLOSED 4h BTC bar closed above «level» (the broken 50 810), then a CLOSED 1h bar of the coin touched its
-# retest zone (BTC: the level ± tol; ETH / SOL: their own close at that 4h close ± tol) and closed above it → entry at market;
-# stop = the coin's window low since «from_utc» − 0.3 ATR1h (skip if > max_stop_pct); half at 2R, the rest trails 1.5 ATR (be_floor).
-# Cancel: a CLOSED 1h BTC bar below «cancel_below» (the 50 068 low) → no entry, the key is spent. ≤ max_coins coins, once each.
+# ── 04.12 (owner 14:50 «Заливай» + «И включай»): rebound_1204 — the post-NFP rebound, SETUP 1 ONLY: «второй тест минимума при фандинге
+# < 0» (config/setup_evidence.json post_crash_retest_low_fundneg, n 36, +0.22R). The same detector as the study and the system's own
+# sleeve (cn_system.detect_retest_low): after the capitulation day (event_end_utc) the coin's window low L; a bounce ≥ 1.5 ATR1h off
+# L; the last CLOSED 1h bar's low within 0.6 % of L, closing green above L; the coin's funding < 0 → entry at market; stop = min(L,
+# that low) − 0.3 ATR1h (≤ max_stop_pct); half at 2R, the rest trails 1.5 ATR, never below entry + fees (be_floor). ≤ max_coins in
+# the key's order, once each; no entry before not_before_utc; a CLOSED 1h BTC bar below cancel_below → the key is spent.
 KEYR = "rebound_1204"
 
 
@@ -374,60 +375,68 @@ def cfg_rebound(ov: dict | None) -> dict | None:
     return k if isinstance(k, dict) and k.get("armed") is True else None
 
 
+def _funding(ctx, inst_id: str) -> float | None:
+    try:
+        d = ctx.get("/api/v5/public/funding-rate", {"instId": inst_id}, signed=False) or [{}]
+        return float((d[0] or {}).get("fundingRate"))
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def step_rebound(ctx, FU, ap, st: dict, k: dict, bud: float, now: int, sleep, log) -> dict:
-    from ..agents import reentry as RE
+    from . import cn_system as CN
     own = st.setdefault("own", {})
     stages = own.setdefault("stages", {})
     S = stages.setdefault("rebound", {"fills": []})
     out = {"stage": "rebound"}
+    out["runners"] = runners(ctx, FU, ap, st, k, now, log, stage="rebound", rkey="runners_rebound") if S["fills"] else []
     if S.get("done"):
-        out["runners"] = runners(ctx, FU, ap, st, k, now, log, stage="rebound", rkey="runners_rebound")
         return out
-    t0, lvl, tol = _ms(k["from_utc"]), float(k["level"]), float(k.get("retest_tol_pct", 0.3)) / 100
     if now >= _ms(k["expires_utc"]):
         S["done"] = now
-        own.setdefault("alerts", []).append({"t": now, "text": "Отскок: срок ключа вышел — входа нет."})
+        own.setdefault("alerts", []).append({"t": now, "text": "Сделки системы — отскок: срок ключа вышел, входов " + ("нет." if not S["fills"] else "больше не будет.")})
         return out
-    b1 = [r for r in _closed(ctx, "BTC-USDT-SWAP", "1H", 24) if r[0] >= t0]
+    t_ev = _ms(k["event_end_utc"])
+    b1 = [r for r in _closed(ctx, "BTC-USDT-SWAP", "1H", 24) if r[0] >= _ms(k["not_before_utc"]) - H4]
     if b1 and min(r[4] for r in b1) < float(k["cancel_below"]):
         S["done"] = now
-        own.setdefault("alerts", []).append({"t": now, "text": f"Отскок отменён: часовое закрытие BTC ниже {float(k['cancel_below']):g} — уклон в шорт, входа нет."})
+        own.setdefault("alerts", []).append({"t": now, "text": f"Сделки системы — отскок отменён: часовое закрытие BTC ниже {float(k['cancel_below']):g} — уклон в шорт, новых входов нет."})
         return out
-    b4 = [r for r in _closed(ctx, "BTC-USDT-SWAP", "4H", 12) if r[0] >= t0 and r[4] > lvl]
-    if not b4:
-        out["why"] = f"ждём закрытия 4ч BTC выше {lvl:g}"
+    if now < _ms(k["not_before_utc"]):
+        out["why"] = "до 16:00 Киев (NFP) входов нет"
         return out
-    rc = b4[0]                                                       # the reclaim bar
-    taken = {f["coin"] for f in S["fills"]}
-    for coin in k.get("coins") or ["BTC", "ETH", "SOL"]:
+    taken = {f["coin"] for f in S["fills"] if f.get("filled")}
+    seen = S.setdefault("seen", {})
+    try:
+        pos = ctx.positions(fresh=True) or {}
+    except Exception:  # noqa: BLE001
+        pos = {}
+    for coin in k.get("coins") or ["ETH", "SOL", "BTC"]:
         if len(taken) >= int(k.get("max_coins", 2)):
             break
         if coin in taken:
             continue
         inst_id = f"{coin}-USDT-SWAP"
         try:
-            h1 = _closed(ctx, inst_id, "1H", 72)
+            h1 = _closed(ctx, inst_id, "1H", 100)
         except Exception:  # noqa: BLE001
             continue
-        after = [r for r in h1 if r[0] >= rc[0] + 4 * H4 // 4]
-        if not after:
+        fr = _funding(ctx, inst_id)
+        sg = CN.detect_retest_low(h1, t_ev, fr)
+        if not sg or seen.get(coin) == sg["t"]:
             continue
-        ref = lvl if coin == "BTC" else next((r[4] for r in h1 if r[0] == rc[0] + 3 * H4 // 4), None)
-        if not ref:
+        seen[coin] = sg["t"]
+        if pos.get(inst_id):
+            S.setdefault("skips", {})[coin] = "на инструменте уже есть позиция"
             continue
-        last = after[-1]
-        if not (last[3] <= ref * (1 + tol) and last[4] > ref and last[4] >= last[1]):
-            continue
-        a = RE.atr(h1)
-        lo = min(r[3] for r in h1 if r[0] >= t0)
         px = float((ctx.ticker(inst_id) or {}).get("last") or 0)
-        stop = lo - 0.3 * a
+        stop = sg["stop"]
         if not px or stop >= px or (px - stop) / px > float(k.get("max_stop_pct", 6)) / 100:
             S.setdefault("skips", {})[coin] = f"стоп {stop:.6g} дальше {k.get('max_stop_pct', 6)} % или выше цены {px}"
             continue
         recs = []
         for n, (part, t_) in enumerate((("цель", px + 2 * (px - stop)), ("остаток", None))):
-            r = _open(ctx, FU, ap, st, k, coin, stop, t_, bud, now, 1500 + 10 * len(taken) + n, sleep, log, "rebound", 0.5)
+            r = _open(ctx, FU, ap, st, k, coin, stop, t_, bud, now, 1500 + 10 * len(S["fills"]) + n, sleep, log, "rebound", 0.5)
             r["part"] = part
             recs.append(r)
             if r.get("skip") and not r.get("filled"):
@@ -435,12 +444,11 @@ def step_rebound(ctx, FU, ap, st: dict, k: dict, bud: float, now: int, sleep, lo
         S["fills"] += recs
         if any(f.get("filled") for f in recs):
             taken.add(coin)
-            own.setdefault("alerts", []).append({"t": now, "text": f"Сделки системы — отскок: лонг {coin} " + "; ".join(
-                f"({f.get('part')}) {f.get('filled')} контр. по {f.get('avg_px')}, стоп {f.get('stop')}, цель {f.get('tp') or 'трейлинг 1,5 ATR'}, риск {f.get('risk_usd')} $"
+            own.setdefault("alerts", []).append({"t": now, "text": f"Сделки системы — отскок (второй тест минимума {sg['low']:.6g}, фандинг {fr:+.4%}): лонг {coin} " + "; ".join(
+                f"({f.get('part')}) {f.get('filled')} контр. по {f.get('avg_px')}, стоп {f.get('stop'):.6g}, цель {('%.6g' % f['tp']) if f.get('tp') else 'трейлинг 1,5 ATR, не ниже входа'}, риск {f.get('risk_usd')} $"
                 for f in recs if f.get("filled"))})
     if len(taken) >= int(k.get("max_coins", 2)):
         S["done"] = now
-    out["runners"] = runners(ctx, FU, ap, st, k, now, log, stage="rebound", rkey="runners_rebound")
     return out
 
 

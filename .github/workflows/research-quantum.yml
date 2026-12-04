@@ -13,3 +13,6 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: python -W ignore scripts/research/quantum_study.py quantum.json
+      - run: pip install -q numpy
+      - name: «квант-объём» backtest (ZEC / STRK / ALGO / IOTA, full history + 12 months)
+        run: PYTHONPATH=scripts python -W ignore scripts/research/quantum_volume.py quantum_volume.json

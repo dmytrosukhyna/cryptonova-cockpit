@@ -689,6 +689,19 @@ class Velocity:
                     f.write(json.dumps({"id": "qd:" + hashlib.sha1(text.encode()).hexdigest()[:12], "t": now, "source": "квант-стол",
                                         "level": "обычно", "text": text}, ensure_ascii=False) + "\n")
             out = QT.step(st, now, news, px, cnd, inbox, bq)
+
+            def cnd15(coin):                          # 04.12 17:53: the volume-spike trigger needs the 15m bars with the quote volume
+                d = okx("/api/v5/market/candles", instId=f"{coin}-USDT-SWAP", bar="15m", limit=100) or []
+                return sorted([int(r[0]), float(r[1]), float(r[2]), float(r[3]), float(r[4]), float(r[7] if len(r) > 7 else r[5])]
+                              for r in d if len(r) < 9 or str(r[8]) == "1")
+
+            def inbox_v(text):
+                import hashlib
+                with open(q, "a", encoding="utf-8") as f:
+                    f.write(json.dumps({"id": "qv:" + hashlib.sha1(text.encode()).hexdigest()[:12], "t": now, "source": "квант-объём",
+                                        "level": "обычно", "text": text}, ensure_ascii=False) + "\n")
+            if candles is None:
+                out["vol"] = QT.vol_step(st, now, cnd15, inbox_v, bq)
             st["t"] = now
             with open(p + ".tmp", "w", encoding="utf-8") as f:
                 json.dump(st, f, ensure_ascii=False)

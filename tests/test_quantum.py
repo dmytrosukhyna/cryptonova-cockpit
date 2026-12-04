@@ -46,3 +46,23 @@ def test_news_monitor_writes_kvant_news(tmp_path, monkeypatch):
     monkeypatch.setattr(QT, "basket", lambda listed=None: ["ZEC", "STRK", "ALGO"])
     q = QT.classify("Zcash announces quantum-resistant upgrade", "", QT.basket())
     assert q == {"cls": "GOOD", "coins": ["ZEC"]} and "ХОРОШО" in QT.text_ru({"title": "x", "source": "s"}, q)
+
+
+def test_volume_spike_long_short_and_paper_exit():
+    from cnq.agents import quantum as QT
+    t0 = NOW - 200 * 900_000
+    base = [(t0 + i * 900_000, 10.0, 10.02, 9.98, 10.0, 1000.0) for i in range(120)]
+    up = base + [(t0 + 120 * 900_000, 10.0, 10.31, 9.99, 10.3, 5000.0)]                    # ×5, +3 %, close at the top
+    s = QT.spike(up, 4.0)
+    assert s and s["side"] == "LONG" and s["x"] == 5.0
+    assert QT.spike(up, 6.0) is None                                                         # the 6× threshold: not a spike
+    dn = base + [(t0 + 120 * 900_000, 10.0, 10.01, 9.69, 9.7, 5000.0)]
+    assert QT.spike(dn, 4.0)["side"] == "SHORT"
+    mid = base + [(t0 + 120 * 900_000, 10.0, 10.31, 9.99, 10.1, 5000.0)]                     # close not in the upper third
+    assert QT.spike(mid, 4.0) is None
+    st, box = {}, []
+    QT.vol_step(st, NOW, lambda c: up, box.append, ["ZEC"])
+    assert "Квант-объём: ZEC — всплеск объёма ×5" in box[0] and st["vol"]["open"]
+    later = up + [(t0 + (121 + i) * 900_000, 10.3, 10.32 + 0.02 * i, 10.28, 10.3 + 0.02 * i, 1000.0) for i in range(100)]
+    out = QT.vol_step(st, NOW + 30 * H, lambda c: later, box.append, ["ZEC"])
+    assert out["closed"] and out["closed"][0]["why"] in ("24 ч", "стоп") and "закрыт" in box[-1]

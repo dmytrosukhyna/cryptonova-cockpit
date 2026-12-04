@@ -204,7 +204,7 @@ def test_1204_condition_met_opens_two_halves_per_coin_at_50_usd_risk(monkeypatch
     for c in ("BTC", "ETH", "SOL"):
         assert sum(f.get("risk_usd", 0) for f in fills if f["coin"] == c) <= 50 * 1.03   # ≈ $50 a coin (0.5 % of $10k)
     assert all(float(x["lever"]) <= 3 for x in fk.levers)
-    assert "Лонги 04.12 открыты" in st["own"]["alerts"][-1]["text"]
+    assert "Сделки системы 04.12 открыты" in st["own"]["alerts"][-1]["text"]
     n = len(fk.orders)
     OE.step(ctx, FU, ap, st, _k1204(), 10000.0, NOW + 120_000, F.nosleep, lambda *_: None)
     assert len([o for o in fk.orders[n:] if o.get("attachAlgoOrds")]) == 0       # once
@@ -372,7 +372,15 @@ def test_a_stopped_out_owner_long_always_gets_an_alert(monkeypatch):
     monkeypatch.setattr(ctx, "get", get)
     logs = []
     OE.step(ctx, FU, ap, st, _k1204(), 10000.0, NOW + 2 * 3_600_000, F.nosleep, logs.append)
-    eth = [a["text"] for a in st["own"]["alerts"] if a["text"].startswith("Лонг ETH")]
-    assert eth == ["Лонг ETH: позиция закрыта целиком на OKX по 2900.1 (стоп был " + f"{[f for f in st['own']['stages']['1204']['fills'] if f['coin'] == 'ETH'][0]['stop']:g}" + "), итог -48.60 $"]
+    eth = [a["text"] for a in st["own"]["alerts"] if a["text"].startswith("Сделка системы ETH")]
+    assert eth == ["Сделка системы ETH (лонг): позиция закрыта целиком на OKX по 2900.1 (стоп был " + f"{[f for f in st['own']['stages']['1204']['fills'] if f['coin'] == 'ETH'][0]['stop']:g}" + "), итог -48.60 $"]
     OE.step(ctx, FU, ap, st, _k1204(), 10000.0, NOW + 3 * 3_600_000, F.nosleep, logs.append)
-    assert len([a for a in st["own"]["alerts"] if a["text"].startswith("Лонг ETH")]) == 1                # once
+    assert len([a for a in st["own"]["alerts"] if a["text"].startswith("Сделка системы ETH")]) == 1                # once
+
+
+def test_mix_1204_is_prepared_and_not_armed():
+    import json
+    m = json.load(open("config/owner_overrides.json", encoding="utf-8"))["mix_1204"]
+    assert m["armed"] is False and all(x["armed"] is False for x in m["sleeves"].values())
+    assert m["global"]["max_total_risk_pct"] == 3 and m["global"]["weekly_loss_cap_usd"] == -300
+    assert m["sleeves"]["levels"]["risk_pct_of_equity"] == 0.25 and m["sleeves"]["whales"]["max_open"] == 3 and m["sleeves"]["own"]["kill_usd"] == -100

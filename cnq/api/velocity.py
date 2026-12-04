@@ -252,7 +252,7 @@ class Velocity:
         st = self._load()
         sent = set(st.get("relayed") or [])
         boxed = set(st.get("inboxed") or [])
-        src = {"spot_protect.json": "стопы спота", "owner_entry.json": "лонги владельца", "hack_short.json": "шорт на взломах"}.get(os.path.basename(p), "система")
+        src = {"spot_protect.json": "стопы спота", "owner_entry.json": "сделки системы", "hack_short.json": "шорт на взломах"}.get(os.path.basename(p), "система")
         n = 0
         for a in d.get("alerts") or []:
             k = f"{a.get('t')}:" + __import__("hashlib").sha1(str(a.get("text")).encode()).hexdigest()[:10]

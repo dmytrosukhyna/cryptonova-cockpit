@@ -240,7 +240,7 @@ def step_now(ctx, FU, ap, st: dict, k: dict, bud: float, now: int, sleep, log) -
                 recs.append({"coin": coin, "part": part, "error": str(e)[:200]})
                 log({"ev": "owner_entry_error", "coin": coin, "stage": "now", "error": str(e)[:200]})
     stages["now"] = {"t": now, "btc": btc_last, "fills": recs}
-    own.setdefault("alerts", []).append({"t": now, "text": "Возврат в лонги по приказу владельца: " + "; ".join(
+    own.setdefault("alerts", []).append({"t": now, "text": "Сделки системы — возврат в лонги: " + "; ".join(
         f"{r['coin']} ({r.get('part')}) {r.get('filled', 0)} контр. по {r.get('avg_px')} стоп {r.get('stop')} цель {r.get('tp')}" if r.get("filled")
         else f"{r['coin']}: {r.get('skip') or r.get('error') or r.get('state')}" for r in recs)})
     return {"opened": recs}
@@ -294,17 +294,17 @@ def runners(ctx, FU, ap, st: dict, k: dict, now: int, log, stage: str = "now", r
                 stop_ = (rs.get(coin) or {}).get("stop") or fs[0].get("stop")
                 what = "остаток закрыт" if (rs.get(coin) or {}).get("t") else "позиция закрыта целиком"
                 if res:
-                    txt = f"Лонг {coin}: {what} на OKX по {res['px']:g} (стоп был {stop_:g}), итог {res['pnl']:+.2f} $"
+                    txt = f"Сделка системы {coin} (лонг): {what} на OKX по {res['px']:g} (стоп был {stop_:g}), итог {res['pnl']:+.2f} $"
                 else:
                     est = sum(f["filled"] * float((ctx.inst(inst_id) or {}).get("ctVal") or 1) * (float(stop_) - f["avg_px"]) for f in fs)
-                    txt = f"Лонг {coin}: {what} на OKX (стоп {stop_:g}), итог ≈ {est:+.2f} $ по стопу"
+                    txt = f"Сделка системы {coin} (лонг): {what} на OKX (стоп {stop_:g}), итог ≈ {est:+.2f} $ по стопу"
                 own.setdefault("alerts", []).append({"t": now, "text": txt})
                 log({"ev": "owner_position_gone", "coin": coin, "stage": stage, **(res or {})})
             if coin in rs and not rs[coin].get("closed"):
                 rs[coin]["closed"] = now
                 if own.get(f"closed_{stage}", {}).get(coin) != now:
                     what = "остаток закрыт" if rs[coin].get("t") else "позиция закрыта целиком"
-                    own.setdefault("alerts", []).append({"t": now, "text": f"Лонг {coin}: {what} на OKX (стоп {rs[coin].get('stop')})"})
+                    own.setdefault("alerts", []).append({"t": now, "text": f"Сделка системы {coin} (лонг): {what} на OKX (стоп {rs[coin].get('stop')})"})
             continue
         # 04.12: a full stop before the target half closed left no runner state → no alert (ETH 07:54, BTC 09:50 Kyiv);
         # remember every open coin, so its close is always reported once
@@ -343,11 +343,11 @@ def runners(ctx, FU, ap, st: dict, k: dict, now: int, log, stage: str = "now", r
             how = FU.ensure_stop(ctx, m, held)
             r0.update(stop=new, hi=hi, atr=round(a, 6), t=now, be=round(be, 6))
             log({"ev": "owner_runner_stop", "coin": coin, "stop": new, "be": round(be, 6), "hi": hi, "how": how})
-            own.setdefault("alerts", []).append({"t": now, "text": f"Лонг {coin} (остаток): стоп поднят до {new} (безубыток {be:.6g}, трейлинг 1,5 × ATR 1ч от {hi})"})
+            own.setdefault("alerts", []).append({"t": now, "text": f"Сделка системы {coin} (лонг, остаток): стоп поднят до {new} (безубыток {be:.6g}, трейлинг 1,5 × ATR 1ч от {hi})"})
             out.append({"coin": coin, "stop": new, "how": how})
         except Exception as e:  # noqa: BLE001
             log({"ev": "owner_runner_stop_error", "coin": coin, "error": str(e)[:200]})
-            own.setdefault("alerts", []).append({"t": now, "text": f"Лонг {coin}: стоп не переставился ({str(e)[:120]}) — остаётся {r0.get('stop')}"})
+            own.setdefault("alerts", []).append({"t": now, "text": f"Сделка системы {coin} (лонг): стоп не переставился ({str(e)[:120]}) — остаётся {r0.get('stop')}"})
     return out
 
 
@@ -397,7 +397,7 @@ def step(ctx, FU, ap, st: dict, ov: dict, bud: float, now: int, sleep, log) -> d
                 log({"ev": "owner_entry_error", "coin": coin, "stage": stage, "error": str(e)[:200]})
         stages[stage] = {"t": now, "btc": last, "c15": c15, "fills": recs}
         out["opened"] += recs
-        st.setdefault("own", {}).setdefault("alerts", []).append({"t": now, "text": f"Вход владельца, этап {stage}: " + "; ".join(
+        st.setdefault("own", {}).setdefault("alerts", []).append({"t": now, "text": f"Сделки системы, этап {stage}: " + "; ".join(
             f"{r['coin']} {r.get('filled', 0)} контр. по {r.get('avg_px')} стоп {r.get('stop')} цель {r.get('tp')}" if r.get("filled")
             else f"{r['coin']}: {r.get('skip') or r.get('error') or r.get('state')}" for r in recs)})
 
@@ -565,14 +565,14 @@ def step_1204(ctx, FU, ap, st: dict, k: dict, bud: float, now: int, sleep, log) 
         if not rows:
             if now >= exp_t:
                 stages["1204"] = {"t": now, "skip": "нет закрытой свечи к сроку"}
-                own.setdefault("alerts", []).append({"t": now, "text": "Лонги 04.12: условие не выполнено (закрытая свеча 20:00–24:00 Киев не получена к 00:15) — входа нет."})
+                own.setdefault("alerts", []).append({"t": now, "text": "Сделки системы 04.12: условие не выполнено (закрытая свеча 20:00–24:00 Киев не получена к 00:15) — входа нет."})
             out["why"] = "ждём закрытия 4ч 20:00–24:00 Киев"
             own["last_check"] = {"t": now, "key": KEY4, "armed": True, "why": out["why"], "level": lvl}    # the owner-only pulse shows it
             return out
         c4 = rows[0][4]
         if c4 <= lvl or now >= exp_t:
             stages["1204"] = {"t": now, "skip": f"закрытие {c4} ≤ {lvl:g}" if c4 <= lvl else "срок вышел", "c4": c4}
-            own.setdefault("alerts", []).append({"t": now, "text": f"Лонги 04.12: условие не выполнено — 4ч 20:00–24:00 Киев закрылась на {c4:g} "
+            own.setdefault("alerts", []).append({"t": now, "text": f"Сделки системы 04.12: условие не выполнено — 4ч 20:00–24:00 Киев закрылась на {c4:g} "
                                                  f"(нужно выше {lvl:g}). Входа нет, ключ истёк."})
             return {**out, "skip": stages["1204"]["skip"]}
         try:
@@ -584,7 +584,7 @@ def step_1204(ctx, FU, ap, st: dict, k: dict, bud: float, now: int, sleep, log) 
             seq += 10
             recs += open_1204(ctx, FU, ap, st, k, coin, pos, bud, now, seq, sleep, log)
         stages["1204"] = {"t": now, "c4": c4, "fills": recs}
-        own.setdefault("alerts", []).append({"t": now, "text": f"Лонги 04.12 открыты (4ч 20:00–24:00 Киев закрылась на {c4:g} > {lvl:g}): " + "; ".join(
+        own.setdefault("alerts", []).append({"t": now, "text": f"Сделки системы 04.12 открыты (4ч 20:00–24:00 Киев закрылась на {c4:g} > {lvl:g}): " + "; ".join(
             f"{r['coin']} ({r.get('part')}) {r.get('filled', 0)} контр. по {r.get('avg_px')}, стоп {r.get('stop')}, цель {r.get('tp') or 'трейлинг 1,5 ATR'}"
             f", риск {r.get('risk_usd')} $" if r.get("filled") else f"{r['coin']}: {r.get('skip') or r.get('error') or r.get('state')}" for r in recs)})
         out["opened"] = recs
@@ -642,11 +642,11 @@ def pre_nfp(ctx, FU, st: dict, S: dict, mult: float, now: int, log) -> list:
             how = FU.ensure_stop(ctx, m, held)
             rs.setdefault(coin, {})["stop"] = new
             log({"ev": "owner_pre_nfp_stop", "coin": coin, "stop": new, "how": how})
-            own.setdefault("alerts", []).append({"t": now, "text": f"Лонг {coin}: перед NFP стоп подтянут до {new:g}"
+            own.setdefault("alerts", []).append({"t": now, "text": f"Сделка системы {coin} (лонг): перед NFP стоп подтянут до {new:g}"
                                                  + (" (цена ниже входа — стоп у самой цены)" if capped else "")})
             out.append({"coin": coin, "stop": new})
         except Exception as e:  # noqa: BLE001
-            own.setdefault("alerts", []).append({"t": now, "text": f"Лонг {coin}: стоп перед NFP не переставился ({str(e)[:120]})"})
+            own.setdefault("alerts", []).append({"t": now, "text": f"Сделка системы {coin} (лонг): стоп перед NFP не переставился ({str(e)[:120]})"})
     return out
 
 

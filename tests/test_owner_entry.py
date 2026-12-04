@@ -381,7 +381,9 @@ def test_a_stopped_out_owner_long_always_gets_an_alert(monkeypatch):
 def test_cn_system_1204_armed_with_the_owner_yes_and_its_limits():
     import json
     m = json.load(open("config/owner_overrides.json", encoding="utf-8"))["cn_system_1204"]
-    assert m["armed"] is True and m["approved"] == "owner 04.12 08:46 «Да»" and all(x["armed"] is True for x in m["sleeves"].values())
+    assert m["armed"] is True and m["approved"] == "owner 04.12 08:46 «Да»"
+    assert m["sleeves"]["dca"]["armed"] is True and m["sleeves"]["whales"]["armed"] is True
+    assert m["sleeves"]["levels"]["armed"] is False and m["sleeves"]["own"]["armed"] is False and "−0,19R" in m["sleeves"]["levels"]["disarmed_ru"]
     assert m["global"]["max_total_risk_pct"] == 3 and m["global"]["weekly_loss_cap_usd"] == -300
     assert m["sleeves"]["levels"]["risk_pct_of_equity"] == 0.25 and m["sleeves"]["whales"]["max_open"] == 3 and m["sleeves"]["own"]["kill_usd"] == -100
 
@@ -495,10 +497,10 @@ def test_rebound_cancelled_by_an_hourly_btc_close_below_the_low(monkeypatch):
     assert not fk.orders and st["own"]["stages"]["rebound"]["done"] and "отскок отменён" in st["own"]["alerts"][-1]["text"]
 
 
-def test_rebound_key_armed_with_the_owner_yes_setup1_only():
+def test_rebound_key_setup1_only_disarmed_after_the_replay():
     import json
     k = json.load(open("config/owner_overrides.json", encoding="utf-8"))["rebound_1204"]
-    assert k["armed"] is True and k["approved"] == "owner 04.12 14:50 «Заливай» + «И включай»" and k["setup"] == "post_crash_retest_low_fundneg"
+    assert k["armed"] is False and "−0,05R" in k["disarmed_ru"] and k["approved"] == "owner 04.12 14:50 «Заливай» + «И включай»" and k["setup"] == "post_crash_retest_low_fundneg"
     assert k["max_coins"] == 2 and k["risk_pct"] == 0.005 and k["be_floor"] is True and k["coins"] == ["ETH", "SOL", "BTC"]
     assert k["cancel_below"] == 50068 and k["not_before_utc"] == "2026-12-04T14:00:00Z" and k["expires_utc"] == "2026-12-06T00:00:00Z"
-    assert "level" not in k and OE.cfg_rebound({"rebound_1204": k})
+    assert "level" not in k and not OE.cfg_rebound({"rebound_1204": k}) and OE.cfg_rebound({"rebound_1204": {**k, "armed": True}})

@@ -19,9 +19,10 @@ CANDIDATES = {"QRL": "quantum resistant ledger|\\bqrl\\b", "IOTA": "\\biota\\b",
               "CELL": "cellframe", "XX": "xx network"}
 NAMES = {"ZEC": "zcash|\\bzec\\b", "STRK": "starknet|\\bstrk\\b|starkware", "ALGO": "algorand|\\balgo\\b", **CANDIDATES}
 KEY = re.compile(r"quantum|post-quantum|\bpqc\b|\bshor'?s?\b|nist pqc|q-day|квант|постквант", re.I)
-GOOD = re.compile(r"resistan|post-quantum|\bpqc\b|upgrade|migrat|adds?\b|launch|implement|integrat|list(s|ing|ed)\b|falcon|dilithium|sphincs|"
+GOOD = re.compile(r"resistan|post-quantum|prepare|protect|vault|\bpqc\b|upgrade|migrat|adds?\b|launch|implement|integrat|list(s|ing|ed)\b|falcon|dilithium|sphincs|"
                   r"ml-dsa|ml-kem|quantum-safe|quantum safe|устойчив|защит|обновлен|внедр|листинг", re.I)
-THREAT = re.compile(r"break|crack|threat|vulnerab|warn|risk|q-day|\bshor|attack|hack|ecdsa|secp256k1|steal|угроз|взлом|уязвим|предупрежд|риск", re.I)
+THREAT = re.compile(r"break|crack|threat|vulnerab|warn|risk|q-day|\bshor|attack|hack|ecdsa|secp256k1|steal|угроз|угрож|взлом|уязвим|предупрежд|риск", re.I)
+STRONG = re.compile(r"breaks?\b|broke|cracks?|cracked|q-day|\bshor'?s? algorithm|attack|hack|steal|stolen|drain|взлом|украл", re.I)
 COST = 0.002
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 
@@ -44,7 +45,9 @@ def classify(title: str, summary: str = "", bask: list | None = None) -> dict | 
     b = bask or basket()
     coins = [c for c in b if re.search(NAMES.get(c, re.escape(c.lower())), txt, re.I)]
     g, t = bool(GOOD.search(txt)), bool(THREAT.search(txt))
-    cls = "GOOD" if coins and g else "THREAT" if t else "GOOD" if g else "THREAT"
+    # 04.12 19:13: «… prepares for quantum computers» / «post-quantum cryptography for X» are GOOD (a project adds protection); a THREAT
+    # needs a strong claim (broken, cracked, Q-Day, an attack) or only threat words with no protection words at all
+    cls = "GOOD" if g and (coins or not STRONG.search(txt)) else "THREAT"
     return {"cls": cls, "coins": coins}
 
 

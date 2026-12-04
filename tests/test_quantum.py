@@ -66,3 +66,12 @@ def test_volume_spike_long_short_and_paper_exit():
     later = up + [(t0 + (121 + i) * 900_000, 10.3, 10.32 + 0.02 * i, 10.28, 10.3 + 0.02 * i, 1000.0) for i in range(100)]
     out = QT.vol_step(st, NOW + 30 * H, lambda c: later, box.append, ["ZEC"])
     assert out["closed"] and out["closed"][0]["why"] in ("24 ч", "стоп") and "закрыт" in box[-1]
+
+
+def test_protection_stories_are_good_breaks_are_threats():
+    from cnq.agents import quantum as QT
+    b = ["ZEC", "STRK", "ALGO", "IOTA"]
+    assert QT.classify("Aptos Labs unveils USDC vault to prepare stablecoin holders for quantum computers", "", b)["cls"] == "GOOD"
+    assert QT.classify("Offchain: Post-Quantum Cryptography for Arbitrum", "", b)["cls"] == "GOOD"
+    assert QT.classify("Google claims quantum computer cracked RSA-2048", "", b)["cls"] == "THREAT"
+    assert QT.classify("Квантовый компьютер угрожает биткоину", "", b)["cls"] == "THREAT"

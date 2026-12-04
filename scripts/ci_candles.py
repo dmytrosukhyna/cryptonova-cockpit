@@ -3,7 +3,8 @@ BTC, ETH, SOL + the 16 DCA coins; 15m (last 96), 1h (last 72), 4h (last 60) clos
 then Coinbase (4h aggregated from 1h). Public market data only. Usage: ci_candles.py web/candles.json"""
 import json, sys, time, urllib.request
 
-COINS = ["BTC", "ETH", "SOL", "XRP", "DOGE", "ADA", "LINK", "AVAX", "LTC", "BNB", "DOT", "NEAR", "BCH", "TRX", "SUI", "APT", "ARB", "OP"]
+COINS = ["BTC", "ETH", "SOL", "XRP", "DOGE", "ADA", "LINK", "AVAX", "LTC", "BNB", "DOT", "NEAR", "BCH", "TRX", "SUI", "APT", "ARB", "OP",
+         "STRK"]   # 04.12: STRK for the «новостной импульс» study (read-only)
 WANT = {"15m": 96, "1h": 72, "4h": 60}
 UA = {"User-Agent": "cnq-candles/1.0"}
 

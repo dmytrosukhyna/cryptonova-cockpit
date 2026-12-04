@@ -1,0 +1,14 @@
+name: research-news-pump
+# 04.12 (coordinator): «новостной импульс» — +25 % in 24 h while BTC is flat / down; what happens next (scripts/research/news_pump.py), paper only
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: PYTHONPATH=scripts python -W ignore scripts/research/news_pump.py news_pump.json

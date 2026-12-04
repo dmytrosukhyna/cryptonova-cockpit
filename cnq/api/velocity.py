@@ -617,6 +617,44 @@ class Velocity:
         except (OSError, ValueError):
             return 503, {"error": "no_data", "last_error": self.last_err}
 
+    def tick_pump(self, now=None, tickers=None, candles=None):
+        """04.12: the «новостной импульс» PAPER desk (cnq/agents/pump_desk), every 15 min; entries / exits → the inbox"""
+        from cnq.agents import pump_desk as PD
+        now = int(now or time.time() * 1000)
+        p = os.path.join(self.dir, "pump_desk.json")
+        try:
+            with open(p, encoding="utf-8") as f:
+                st = json.load(f)
+        except (OSError, ValueError):
+            st = {}
+        if tickers is None and now - int(st.get("t") or 0) < 15 * 60_000:
+            return None
+        try:
+            tk = tickers if tickers is not None else (okx("/api/v5/market/tickers", instType="SWAP") or [])
+
+            def cnd(coin):
+                if candles is not None:
+                    return candles(coin)
+                d = okx("/api/v5/market/candles", instId=f"{coin}-USDT-SWAP", bar="1H", limit=100) or []
+                return sorted([int(r[0]), float(r[1]), float(r[2]), float(r[3]), float(r[4])] for r in d if len(r) < 9 or str(r[8]) == "1")
+            q = os.path.join(os.path.dirname(self.dir), "inbox_queue.jsonl")
+
+            def inbox(text):
+                import hashlib
+                with open(q, "a", encoding="utf-8") as f:
+                    f.write(json.dumps({"id": "pump:" + hashlib.sha1(text.encode()).hexdigest()[:12], "t": now, "source": "новостной импульс",
+                                        "level": "обычно", "text": text}, ensure_ascii=False) + "\n")
+            out = PD.step(st, now, tk, cnd, inbox)
+            st["t"] = now
+            with open(p + ".tmp", "w", encoding="utf-8") as f:
+                json.dump(st, f, ensure_ascii=False)
+            os.replace(p + ".tmp", p)
+            self.pump_err = None
+            return out
+        except Exception as e:  # noqa: BLE001
+            self.pump_err = f"{type(e).__name__}: {str(e)[:80]}"
+            return None
+
     def start(self):
         def loop():
             while True:
@@ -628,6 +666,7 @@ class Velocity:
                 self.tick_criteria()
                 self.tick_criteria_gen()
                 self.tick_setups()
+                self.tick_pump()
                 time.sleep(EVERY_S)
         threading.Thread(target=loop, daemon=True, name="velocity").start()
 

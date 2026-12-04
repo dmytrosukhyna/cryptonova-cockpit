@@ -21,3 +21,5 @@ jobs:
       - run: python -W ignore scripts/research/exit_ladder.py lab.npz exit_ladder.json
       - name: setup 1 re-proof (the live detector, merged events)
         run: python -W ignore scripts/research/setup1_reproof.py lab.npz setup1.json
+      - name: short after a crash (continuation), BTC / ETH / SOL
+        run: python -W ignore scripts/research/crash_short.py lab.npz crash_short.json

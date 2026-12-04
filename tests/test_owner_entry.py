@@ -334,3 +334,21 @@ def test_1204_btc_retry_skips_when_chasing_or_expired(monkeypatch):
     assert "не догоняем" in r["1204"]["retry"]["BTC"] and not fk.orders                 # 100 000 > 90 000 × 1.02
     OE.step(ctx, FU, ap, st, k, 10000.0, NOW + 46 * 60_000, F.nosleep, lambda *_: None)
     assert st["own"]["alerts"][-1]["text"].startswith("BTC пропущен: срок повтора вышел") and not fk.orders
+
+
+def test_a_full_stop_before_the_target_half_is_reported_once(monkeypatch):
+    """04.12: ETH (07:54) and BTC (09:50 Kyiv) closed whole on the exchange stop before the target half — no alert was written"""
+    fk, ctx = ctx_with(monkeypatch, 1, 1)
+    k = {"owner_entries_1203": {"on": True, "risk_pct": 0.005, "lev_max": 3, "tp_btc": 104000, "now": {"stops": {"BTC": 97000}}}}
+    st, logs = {}, []
+    OE.step(ctx, FU, ap, st, k, 2000.0, NOW, F.nosleep, logs.append)
+    ctx.forget("BTC-USDT-SWAP")
+    OE.step(ctx, FU, ap, st, k, 2000.0, NOW + 60_000, F.nosleep, logs.append)          # still open: remembered, no alert
+    assert "BTC" in st["own"]["runners"] and not any("закрыт" in a["text"] for a in st["own"].get("alerts") or [])
+    fk.pos["BTC-USDT-SWAP"] = 0                                                         # the whole position stopped out
+    ctx.forget("BTC-USDT-SWAP")
+    OE.step(ctx, FU, ap, st, k, 2000.0, NOW + 120_000, F.nosleep, logs.append)
+    ctx.forget("BTC-USDT-SWAP")
+    OE.step(ctx, FU, ap, st, k, 2000.0, NOW + 180_000, F.nosleep, logs.append)
+    al = [a for a in st["own"].get("alerts") or [] if "закрыт" in a["text"]]
+    assert len(al) == 1 and "целиком" in al[0]["text"]

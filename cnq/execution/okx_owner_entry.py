@@ -271,8 +271,12 @@ def runners(ctx, FU, ap, st: dict, k: dict, now: int, log, stage: str = "now", r
         if not p or not p.get("long"):
             if coin in rs and not rs[coin].get("closed"):
                 rs[coin]["closed"] = now
-                own.setdefault("alerts", []).append({"t": now, "text": f"Лонг {coin}: остаток закрыт на OKX (стоп {rs[coin].get('stop')})"})
+                what = "остаток закрыт" if rs[coin].get("t") else "позиция закрыта целиком"
+                own.setdefault("alerts", []).append({"t": now, "text": f"Лонг {coin}: {what} на OKX (стоп {rs[coin].get('stop')})"})
             continue
+        # 04.12: a full stop before the target half closed left no runner state → no alert (ETH 07:54, BTC 09:50 Kyiv);
+        # remember every open coin, so its close is always reported once
+        rs.setdefault(coin, {"stop": fs[0].get("stop")}).setdefault("seen", now)
         run = [f for f in fs if f.get("part") == "остаток"]
         tgt = [f for f in fs if f.get("part") == "цель"]
         if not run:

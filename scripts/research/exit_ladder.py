@@ -197,7 +197,8 @@ def summ(L):
         dd = min(dd, eq - pk)
     be = [x for x in L if x[2]]
     sd = statistics.stdev(R)
-    return {"n": len(R), "exp_R": round(statistics.mean(R), 3), "t": round(statistics.mean(R) / (sd / math.sqrt(len(R))), 2) if sd else 0,
+    g_, l_ = sum(r for r in R if r > 0), -sum(r for r in R if r < 0)
+    return {"n": len(R), "exp_R": round(statistics.mean(R), 3), "pf": round(g_ / l_, 2) if l_ else None, "t": round(statistics.mean(R) / (sd / math.sqrt(len(R))), 2) if sd else 0,
             "win": round(sum(1 for r in R if r > 0) / len(R), 2), "max_dd_R": round(dd, 1), "be_exits": len(be),
             "be_then_next": round(sum(1 for x in be if x[3]) / len(be), 2) if be else None}
 
@@ -209,7 +210,12 @@ def main(path, outp):
     tb, ob, hb, lb, cb, vb, fb = hourly(D, kb)
     day = tb // 86_400_000
     ends = np.nonzero(np.diff(day) > 0)[0]
-    ev_ends = [int(tb[b_]) + H for a_, b_ in zip(ends[:-1], ends[1:]) if cb[b_] / cb[a_] - 1 <= -0.05]
+    ev_ends, last_ = [], -10 ** 15                 # crash days < 3 days after the previous event belong to it (as the study)
+    for a_, b_ in zip(ends[:-1], ends[1:]):
+        te_ = int(tb[b_]) + H
+        if cb[b_] / cb[a_] - 1 <= -0.05 and te_ - last_ >= 3 * 86_400_000:
+            ev_ends.append(te_)
+            last_ = te_
     res = {v: {} for v in VARS}
     for coin in coins:
         k = [str(y) for y in D["coins"]].index(coin)
@@ -226,6 +232,11 @@ def main(path, outp):
                     if r and math.isfinite(r[0]):
                         res[var].setdefault(s, []).append((int(t[i]), r[0], r[1], r[2]))
     table = {var: {**{s: summ(L) for s, L in by.items()}, "pooled": summ([x for L in by.values() for x in L])} for var, by in res.items()}
+    T12 = 1764547200000                                   # 04.12 (owner 17:17): the last 12 months as a column of its own
+    t12 = {var: {**{s: summ([x for x in L if x[0] >= T12]) for s, L in by.items()}, "pooled": summ([x for L in by.values() for x in L if x[0] >= T12])}
+           for var, by in res.items()}
+    for s in ("pooled", "rebound", "levels", "setup1"):
+        note(f"exit ladder 12m — {s}", "\n".join(f"{v}: {json.dumps(t12[v].get(s))}" for v in VARS))
     A = table["A"]["pooled"]
     win = None
     for cand in ("B", "C", "E15", "E10", "E20", "E075"):
@@ -236,7 +247,7 @@ def main(path, outp):
     note("exit ladder — pooled", "\n".join(f"{v}: {json.dumps(table[v]['pooled'])}" for v in VARS) + f"\nwinner (rule): {win or 'A stays'}")
     for s in ("rebound", "levels", "setup1"):
         note(f"exit ladder — {s}", "\n".join(f"{v}: {json.dumps(table[v].get(s))}" for v in VARS))
-    json.dump({"table": table, "winner": win}, open(outp, "w"), ensure_ascii=False)
+    json.dump({"table": table, "table_12m": t12, "winner": win}, open(outp, "w"), ensure_ascii=False)
 
 
 if __name__ == "__main__":

@@ -172,6 +172,13 @@ def main(path, outp):
         for key in ("trend", "touch", "regime"):
             for val in sorted({x[key] for x in allt if x[key]}):
                 res[var][f"{key}:{val}"] = summ([x[var] for x in allt if x[key] == val])
+    T12 = 1764547200000
+    for var in ("A", "E15"):
+        x12 = [x for x in allt if x["t"] >= T12]
+        res[var]["12m:all"] = summ([x[var] for x in x12])
+        for key in ("trend", "touch", "regime"):
+            for val in sorted({x[key] for x in x12 if x[key]}):
+                res[var][f"12m:{key}:{val}"] = summ([x[var] for x in x12 if x[key] == val])
     gate = {v: bool(r["all"].get("n", 0) >= 200 and (r["all"].get("avg_R") or -9) >= 0.10 and (r["all"].get("t") or 0) >= 2) for v, r in res.items()}
     for var in ("A", "E15"):
         note(f"weak levels — exit {var}", "\n".join(f"{k}: {json.dumps(v, ensure_ascii=False)}" for k, v in res[var].items()) + f"\ngate (≥ +0.10R, n ≥ 200, t ≥ 2): {gate[var]}")

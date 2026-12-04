@@ -19,3 +19,5 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: lab-data, run-id: "${{ inputs.data_run }}", github-token: "${{ github.token }}" }
       - run: python -W ignore scripts/research/exit_ladder.py lab.npz exit_ladder.json
+      - name: setup 1 re-proof (the live detector, merged events)
+        run: python -W ignore scripts/research/setup1_reproof.py lab.npz setup1.json

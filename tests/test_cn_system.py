@@ -151,3 +151,14 @@ def test_one_live_alert_per_sleeve():
     CN.step(ctx, FU, ap, st, K(own={"armed": False}), 10000.0, NOW + 60_000, F.nosleep, lambda *_: None, data=data)
     live = [a["text"] for a in CN.led(st)["alerts"] if "включён на реальные деньги" in a["text"]]
     assert len(live) == 3 and not any("свои сетапы" in x for x in live)
+
+
+def test_capitulation_days_within_3_days_merge_into_the_first():
+    """04.12: as the study — a crash day < 3 days after the event belongs to it; the 72 h window counts from the first day"""
+    D = 86_400_000
+    base = NOW - NOW % D - 6 * D
+    closes = [60000, 56000, 52000, 51000, 50800, 50700, 50600]           # −6.7 % (day 1), −7.1 % (day 2), then flat
+    d = [(base + i * D, 1, 1, 1, c) for i, c in enumerate(closes)]
+    first_end = base + 2 * D                                             # the end of day 1
+    assert CN.capitulation_end(d, first_end + 10 * H) == first_end      # day 2 does not restart the window
+    assert CN.capitulation_end(d, first_end + 73 * H) is None

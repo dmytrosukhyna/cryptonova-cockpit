@@ -155,12 +155,17 @@ def study(rows, btc):
 
 
 def summ(xs):
-    R = [r for _, r in xs if math.isfinite(r)]
+    R = [r for _, r in sorted(xs) if math.isfinite(r)]
     if len(R) < 3:
         return {"n": len(R)}
     g, l_ = sum(r for r in R if r > 0), -sum(r for r in R if r < 0)
     sd = statistics.stdev(R)
-    return {"n": len(R), "avg_R": round(statistics.mean(R), 3), "pf": round(g / l_, 2) if l_ else None,
+    eq = pk = dd = 0.0
+    for r in R:
+        eq += r
+        pk = max(pk, eq)
+        dd = min(dd, eq - pk)
+    return {"n": len(R), "avg_R": round(statistics.mean(R), 3), "pf": round(g / l_, 2) if l_ else None, "max_dd_R": round(dd, 1),
             "t": round(statistics.mean(R) / (sd / math.sqrt(len(R))), 2) if sd else 0.0, "win": round(sum(1 for r in R if r > 0) / len(R), 2)}
 
 
@@ -183,13 +188,15 @@ def main(outp):
     D = {k: {"n": len(x), "mean_pct": round(100 * statistics.mean(x), 2) if x else None, "median_pct": round(100 * statistics.median(x), 2) if x else None,
              "up": round(sum(1 for r in x if r > 0) / len(x), 2) if x else None} for k, x in desc.items()}
     T = {v: summ(xs) for v, xs in sorted(trades.items())}
+    T12 = {v: summ([x for x in xs if x[0] >= 1764547200000]) for v, xs in sorted(trades.items())}   # 04.12 (owner 17:17): the last 12 months
+    note("news pump — trades, last 12 months (R)", "\n".join(f"{v}: {json.dumps(s)}" for v, s in T12.items()))
     ok = [(v, s) for v, s in T.items() if s.get("n", 0) >= 30 and (s.get("avg_R") or -9) > 0]
     best = max(ok, key=lambda x: x[1]["avg_R"])[0] if ok else None
     note("news pump — data", f"{len(U)} coins ({', '.join(U[:12])}…), no Binance history: {', '.join(miss) or '—'}; events {n_ev}; "
          f"most: {sorted(per_coin.items(), key=lambda x: -x[1])[:8]}")
     note("news pump — what happened next (from the event close)", "\n".join(f"+{k}: {json.dumps(v)}" for k, v in D.items()))
     note("news pump — trades (R)", "\n".join(f"{v}: {json.dumps(s)}" for v, s in T.items()) + f"\nbest (n ≥ 30, avg R > 0): {best or 'нет'}")
-    json.dump({"universe": U, "missing": miss, "events": n_ev, "per_coin": per_coin, "desc": D, "trades": T, "best": best}, open(outp, "w"), ensure_ascii=False)
+    json.dump({"universe": U, "missing": miss, "events": n_ev, "per_coin": per_coin, "desc": D, "trades": T, "trades_12m": T12, "best": best}, open(outp, "w"), ensure_ascii=False)
 
 
 if __name__ == "__main__":

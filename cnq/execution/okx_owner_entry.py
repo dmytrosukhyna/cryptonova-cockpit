@@ -376,11 +376,8 @@ def cfg_rebound(ov: dict | None) -> dict | None:
 
 
 def _funding(ctx, inst_id: str) -> float | None:
-    try:
-        d = ctx.get("/api/v5/public/funding-rate", {"instId": inst_id}, signed=False) or [{}]
-        return float((d[0] or {}).get("fundingRate"))
-    except Exception:  # noqa: BLE001
-        return None
+    from . import cn_system as CN
+    return CN.last_funding(ctx, inst_id)
 
 
 def step_rebound(ctx, FU, ap, st: dict, k: dict, bud: float, now: int, sleep, log) -> dict:
@@ -396,7 +393,7 @@ def step_rebound(ctx, FU, ap, st: dict, k: dict, bud: float, now: int, sleep, lo
         S["done"] = now
         own.setdefault("alerts", []).append({"t": now, "text": "Сделки системы — отскок: срок ключа вышел, входов " + ("нет." if not S["fills"] else "больше не будет.")})
         return out
-    t_ev = _ms(k["event_end_utc"])
+    t_ev = _ms(k["event_end_utc"])                  # the event the owner approved (03.12 → its end 04.12 00:00 UTC)
     b1 = [r for r in _closed(ctx, "BTC-USDT-SWAP", "1H", 24) if r[0] >= _ms(k["not_before_utc"]) - H4]
     if b1 and min(r[4] for r in b1) < float(k["cancel_below"]):
         S["done"] = now

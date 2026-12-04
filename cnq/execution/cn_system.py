@@ -173,18 +173,31 @@ def atr(rows: list, n: int = 14) -> float:
     return sum(tr) / len(tr) if tr else 0.0
 
 
-def capitulation_end(btc_daily: list, now: int, drop: float = 0.05, window_h: int = 72) -> int | None:
-    """the end (next day's 00:00 UTC) of the latest UTC day with a BTC close-to-close ≤ −drop, if it ended ≤ window_h ago"""
+def capitulation_end(btc_daily: list, now: int, drop: float = 0.05, window_h: int = 72, merge_days: int = 3) -> int | None:
+    """the end (next day's 00:00 UTC) of the latest capitulation EVENT if it ended ≤ window_h ago. As in the study
+    (scripts/research/post_crash_setups.events): an event = a UTC day with a BTC close-to-close ≤ −drop; a crash day < merge_days after
+    the previous event's end belongs to that event (the window keeps counting from the FIRST day)."""
     d = sorted(btc_daily)
-    for p, r in reversed(list(zip(d, d[1:]))):
+    ev, last = [], None
+    for p, r in zip(d, d[1:]):
         end = int(r[0]) + DAY
         if end > now:
-            continue
-        if now - end > window_h * H:
-            return None
-        if r[4] / p[4] - 1 <= -drop:
-            return end
+            break
+        if r[4] / p[4] - 1 <= -drop and (last is None or end - last >= merge_days * DAY):
+            ev.append(end)
+            last = end
+    if ev and now - ev[-1] <= window_h * H:
+        return ev[-1]
     return None
+
+
+def last_funding(ctx, inst_id: str) -> float | None:
+    """the last SETTLED funding rate (as the study reads it: the rate in force at the signal bar), not the predicted next one"""
+    try:
+        d = ctx.get("/api/v5/public/funding-rate-history", {"instId": inst_id, "limit": "1"}, signed=False) or []
+        return float(d[0].get("realizedRate") or d[0].get("fundingRate"))
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def detect_retest_low(h1: list, t_event_end: int, funding: float | None) -> dict | None:
@@ -445,7 +458,7 @@ def step(ctx, FU, ap, st: dict, ov: dict, equity: float, now: int, sleep, log, e
             for coin in sl.get("own", {}).get("coins") or ["BTC", "ETH", "SOL", "XRP", "DOGE", "ADA", "LINK", "AVAX", "LTC", "BNB"]:
                 try:
                     h1 = OE._closed(ctx, f"{coin}-USDT-SWAP", "1H", 100)
-                    fr = float(((ctx.get("/api/v5/public/funding-rate", {"instId": f"{coin}-USDT-SWAP"}, signed=False) or [{}])[0]).get("fundingRate") or 0)
+                    fr = last_funding(ctx, f"{coin}-USDT-SWAP")
                 except Exception:  # noqa: BLE001
                     continue
                 sg = detect_retest_low(h1, t_end, fr)

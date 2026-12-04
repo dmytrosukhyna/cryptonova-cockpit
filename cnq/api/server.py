@@ -63,6 +63,7 @@ from . import levels_lab as levels_lab_api
 from . import improver as improver_api
 from . import weekend as weekend_api
 from . import dca as dca_api
+from . import virtual as virtual_api
 from . import dca_safe as dca_safe_api
 from . import breakdown as breakdown_api
 from . import situation as situation_api
@@ -176,6 +177,8 @@ class Api:
         self.weekend = weekend_api.Weekend(os.path.join(os.path.dirname(os.path.abspath(web_dir)), "data", "weekend"))
         # 01.12 (owner): DCA bot desks d1–d4 — paper, owner-only, <run>/data/dca; never the real account
         self.dca = dca_api.Dca(os.path.join(os.path.dirname(os.path.abspath(web_dir)), "data", "dca"))
+        self.virtual = virtual_api.Virtual(os.path.join(os.path.dirname(os.path.abspath(web_dir)), "data", "virtual"), web_dir,
+                                           os.path.join(os.path.dirname(os.path.abspath(web_dir)), "data", "dca"))   # 04.12 18:57: demo only
         # 02.12 (owner): DCA desks with a safety system (minute kill switch) — paper, owner-only, <run>/data/dca_safe
         self.dca_safe = dca_safe_api.DcaSafe(os.path.join(os.path.dirname(os.path.abspath(web_dir)), "data", "dca_safe"))
         # 03.12 (owner): «Пробой вниз · шорт (тест)» — paper, owner-only
@@ -1277,6 +1280,7 @@ def main() -> int:
     api.breakdown.start()                    # 03.12: «Пробой вниз · шорт (тест)» — paper, every 10 minutes
     api.dca_safe.start()                     # 02.12: DCA with a safety system — paper, kill switch every minute
     api.dca.start()                          # 01.12: DCA bot desks d1–d4 — paper, every 10 minutes
+    api.virtual.start()                      # 04.12 18:57 (owner): the virtual account «CRYPTO NOVA AI» — demo, never real
     api.weekend.start()                      # 29.11: «Выходные → понедельник (тест)» — paper, every 10 minutes                     # 27.11: the desk improver — once a UTC day, a separate low-priority process                   # 27.11: «Уровни · лаборатория (тест)» — paper, every 10 minutes, owner-only output                           # 26.11: «Квазимодо 4ч · лонг · 3R (тест)» — paper, every 10 minutes, owner-only output
     api.hacks.start()                        # 20.11: «Взломы → шорт (тест)» — paper, every 5 minutes, owner-only output
     api.peter_cloud.start()                  # 11.11: «Питер» through MetaApi — polls only while the owner has connected it

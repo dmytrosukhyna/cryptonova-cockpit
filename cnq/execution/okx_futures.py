@@ -1351,6 +1351,11 @@ def step(env=None, opener=None, desks: list | None = None, now: int | None = Non
             res["hack_short"] = HS.step(ctx, sys.modules[__name__], ap, st, ova_, budget(cl, st, env, now)["usd"], now, sleep,
                                         lambda e: log(e, log_path), env)
             HS.status(st, env, now)
+        try:                                            # 04.12 18:57 (owner): the real account at the switch to demo — read-only, once
+            from . import real_snapshot as RSN, okx_dca as DCA_
+            RSN.step(ctx, ova_, st, now, env, DCA_.load_state(env))
+        except Exception as e:  # noqa: BLE001
+            log({"ev": "real_snapshot_error", "error": str(e)[:200]}, log_path)
         from . import cn_system as CN                   # 04.12 (owner 08:42): «система CRYPTO NOVA AI» — OFF unless cn_system_1204 armed
         kcn = CN.armed(ova_)
         if kcn:

@@ -67,7 +67,20 @@ def test_model_keeps_coins_and_mirrors_only_the_exchange_stop(tmp_path):
         os.chdir(cwd)
 
 
-def test_model_swaps_only_into_a_better_rising_coin_within_the_day_cap():
+def test_model_swaps_only_into_a_better_rising_coin_within_the_day_cap(tmp_path):
+    """the model reads web/public_real.json from the cwd («spot_stop_fired»): run in an empty folder so the live account's
+    stops (05.12: BTC 49 400 fired on 04.12) do not leak into the test"""
+    cwd = os.getcwd()
+    os.makedirs(tmp_path / "web")
+    json.dump({"actions": []}, open(tmp_path / "web" / "public_real.json", "w"))
+    os.chdir(tmp_path)
+    try:
+        _swaps_only_into_a_better_rising_coin()
+    finally:
+        os.chdir(cwd)
+
+
+def _swaps_only_into_a_better_rising_coin():
     import sqlite3
     from cnq.agents import spot_profiles as sp
     T0 = 1_790_000_000_000

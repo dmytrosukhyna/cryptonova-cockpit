@@ -1,42 +1,42 @@
 {
- "asof": 1796455680000,
- "updated": "2026-12-05T07:28Z",
+ "asof": 1796469533669,
+ "updated": "2026-12-05T11:27Z",
  "horizon": "24h / 72h",
- "summary_ru": "Минимум обвала ($41 540) не обновляется уже ~8 часов, биткоин понемногу выкупают — $44 858. Фандинг ушёл в минус, толпа переходит в шорты, ликвидируют шорты — на сутки склон слабо к росту (55). Но деньги продолжают уходить: из ETF за пятницу −$536 млн, Metaplanet может продать BTC на $320 млн, Standard Chartered снизил цели — на три дня склон слабо к снижению (53). Закрытие 4ч выше $46 000 — отскок крепнет; ниже $43 000 — снова вниз. Это оценка вероятности, не сигнал.",
+ "summary_ru": "Биткоин второй раз за сутки пролили: в 12:30 по Киеву за 15 минут до $41 888, и снова выкупили — сейчас $44 079. Ночной минимум $41 540 устоял, на этот раз вынесли уже лонги, толпа ушла в шорты, фандинг около нуля — на сутки склон слабо к отскоку (52). Но продавец не закончил: максимумы снижаются, страх в опционах растёт, из стейблкоинов за сутки ушёл $1 млрд, а спор о квантовой защите биткоина только разгорается — на три дня склон слабо к снижению (54). Закрытие 4ч выше $45 500 — отскок крепнет; ниже $43 000 — снова вниз. Это оценка вероятности, не сигнал.",
  "assets": [
   {
    "asset": "BTC",
-   "price": 44858,
+   "price": 44079,
    "direction": "лонг",
    "direction_72h": "шорт",
-   "confidence": 55,
-   "confidence_72h": 53,
+   "confidence": 52,
+   "confidence_72h": 54,
    "horizon": "24h",
-   "text_ru": "BTC $44.9k: минимум держится, толпа в шортах — на сутки слабо к отскоку (55); отток из ETF и возможная продажа Metaplanet — на 3 дня слабо к снижению (53)."
+   "text_ru": "BTC $44.1k: второй пролив до $41.9k выкуплен, плечо вычищено — на сутки слабо к отскоку (52); максимумы снижаются, деньги уходят — на 3 дня слабо к снижению (54)."
   }
  ],
  "features": {
   "fng": 9,
-  "btc_dom": 53.42,
-  "funding_btc_okx": -2.77e-05,
-  "oi_btc_chg24_pct": -18.82,
-  "oi_btc_chg4_pct": 2.0,
-  "taker_buy_share_4h_btc": 0.489,
-  "put_call_oi_deribit": 0.81,
-  "put_call_vol24_deribit": 0.763,
-  "ls_ratio_btc": 2.53,
-  "book_imb_2pct_btc": -0.0067,
-  "dvol_btc": 99.26,
-  "skew_10pct_btc": 32.4,
-  "dvol_eth": 91.93,
-  "skew_10pct_eth": 30.04
+  "btc_dom": 53.13,
+  "funding_btc_okx": -1e-06,
+  "oi_btc_chg24_pct": -21.64,
+  "oi_btc_chg4_pct": -4.24,
+  "taker_buy_share_4h_btc": 0.4923,
+  "put_call_oi_deribit": 0.792,
+  "put_call_vol24_deribit": 0.673,
+  "ls_ratio_btc": 2.46,
+  "book_imb_2pct_btc": 0.1193,
+  "dvol_btc": 103.81,
+  "skew_10pct_btc": 31.5,
+  "dvol_eth": 97.41,
+  "skew_10pct_eth": 32.9
  },
  "score": {
-  "resolved_24h": 82,
-  "hits_24h": 42,
-  "resolved_72h": 70,
-  "hits_72h": 48,
-  "note_ru": "На сутки: 42 из 82 верно; 32 направленные оценки дали в среднем +2.82% по направлению. На 3 дня: 48 из 70 верно; 25 направленных — в среднем +5.68%. Оценки соседних запусков перекрываются — до ~30 независимых дней выводов нет."
+  "resolved_24h": 83,
+  "hits_24h": 43,
+  "resolved_72h": 71,
+  "hits_72h": 49,
+  "note_ru": "На сутки: 43 из 83 верно; 33 направленные оценки дали в среднем +3.16% по направлению. На 3 дня: 49 из 71 верно; 26 направленных — в среднем +6.48%. Оценки соседних запусков перекрываются — до ~30 независимых дней выводов нет."
  },
  "disclaimer_ru": "Оценка вероятности, не торговый сигнал. Направление на 1–3 дня на истории угадывается немногим лучше монетки.",
  "history_check": {
@@ -47,30 +47,34 @@
  },
  "news": [
   {
-   "t": "StanChart снизил цели по BTC; Metaplanet может продать BTC на $320 млн",
-   "u": "https://www.theblock.co/newsletters/the-daily/2026-12-04-stanchart-bitcoin-price-targets-metaplanet-btc-more-crypto-news-450718"
+   "t": "The National: биткоин у минимума почти за 3 года — страх за шифрование из-за ИИ",
+   "u": "https://www.thenationalnews.com/business/money/2026/12/05/bitcoin-nears-three-year-low-of-under-42000-as-ai-encryption-fears-grow/"
   },
   {
-   "t": "BTC ниже $44 000 — −50% за 2026 год",
-   "u": "https://www.cryptotimes.io/2026/12/05/bitcoin-price-crashes-below-44000-down-50-in-2026/"
+   "t": "Investing.com: BTC ниже $45k — опасения о безопасности бьют по доверию институционалов",
+   "u": "https://www.investing.com/news/cryptocurrency-news/bitcoin-languishes-below-45k-as-security-fears-shake-institutional-confidence-5068655"
   },
   {
-   "t": "Обзор рынка 05.12: ETH, SOL, XRP −10%+",
-   "u": "https://www.cryptotimes.io/2026/12/05/crypto-markets-live-bitcoin-eth-sol-xrp-price-crashes/"
+   "t": "Coinpedia: ликвидации $3.91 млрд, BTC до $42K — 4 причины",
+   "u": "https://coinpedia.org/news/bitcoin-crashes-to-42k-as-3-91b-gets-liquidated-4-reasons-behind-the-drop/"
   },
   {
-   "t": "Акции США: тяжёлая неделя для техсектора",
-   "u": "https://finance.yahoo.com/news/live/stock-market-today-dow-sp-500-nasdaq-sink-amid-tech-exodus-on-wall-street-161634716.html"
+   "t": "Yahoo Finance: квантовые акции и слух про OpenAI — BTC ниже $42 000",
+   "u": "https://finance.yahoo.com/technology/article/bitcoin-crashes-below-42000-as-quantum-stocks-big-week-runs-into-an-openai-rumor-014623435.html"
   },
   {
-   "t": "Исследователь OpenAI опроверг заявление про P=BQP",
-   "u": "https://www.nacionale.com/en/articles/did-openai-prove-p-bqp-researcher-denies-shkreli-claim"
+   "t": "Wu Blockchain: спор Adam Back, toly и Nic Carter о темпе постквантового апгрейда",
+   "u": "https://x.com/WuBlockchain/status/2129165664384381289"
   }
  ],
  "events_48h": [
   {
    "t": "2026-12-05",
    "ru": "Выходные — тонкая ликвидность"
+  },
+  {
+   "t": "2026-12-07",
+   "ru": "Открытие недели после обвала"
   },
   {
    "t": "2026-12-09",
@@ -84,9 +88,11 @@
  "levels": {
   "support": [
    43000,
+   41888,
    41540
   ],
   "resistance": [
+   45500,
    46000,
    47400
   ]

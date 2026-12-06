@@ -1,0 +1,81 @@
+{
+ "skipped_no_m7": 2,
+ "n": 243,
+ "cells": {
+  "down": {
+   "LONG": {
+    "n": 137,
+    "mean": -10.22,
+    "pf": 0.31,
+    "win": 43,
+    "t": -4.21
+   },
+   "SHORT": {
+    "n": 98,
+    "mean": 4.2,
+    "pf": 1.8,
+    "win": 64,
+    "t": 1.79
+   },
+   "long_minus_short": -14.42,
+   "t": -4.27,
+   "halves": [
+    {
+     "nL": 69,
+     "nS": 48,
+     "diff_t": [
+      -17.32,
+      -4.34
+     ]
+    },
+    {
+     "nL": 68,
+     "nS": 50,
+     "diff_t": [
+      -11.83,
+      -2.24
+     ]
+    }
+   ],
+   "days": 34
+  },
+  "up": {
+   "LONG": {
+    "n": 7,
+    "mean": -17.09,
+    "pf": 0.0,
+    "win": 0,
+    "t": -4.82
+   },
+   "SHORT": {
+    "n": 1,
+    "mean": 2.13,
+    "pf": null,
+    "win": 100,
+    "t": null
+   },
+   "long_minus_short": null,
+   "t": null,
+   "halves": [
+    {
+     "nL": 4,
+     "nS": 0,
+     "diff_t": [
+      null,
+      null
+     ]
+    },
+    {
+     "nL": 3,
+     "nS": 1,
+     "diff_t": [
+      null,
+      null
+     ]
+    }
+   ],
+   "days": 2
+  }
+ },
+ "passed": true
+}

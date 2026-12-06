@@ -1,0 +1,29 @@
+name: research-adaptive-trend
+# 06.12 (researcher deep run, backlog 366): AdaptiveTrend (arXiv 2602.11708) with ONE fixed lookback vs plain weekly momentum.
+# scripts/research/adaptive_trend366.py — public data.binance.vision files only, no keys, no trading. Manual only.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: adaptive-trend, cancel-in-progress: false }
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/cache@v4
+        with:
+          path: /tmp/atcache
+          key: atcache-${{ github.run_id }}
+          restore-keys: |
+            atcache-
+      - name: Study
+        run: python scripts/research/adaptive_trend366.py docs/research/adaptive_trend366.md docs/research/adaptive_trend366.json
+      - name: Commit
+        run: |
+          git config user.name "cnq-bot"; git config user.email "cnq-bot@users.noreply.github.com"
+          git add docs/research/adaptive_trend366.md docs/research/adaptive_trend366.json && git commit -q -m "research: adaptive trend 366 [skip ci]" || exit 0
+          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep $((i*7)); done

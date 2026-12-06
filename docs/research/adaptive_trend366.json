@@ -1,0 +1,213 @@
+{
+ "lookbacks": {
+  "28": {
+   "AT": {
+    "n": 104,
+    "mean": -0.807,
+    "A": -0.388,
+    "B": -1.227,
+    "sharpe": -0.57,
+    "sharpeA": -0.22,
+    "sharpeB": -1.2,
+    "total": -74.8,
+    "maxdd": -81.0
+   },
+   "B1": {
+    "n": 104,
+    "mean": -0.359,
+    "A": 0.634,
+    "B": -1.352,
+    "sharpe": -0.34,
+    "sharpeA": 0.57,
+    "sharpeB": -1.35,
+    "total": -49.1,
+    "maxdd": -69.2
+   },
+   "EW": {
+    "n": 104,
+    "mean": -1.454,
+    "A": -1.934,
+    "B": -0.973,
+    "sharpe": -1.11,
+    "sharpeA": -1.19,
+    "sharpeB": -1.06,
+    "total": -86.5,
+    "maxdd": -89.0
+   },
+   "BTC": {
+    "n": 104,
+    "mean": -0.306,
+    "A": 0.0,
+    "B": -0.612,
+    "sharpe": -0.39,
+    "sharpeA": 0.0,
+    "sharpeB": -0.74,
+    "total": -38.3,
+    "maxdd": -51.8
+   },
+   "AT_minus_B1": {
+    "n": 104,
+    "mean": -0.449,
+    "A": -1.022,
+    "B": 0.125,
+    "sharpe": -0.35,
+    "sharpeA": -0.74,
+    "sharpeB": 0.11,
+    "total": -59.2,
+    "maxdd": -75.3
+   },
+   "t_diff": -0.5,
+   "beta_AT_EW": 0.51,
+   "trades_long": 4775,
+   "trades_short": 4345,
+   "mean_long_net": -0.52,
+   "mean_short_net": 0.55,
+   "win_long": 28,
+   "win_short": 37,
+   "gross_expo": 1.76,
+   "pass": false
+  },
+  "12": {
+   "AT": {
+    "n": 104,
+    "mean": -2.756,
+    "A": -2.781,
+    "B": -2.731,
+    "sharpe": -1.49,
+    "sharpeA": -1.25,
+    "sharpeB": -1.95,
+    "total": -97.7,
+    "maxdd": -98.0
+   },
+   "B1": {
+    "n": 104,
+    "mean": 0.119,
+    "A": 1.057,
+    "B": -0.82,
+    "sharpe": 0.11,
+    "sharpeA": 0.98,
+    "sharpeB": -0.82,
+    "total": -15.4,
+    "maxdd": -64.3
+   },
+   "EW": {
+    "n": 104,
+    "mean": -1.454,
+    "A": -1.934,
+    "B": -0.973,
+    "sharpe": -1.11,
+    "sharpeA": -1.19,
+    "sharpeB": -1.06,
+    "total": -86.5,
+    "maxdd": -89.0
+   },
+   "BTC": {
+    "n": 104,
+    "mean": -0.306,
+    "A": 0.0,
+    "B": -0.612,
+    "sharpe": -0.39,
+    "sharpeA": 0.0,
+    "sharpeB": -0.74,
+    "total": -38.3,
+    "maxdd": -51.8
+   },
+   "AT_minus_B1": {
+    "n": 104,
+    "mean": -2.875,
+    "A": -3.838,
+    "B": -1.911,
+    "sharpe": -1.73,
+    "sharpeA": -1.97,
+    "sharpeB": -1.43,
+    "total": -97.7,
+    "maxdd": -97.8
+   },
+   "t_diff": -2.44,
+   "beta_AT_EW": 0.8,
+   "trades_long": 6208,
+   "trades_short": 5361,
+   "mean_long_net": -1.11,
+   "mean_short_net": 0.09,
+   "win_long": 28,
+   "win_short": 37,
+   "gross_expo": 2.2,
+   "pass": false
+  },
+  "56": {
+   "AT": {
+    "n": 104,
+    "mean": -0.179,
+    "A": 0.353,
+    "B": -0.712,
+    "sharpe": -0.15,
+    "sharpeA": 0.27,
+    "sharpeB": -0.71,
+    "total": -41.6,
+    "maxdd": -54.6
+   },
+   "B1": {
+    "n": 104,
+    "mean": -0.178,
+    "A": 0.9,
+    "B": -1.256,
+    "sharpe": -0.17,
+    "sharpeA": 0.78,
+    "sharpeB": -1.38,
+    "total": -37.2,
+    "maxdd": -61.9
+   },
+   "EW": {
+    "n": 104,
+    "mean": -1.454,
+    "A": -1.934,
+    "B": -0.973,
+    "sharpe": -1.11,
+    "sharpeA": -1.19,
+    "sharpeB": -1.06,
+    "total": -86.5,
+    "maxdd": -89.0
+   },
+   "BTC": {
+    "n": 104,
+    "mean": -0.306,
+    "A": 0.0,
+    "B": -0.612,
+    "sharpe": -0.39,
+    "sharpeA": 0.0,
+    "sharpeB": -0.74,
+    "total": -38.3,
+    "maxdd": -51.8
+   },
+   "AT_minus_B1": {
+    "n": 104,
+    "mean": -0.002,
+    "A": -0.547,
+    "B": 0.543,
+    "sharpe": -0.0,
+    "sharpeA": -0.64,
+    "sharpeB": 0.56,
+    "total": -19.7,
+    "maxdd": -44.4
+   },
+   "t_diff": -0.0,
+   "beta_AT_EW": 0.33,
+   "trades_long": 3912,
+   "trades_short": 3824,
+   "mean_long_net": -0.31,
+   "mean_short_net": 0.68,
+   "win_long": 29,
+   "win_short": 37,
+   "gross_expo": 1.49,
+   "pass": false
+  }
+ },
+ "verdict": {
+  "pass": false,
+  "primary": false,
+  "contradicting": [
+   12,
+   56
+  ]
+ }
+}

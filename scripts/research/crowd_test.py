@@ -87,23 +87,55 @@ def register():
     day = dt.datetime.now(dt.timezone(dt.timedelta(hours=2))).strftime("%Y-%m-%d")
     for coin in C.COINS:
         for hid, tpl, p in (("H1", "crowd_extreme", {"pct": 10, "hold": 24}), ("H2", "crowd_surge", {"x": 3, "hold": 24}),
-                            ("H3", "crowd_div", {"y": 3, "hold": 24})):
+                            ("H3", "crowd_div", {"y": 3, "hold": 24}),
+                            # 06.12 21:10: Binance answers 451 from GitHub runners and keeps 30 days; OKX rubik keeps 1D ≈ 3 years and
+                            # 1H ≈ 60 days → the same rules on the OKX crowd, pre-registered before their first test
+                            ("H1o", "crowd_extreme", {"pct": 10, "hold": 24, "src": "okx1D"}), ("H2o", "crowd_surge", {"x": 3, "hold": 24, "src": "okx1H"})):
             rid = f"crowd1206_{hid}_{coin}"
             if rid in have:
                 continue
             p = {"coin": coin, **p}
+            title = RL.TEMPLATES[tpl].format(**p) + ({"okx1D": " · толпа по OKX, дневные данные", "okx1H": " · толпа по OKX, часовые данные"}.get(p.get("src"), ""))
             rows.append({"id": rid, "source": "owner", "family": RL.FAMILY_OF[tpl], "template": tpl, "params": p, "date": day,
-                         "title": RL.TEMPLATES[tpl].format(**p), "verdict": "не проверено",
+                         "title": title, "verdict": "не проверено",
                          "note_ru": "владелец 06.12 20:50: индикатор «толпа» (видео о розничных счетах лонг/шорт против цены)"})
     RL.append(rows)
     print(f"::notice title=crowd register::{len(rows)} rows; {RL.publish(RL.load())['line_ru']}", flush=True)
 
 
-def history(coin):
-    """{hour t: {crowd, top_pos}} from Binance 1h (≤ 30 days) ∪ the server log; price bars from OKX 1H"""
+def okx_history(coin, per):
+    """{hour t: {crowd}} from OKX rubik (1H ≈ 60 days, 1D ≈ 3 years); a value is used only from the END of its period (stamp + period),
+    spread over every hour until the next one is known"""
+    step = {"1H": H, "1D": DAY}[per]
+    acc, end = {}, int(time.time() * 1000)
+    for _ in range(80):
+        try:
+            page = C.okx_crowd(coin, per, http=_get, end=end)
+        except Exception as e:  # noqa: BLE001
+            print(f"::warning title=crowd okx {coin} {per}::{type(e).__name__}", flush=True)
+            break
+        if not page or min(page) >= end:
+            break
+        acc.update(page)
+        end = min(page)
+        time.sleep(0.25)
+    S = {}
+    ks = sorted(acc)
+    for i, t in enumerate(ks):
+        known = t + step
+        nxt = ks[i + 1] + step if i + 1 < len(ks) else known + step
+        for h in range(known // H * H, nxt, H):
+            S[h] = {"crowd": acc[t]}
+    return S
+
+
+def history(coin, src=None):
+    """{hour t: {crowd, top_pos}} from Binance 1h (≤ 30 days) ∪ the server log — or, for the OKX variants, OKX rubik; price bars OKX 1H"""
     now = int(time.time() * 1000)
     S = {}
-    for m in ("crowd", "top_pos"):
+    if src in ("okx1H", "okx1D"):
+        S = {t + H: v for t, v in okx_history(coin, src[3:]).items()}      # trades() reads hour x at stamp x + 1h
+    for m in (("crowd", "top_pos") if not src else ()):
         end = now
         for _ in range(4):
             try:
@@ -118,6 +150,8 @@ def history(coin):
             end = min(page) - 1
             time.sleep(0.2)
     try:
+        if src:
+            raise LookupError("okx variant")
         sv = _get(SERVER + "/v2/diag/crowd_hist")
         cols = sv.get("cols") or []
         for r in (sv.get("coins") or {}).get(coin) or []:
@@ -126,11 +160,13 @@ def history(coin):
             for m in ("crowd", "top_pos"):
                 if d.get(m) is not None:
                     x.setdefault(m, d[m])
+    except LookupError:
+        pass
     except Exception as e:  # noqa: BLE001
         print(f"::warning title=crowd server log::{type(e).__name__}", flush=True)
     bars, after = {}, now + H
     t_min = min(S) - 40 * DAY if S else now - 60 * DAY
-    for _ in range(200):
+    for _ in range(400):
         d = (_get(f"https://www.okx.com/api/v5/market/history-candles?instId={coin}-USDT-SWAP&bar=1H&limit=100&after={after}") or {}).get("data") or []
         if not d:
             break
@@ -204,9 +240,10 @@ def test():
     now = int(time.time() * 1000)
     for h in rows:
         coin = (h.get("params") or {}).get("coin", "BTC")
-        if coin not in cache:
-            cache[coin] = history(coin)
-        S, bars = cache[coin]
+        src = (h.get("params") or {}).get("src")
+        if (coin, src) not in cache:
+            cache[(coin, src)] = history(coin, src)
+        S, bars = cache[(coin, src)]
         days = round((max(S) - min(S)) / DAY, 1) if S else 0
         xs = trades(h, S, bars)
         t_end = bars[-1][0] if bars else now

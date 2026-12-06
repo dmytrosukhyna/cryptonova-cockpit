@@ -87,5 +87,5 @@ def test_the_nine_owner_rows_are_registered_once(tmp_path, monkeypatch):
     monkeypatch.setattr(RL, "LEDGER", str(tmp_path / "l.jsonl")); monkeypatch.setattr(RL, "WEB", str(tmp_path / "w.json"))
     CT.register(); CT.register()
     rows = RL.load()
-    assert len(rows) == 9 and {r["source"] for r in rows} == {"owner"} and {r["family"] for r in rows} == {"crowd"}
+    assert len(rows) == 15 and {r["source"] for r in rows} == {"owner"} and {r["family"] for r in rows} == {"crowd"}
     assert all("{" not in r["title"] for r in rows)

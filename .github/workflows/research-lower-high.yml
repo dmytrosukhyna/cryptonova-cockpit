@@ -1,0 +1,31 @@
+name: research-lower-high
+# 06.12 (market-view daily study): after a deep drawdown, does breaking the last lower high predict more upside 24/72 h ahead?
+# scripts/research/lower_high_break.py — public data.binance.vision files only, no keys, no trading. Manual only.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: lower-high, cancel-in-progress: false }
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/cache@v4
+        with:
+          path: /tmp/mvcache
+          key: lowerhigh-${{ github.run_id }}
+          restore-keys: |
+            lowerhigh-
+            postflush-
+            mvhist-
+      - name: Study
+        run: python scripts/research/lower_high_break.py docs/research/lower_high_break_2026-12-06.md docs/research/lower_high_break_2026-12-06.json
+      - name: Commit
+        run: |
+          git config user.name "cnq-bot"; git config user.email "cnq-bot@users.noreply.github.com"
+          git add docs/research/lower_high_break_2026-12-06.md docs/research/lower_high_break_2026-12-06.json && git commit -q -m "market-view: lower-high break study [skip ci]" || exit 0
+          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep $((i*7)); done

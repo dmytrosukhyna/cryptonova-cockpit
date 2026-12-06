@@ -50,7 +50,8 @@ def test_copies_stay_paused_for_the_real_sleeve():
     assert ov["fut_pause_1203"]["on"] is True and ov["owner_entries_1203"]["on"] is False       # 04.12 18:57: demo only
     oe = ov["owner_entries_1203"]
     assert oe["now"]["stops"] == {"BTC": 50700, "ETH": 1475, "SOL": 62.2} and oe["lev_max"] == 3 and oe["risk_pct"] == 0.005
-    assert ov["dca_real_1202"]["no_new_buys"] is True and ov["dca_real_1202"]["long_only"] is True
+    d_ = ov["dca_real_1202"]                    # 06.12 10:40 (owner «Да»): new DCA entries again, $100, 2 bots, long only, corridor 40 700
+    assert d_["no_new_buys"] is False and d_["long_only"] is True and d_["working_usd"] == 100 and d_["range_floor"] == 40700 and "10:40" in d_["reason_1206"]
     a = O.active(ov, 1_796_320_000_000, real=True)
     assert O.blocked(a, "ETH", "LONG", 1_796_320_000_000)
 
@@ -227,7 +228,7 @@ def test_1204_key_is_armed_with_the_owner_yes_and_guards_unchanged():
     assert k["armed"] is False and k["approved"] == "owner 03.12 22:37 «Да»" and k["condition"]["btc_close_above"] == 52900
     assert k["condition"]["last_1h_bar_utc"] == "2026-12-03T21:00:00Z" and k["expires_utc"] == "2026-12-03T22:15:00Z"
     assert k["lev_max"] == 3 and k["risk_pct"] == 0.005 and k["tp"]["BTC"] == 55000 and k["pre_nfp"]["t_utc"] == "2026-12-04T13:00:00Z"
-    assert ov["fut_pause_1203"]["on"] is True and ov["dca_real_1202"]["no_new_buys"] is True and ov["owner_sizing_1203"]["max_total_risk_pct"] == 3
+    assert ov["fut_pause_1203"]["on"] is True and ov["dca_real_1202"]["bots"] == 2 and ov["owner_sizing_1203"]["max_total_risk_pct"] == 3
     assert not OE.cfg1204(ov) and OE.cfg1204({"owner_entries_1204": {**k, "armed": True}})
 
 

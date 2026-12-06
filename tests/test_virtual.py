@@ -58,7 +58,7 @@ def test_real_card_stays_real_and_new_entries_stay_off():
     ov = json.load(open("config/owner_overrides.json", encoding="utf-8"))
     assert PR.stopped_ru(ov) is None and "19:27" in ov["real_stop_1204"]["changed_ru"]          # 04.12 19:27: no «stopped» card
     assert PR.stopped_ru({"real_stop_1204": {"on": True}}) == "торговля остановлена 04.12"
-    assert ov["dca_real_1202"]["no_new_buys"] is True and "19:27" in ov["dca_real_1202"]["no_new_buys_ru"] and ov["cn_system_1204"]["armed"] is False and ov["hack_short_1203"]["armed"] is False
+    assert ov["dca_real_1202"]["no_new_buys"] is False and "19:27" in ov["dca_real_1202"]["no_new_buys_ru"] and ov["dca_real_1202"]["kill_loss"] == 50 and ov["cn_system_1204"]["armed"] is False and ov["hack_short_1203"]["armed"] is False
     assert ov["spot_protect_1203"]["on"] is True and ov["zec_spot_1203"]["on"] is True                    # the spot stops stay
     assert ov["fut_pause_1203"]["on"] is True
 

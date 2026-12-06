@@ -352,3 +352,66 @@ def test_close_without_history_is_pending_then_resolved_and_regime_side_gate():
     finally:
         D.btc_regime = orig
     assert not r["opened"] and D.load_state(e2)["skips"]["SOL"].startswith("режим BTC 4ч вниз")
+
+
+def _key_1206(ov):
+    ov["dca_real_1202"].update({"budget": 100, "working_usd": 100, "bots": 2, "kill_loss": 50, "kill_equity": 50, "long_only": True,
+                                "range_floor": 40700, "sleeve_start": "2026-12-06T10:40:00+02:00"})
+
+
+def test_1206_sleeve_100_two_bots_kill_50_and_a_fresh_ledger():
+    """06.12 10:40 (owner «Да»): $100, 2 bots × $50, kill at a $50 loss or $50 equity; the old pilot's P/L does not count"""
+    from cnq.execution import okx_dca as D
+    e, ov, fk, cl, tmp = _setup(armed=True)
+    _key_1206(ov)
+    assert D.working(ov) == 100 and D.n_bots(ov) == 2 and D.kill_levels(ov) == (50.0, 50.0)
+    st = {"realized": -14.7, "swept": 3.0, "killed": {"t": 1}}
+    D.save_state(st, e)
+    now = F.NOW
+    st0 = D.load_state(e)
+    st0["range"] = {"t": now, "bar": now, "close": 42_000.0}
+    D.save_state(st0, e)
+    cf = lambda i: _rows(now, 0.06, F.PX.get(i.split("-")[0], 1.0))  # noqa: E731 — every coin signals a long
+    r = D.step(e, cl=cl, now=now, ov=ov, sleep=F.nosleep, log_path=os.path.join(tmp, "l"), candles_fn=cf)
+    st = D.load_state(e)
+    assert r["mode"] == "real" and not st.get("killed") and st["sleeve_base"] == {"realized": -14.7, "swept": 3.0}
+    assert st["cash"] == 100.0 and len(r["opened"]) <= 2
+    for b in st["bots"].values():
+        assert b["ladder_usd_total"] <= 50.5
+    st["realized"] = -14.7 - 50.0                                          # a $50 loss inside the new sleeve
+    D.save_state(st, e)
+    r = D.step(e, cl=cl, now=now + 60_000, ov=ov, sleep=F.nosleep, log_path=os.path.join(tmp, "l"), candles_fn=cf)
+    st = D.load_state(e)
+    assert r["mode"] == "killed" and st["killed"] and "убыток ≥ 50$" in st["alerts"][-1]["text"]
+
+
+def test_1206_range_guard_blocks_new_bots_and_safety_orders_below_40700():
+    from cnq.execution import okx_dca as D
+    e, ov, fk, cl, tmp = _setup(armed=True)
+    _key_1206(ov)
+    now = F.NOW
+    cf = lambda i: _rows(now, 0.06 if i.startswith("SOL") else None, F.PX.get(i.split("-")[0], 1.0))  # noqa: E731
+    st = D.load_state(e)
+    st["range"] = {"t": now, "bar": now, "close": 42_000.0}
+    D.save_state(st, e)
+    r = D.step(e, cl=cl, now=now, ov=ov, sleep=F.nosleep, log_path=os.path.join(tmp, "l"), candles_fn=cf)
+    assert [o["inst"] for o in r["opened"]] == ["SOL-USDT-SWAP"]
+    assert D.load_state(e)["bots"]["SOL-USDT-SWAP"]["so_ids"]
+    # BTC's last closed 4h candle at 40 500: resting safety orders cancelled, the take profit stays, no new bot
+    st = D.load_state(e)
+    st["range"] = {"t": now + 60_000, "bar": now, "close": 40_500.0}
+    D.save_state(st, e)
+    cf2 = lambda i: _rows(now + 16 * M15, 0.06, F.PX.get(i.split("-")[0], 1.0))  # noqa: E731
+    r = D.step(e, cl=cl, now=now + 16 * M15, ov=ov, sleep=F.nosleep, log_path=os.path.join(tmp, "l"), candles_fn=cf2)
+    st = D.load_state(e)
+    b = st["bots"]["SOL-USDT-SWAP"]
+    assert not r["opened"] and not b["so_ids"] and b.get("tp_id")
+    assert any("ниже коридора 40 700" in a["text"] for a in st["alerts"])
+    assert all(o["reduceOnly"] == "true" for o in fk.pend if o["instId"] == "SOL-USDT-SWAP")
+    # back above: the alert says so and the ladder is rebuilt
+    st["range"] = {"t": now + 32 * M15, "bar": now, "close": 41_000.0}
+    D.save_state(st, e)
+    D.step(e, cl=cl, now=now + 32 * M15, ov=ov, sleep=F.nosleep, log_path=os.path.join(tmp, "l"), candles_fn=lambda i: [])
+    D.step(e, cl=cl, now=now + 32 * M15 + 60_000, ov=ov, sleep=F.nosleep, log_path=os.path.join(tmp, "l"), candles_fn=lambda i: [])   # rebuilt next pass
+    st = D.load_state(e)
+    assert any("снова закрыл 4ч свечу выше 40 700" in a["text"] for a in st["alerts"]) and st["bots"]["SOL-USDT-SWAP"]["so_ids"]

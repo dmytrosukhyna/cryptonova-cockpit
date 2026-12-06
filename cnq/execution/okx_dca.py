@@ -39,19 +39,42 @@ KILL_EQ, KILL_LOSS = 25.0, 250.0
 WORK_STEPS, WORK_CAP = (250.0, 500.0, 750.0, 1000.0), 1000.0
 
 
+SMALL_STEPS = (100.0,)           # 06.12 10:40 (owner «Да»): a $100 sleeve, 2 bots × $50 — only with the key saying so
+
+
 def working(ov: dict | None) -> float:
     w = float(key(ov).get("working_usd") or BUDGET)
+    if w in SMALL_STEPS:
+        return w
     return min(WORK_CAP, max(BUDGET, w)) if w in WORK_STEPS else BUDGET
 
 
+def n_bots(ov: dict | None) -> int:
+    """bots in the sleeve: the key's «bots» (1–5), else N_BOTS"""
+    try:
+        n = int(key(ov).get("bots") or N_BOTS)
+    except (TypeError, ValueError):
+        n = N_BOTS
+    return max(1, min(N_BOTS, n))
+
+
+def kill_levels(ov: dict | None) -> tuple[float, float]:
+    """(kill when the sleeve's equity ≤ this, kill when its loss ≥ this): the key's kill_equity / kill_loss, else the defaults"""
+    k = key(ov)
+    return float(k.get("kill_equity") or KILL_EQ), float(k.get("kill_loss") or KILL_LOSS)
+
+
 def ledger(st: dict, w: float) -> dict:
-    """sweep the realised profit above the working size → {"cash" (the sleeve's own money), "swept"}"""
-    swept = float(st.get("swept") or 0.0)
-    cash = w + float(st.get("realized") or 0.0) - swept
+    """sweep the realised profit above the working size → {"cash" (the sleeve's own money), "swept"}; since a sleeve restart (the
+    key's «sleeve_start», 06.12) only the realised P/L and the sweeps AFTER it count against the new working size"""
+    base = st.get("sleeve_base") or {}
+    b_r, b_s = float(base.get("realized") or 0.0), float(base.get("swept") or 0.0)
+    swept = float(st.get("swept") or 0.0) - b_s
+    cash = w + float(st.get("realized") or 0.0) - b_r - swept
     if cash > w:
         swept += cash - w
         cash = w
-    st["swept"], st["cash"] = round(swept, 2), round(cash, 2)
+    st["swept"], st["cash"] = round(b_s + swept, 2), round(cash, 2)
     return {"cash": cash, "swept": swept}
 SLIP = 0.004
 COINS = ["BTC", "ETH", "SOL", "XRP", "DOGE", "ADA", "LINK", "AVAX", "LTC", "BNB", "DOT", "NEAR", "BCH", "TRX", "SUI", "APT", "ARB", "OP"]
@@ -266,6 +289,47 @@ def btc_regime(ctx) -> int:
     return 1 if DD.ema_last(c, 20) > DD.ema_last(c, 50) else -1
 
 
+def _n(x) -> str:
+    return f"{float(x):,.0f}".replace(",", " ")
+
+
+def range_guard(ctx, st: dict, k_: dict, now: int, log_path=None) -> dict | None:
+    """06.12 10:40 (owner «Да»): the key's «range_floor» (e.g. 40 700) — while BTC's LAST CLOSED 4h candle closed below it: no new
+    bots and no new safety orders (resting ones cancelled by the guard; open positions keep their take-profit). Checked every 5 min;
+    an alert once per break and once on the return. No floor in the key → None."""
+    try:
+        floor = float(k_.get("range_floor") or 0)
+    except (TypeError, ValueError):
+        floor = 0.0
+    if floor <= 0:
+        return None
+    rc = st.get("range") or {}
+    if now - int(rc.get("t") or 0) >= 5 * 60_000:
+        try:
+            d = ctx.get("/api/v5/market/candles", {"instId": "BTC-USDT-SWAP", "bar": "4H", "limit": "5"}, signed=False) or []
+            done = sorted((r for r in d if str(r[8] if len(r) > 8 else "1") == "1"), key=lambda r: int(r[0]))
+            if done:
+                rc = {"t": now, "bar": int(done[-1][0]), "close": float(done[-1][4])}
+                st["range"] = rc
+        except Exception:  # noqa: BLE001
+            pass
+    c = rc.get("close")
+    below = c is not None and float(c) < floor
+    if below and not st.get("range_alert"):
+        st["range_alert"] = {"t": now, "close": c}
+        st.setdefault("alerts", []).append({"t": now, "text": f"DCA: BTC закрыл 4ч свечу на {_n(c)} — ниже коридора {_n(floor)}: новые боты и "
+                                                             "страховки остановлены, открытые позиции держат свои тейки"})
+        log({"ev": "dca_range_break", "close": c, "floor": floor}, log_path)
+    elif not below and c is not None and st.get("range_alert"):
+        st.pop("range_alert", None)
+        st.setdefault("alerts", []).append({"t": now, "text": f"DCA: BTC снова закрыл 4ч свечу выше {_n(floor)} — новые боты и страховки снова разрешены"})
+        log({"ev": "dca_range_back", "close": c, "floor": floor}, log_path)
+    if below:
+        return {"why": f"BTC 4ч закрылся ниже коридора {_n(floor)} — новые боты и страховки на паузе", "until": 10 ** 15,
+                "all": True, "range": True}
+    return None
+
+
 def followers(ctx) -> int | None:
     """the lead account's current copiers on swaps: /api/v5/copytrading/config → details SWAP copyTraderNum; when OKX gives no SWAP
     number there, /api/v5/copytrading/copy-traders?instType=SWAP (the lead's current copy traders). None = unknown (no arming)"""
@@ -442,6 +506,14 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
     st = load_state(env)
     st.setdefault("bots", {})
     st.setdefault("started", now)
+    ss = O._ms(k_.get("sleeve_start"))                # 06.12 (owner «Да» 10:40): a new sleeve — the ledger restarts from here, a kill clears
+    if ss and ss > int(st.get("sleeve_t") or 0):
+        st["sleeve_t"] = ss
+        st["sleeve_base"] = {"realized": float(st.get("realized") or 0.0), "swept": float(st.get("swept") or 0.0)}
+        if st.get("killed"):
+            st["killed_before"] = st.pop("killed")
+        st.pop("range_alert", None)
+        log({"ev": "dca_sleeve_start", "t": ss, "working": working(ov), "bots": n_bots(ov), "base": st["sleeve_base"]}, log_path)
     live = armed(ov, st)
     res["mode"] = "real" if live else ("killed" if st.get("killed") else "log")
     cl = cl or FU.connect(env)
@@ -543,6 +615,9 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
         gd = NSG.guard(env, ov, now)
     except Exception:  # noqa: BLE001
         gd = None
+    rg = range_guard(ctx, st, k_, now, log_path)       # 06.12 (owner): BTC's last closed 4h candle below the corridor → no new bots or SOs
+    if rg:                                             # the corridor guard covers every side; it wins over a longs-only news guard
+        gd = rg
     if k_.get("no_new_buys"):                          # 04.12 18:57 (owner: «продолжать… только на демо счете»): no new bots, no safety
         gd = {"why": str(k_.get("no_new_buys_ru") or "торговля остановлена владельцем"), "until": 10 ** 15, "all": True}  # orders; TPs stay
     st["guard"] = gd
@@ -596,6 +671,8 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
     upl = sum(float(b.get("upl") or 0.0) for b in st["bots"].values())
     st["upl"] = round(upl, 2)
     W = working(ov)
+    NB = n_bots(ov)
+    KE, KL = kill_levels(ov)
     lg = ledger(st, W)
     eq = lg["cash"] + upl
     st["equity"], st["working"] = round(eq, 2), W
@@ -605,7 +682,7 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
             st.setdefault("swept_alerts", []).append(lvl)
             st.setdefault("alerts", []).append({"t": now, "text": txt})
             log({"ev": "dca_swept_alert", "swept": round(lg["swept"], 2), "level": lvl}, log_path)
-    if not st.get("killed") and (eq <= KILL_EQ or W - lg["cash"] >= KILL_LOSS):
+    if not st.get("killed") and (eq <= KE or W - lg["cash"] >= KL):
         for inst_id, b in list(st["bots"].items()):
             inst = ctx.inst(inst_id)
             p = ctx.positions(fresh=True).get(inst_id)
@@ -615,8 +692,8 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
                 _close_market(ctx, b, p["sz"], inst, now, seq, sleep)
             res["closed"].append(_finish(ctx, st, inst_id, b, now, "стоп рукава", log_path))
         st["killed"] = {"t": now, "equity": round(eq, 2), "realized": st.get("realized")}
-        st.setdefault("alerts", []).append({"t": now, "text": f"DCA: рукав остановлен — капитал {eq:.2f}$ (≤ {KILL_EQ:.0f}$ или убыток ≥ "
-                                                             f"{KILL_LOSS:.0f}$); всё закрыто, ключ {KEY} снят до решения владельца"})
+        st.setdefault("alerts", []).append({"t": now, "text": f"DCA: рукав остановлен — капитал {eq:.2f}$ (≤ {KE:.0f}$ или убыток ≥ "
+                                                             f"{KL:.0f}$); всё закрыто, ключ {KEY} снят до решения владельца"})
         log({"ev": "dca_kill", "equity": round(eq, 2), "realized": st.get("realized")}, log_path)
         res["mode"] = "killed"
         live = False
@@ -642,7 +719,7 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
         new_n = 0
         for coin in COINS:
             inst_id = f"{coin}-USDT-SWAP"
-            if len(st["bots"]) >= N_BOTS or new_n >= MAX_NEW_PER_PASS:
+            if len(st["bots"]) >= NB or new_n >= MAX_NEW_PER_PASS:
                 break
             why = ("бот уже есть" if inst_id in st["bots"] else "монета копий" if inst_id in whale else "есть позиция" if inst_id in pos
                    else "инструмент копирования (lead), подписчики: " + str(st.get("followers"))
@@ -667,7 +744,7 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
             fresh_n += 1
             sig = signal_from(rows)
             if sig == "L" and st.get("guard"):
-                skips[coin] = "защитный режим новостей — новые лонги на паузе"
+                skips[coin] = (st["guard"].get("why") if st["guard"].get("range") else "защитный режим новостей — новые лонги на паузе")
                 continue
             if coin in set(k_.get("exclude") or []):          # 03.12 17:36 (owner): coins kept out of NEW bots
                 skips[coin] = f"исключено владельцем: {k_.get('exclude_reason') or ''}"
@@ -685,11 +762,11 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
                     skips[coin] = f"режим BTC 4ч {'вниз' if regime < 0 else 'вверх' if regime > 0 else 'не определён'} — только {'шорты' if regime < 0 else 'лонги' if regime > 0 else 'ничего'}"
                     continue
             px = rows[-1][4] * (1 + SLIP)             # sized at the worst fill the entry allows → the ladder stays ≤ $50 of margin
-            f = fit(inst, px, sig != "S", W / N_BOTS)
+            f = fit(inst, px, sig != "S", W / NB)
             fit_rep[coin] = {"k": f[0], "ladder_usd": ladder_usd(inst, f[1])} if f else None
             if not sig or not f:
                 continue
-            k, L = f[0], ladder(inst, px, sig == "L", f[0], W / N_BOTS)
+            k, L = f[0], ladder(inst, px, sig == "L", f[0], W / NB)
             plan = {"inst": inst_id, "side": sig, "k": k, "ladder": [[round(p, 8), s] for p, s in L], "ladder_usd": ladder_usd(inst, L),
                     "margin_usd": round(sum(ladder_usd(inst, L)), 2)}
             if not live:
@@ -697,7 +774,7 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
                 res["opened"].append({**plan, "dry": True})
                 continue
             # the sleeve's own line: every open ladder (whole, filled or not) + this one ≤ the sleeve equity ($250 + its P/L)
-            committed = sum(float(x.get("ladder_usd_total") or W / N_BOTS) for x in st["bots"].values())
+            committed = sum(float(x.get("ladder_usd_total") or W / NB) for x in st["bots"].values())
             if committed + plan["margin_usd"] > eq + 1e-6:
                 skips[coin] = f"лимит рукава: занято {committed:.0f}$ из {eq:.0f}$"
                 continue
@@ -711,7 +788,7 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
             tk = ctx.ticker(inst_id) or {}
             bid = float(tk.get("bidPx") or tk.get("last") or px)
             ask = float(tk.get("askPx") or tk.get("last") or px)
-            f = fit(inst, max(ask, bid) * (1 + SLIP), long, W / N_BOTS)          # the live price, the worst fill
+            f = fit(inst, max(ask, bid) * (1 + SLIP), long, W / NB)          # the live price, the worst fill
             if not f:
                 continue
             k, L = f
@@ -779,8 +856,8 @@ def write_status(st: dict, ov: dict, env=None, mode=None) -> None:
     doc = {"t": int(time.time() * 1000), "mode": mode, "key": {k: v for k, v in key(ov).items() if k in ("armed", "date", "reason", "budget")},
            "budget": BUDGET, "working": st.get("working"), "swept": st.get("swept"), "cash": st.get("cash"),
            "returned_ru": f"бюджет возвращён: {float(st.get('swept') or 0.0) / BUDGET * 100:.0f}%",
-           "rules": {"bots": N_BOTS, "bot_margin": BOT_MARGIN, "lev": LEV, "tp": TP, "k": K, "step": STEP, "mult": MULT,
-                                       "kill_equity": KILL_EQ, "kill_loss": KILL_LOSS},
+           "rules": {"bots": n_bots(ov), "bot_margin": round(working(ov) / n_bots(ov), 2), "lev": LEV, "tp": TP, "k": K, "step": STEP, "mult": MULT,
+                                       "kill_equity": kill_levels(ov)[0], "kill_loss": kill_levels(ov)[1], "range_floor": key(ov).get("range_floor")},
            "line": st.get("line"), "equity": st.get("equity"), "realized": st.get("realized"), "upl": st.get("upl"),
            "killed": st.get("killed"), "fit": st.get("fit"), "skips": st.get("skips"), "lead": st.get("lead"),
            "followers": st.get("followers"), "followers_t": st.get("fol_t"), "followers_raw": st.get("fol_raw"), "followers_pause": st.get("fol_pause"), "alerts": (st.get("alerts") or [])[-10:],

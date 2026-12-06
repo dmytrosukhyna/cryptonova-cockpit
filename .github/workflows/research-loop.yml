@@ -1,0 +1,49 @@
+name: research-loop
+# 06.12 (owner 10:06: «рекурсивное самосовершенствование»): the daily miss post-mortem → pre-registered hypotheses → the ledger →
+# tests (2 years / 12 months / unseen 90-day holdout, Benjamini–Hochberg per family) → paper; Sunday: the meta step (Thompson budget
+# over the idea sources, the template weights) → docs/research/meta_weekly.md. Research and paper only.
+on:
+  schedule:
+    - cron: "30 4 * * *"          # 06:30 Kyiv: the post-mortem of the last 24 h
+    - cron: "47 5 * * 0"          # Sunday 07:47 Kyiv: the meta week
+  workflow_dispatch:
+    inputs:
+      from: { description: "replay window start (ISO, UTC), empty = the last 24 h", required: false, default: "" }
+      to: { description: "replay window end (ISO, UTC)", required: false, default: "" }
+      data_run: { description: "research-dca-lab run id holding the lab-data artifact", required: false, default: "46863333226" }
+      meta: { description: "run the meta step too", required: false, default: "false" }
+permissions:
+  contents: write
+  actions: read
+concurrency: { group: research-loop, cancel-in-progress: false }
+jobs:
+  loop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q numpy
+      - name: post-mortem
+        run: |
+          if [ -n "${{ inputs.from }}" ]; then python -W ignore scripts/research/postmortem.py --from "${{ inputs.from }}" --to "${{ inputs.to }}";
+          else python -W ignore scripts/research/postmortem.py; fi
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with: { name: lab-data, run-id: "${{ inputs.data_run || '46863333226' }}", github-token: "${{ github.token }}" }
+      - name: test the new hypotheses (2y / 12m / holdout 90d, BH per family)
+        run: if [ -f lab.npz ]; then python -W ignore scripts/research/loop_test.py lab.npz; else echo "::warning title=loop::no lab.npz — hypotheses stay «не проверено»"; fi
+      - name: meta week (Sunday)
+        if: ${{ github.event.schedule == '47 5 * * 0' || inputs.meta == 'true' }}
+        run: python scripts/research/loop_meta.py meta
+      - name: inbox line + commit (outside the posting slots)
+        run: |
+          h=$(TZ=Europe/Kyiv date +%H%M)
+          if { [ $h -ge 0800 ] && [ $h -lt 1000 ]; } || { [ $h -ge 1100 ] && [ $h -lt 1300 ]; } || { [ $h -ge 1500 ] && [ $h -lt 1700 ]; } || { [ $h -ge 2130 ] && [ $h -lt 2300 ]; }; then
+            echo "::notice title=loop commit::inside a posting slot (Kyiv $h) — not committed"; exit 0; fi
+          python scripts/research/loop_meta.py inbox
+          git config user.name "cnq-research"; git config user.email "research@users.noreply.github.com"
+          for f in data/research/ledger.jsonl web/research_ledger.json docs/research/postmortem_*.md docs/research/meta_weekly.md docs/inbox; do [ -e "$f" ] && git add -f "$f"; done; true
+          git commit -q -m "research loop: post-mortem, tests, ledger $(date -u +%F)" || exit 0
+          for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done

@@ -70,10 +70,17 @@ def moves(rows, t0, t1, pct=0.04, max_bars=16):
     return out
 
 
-def first_sight(mv, pulse, patterns):
-    """the detectors that fired between 2 h before the move and its end, earliest first"""
+def first_sight(mv, pulse, patterns, hits=None):
+    """the detectors that fired between 2 h before the move and its end, earliest first (the 30-day hit log /v2/diag/hits first,
+    then the live pulse for anything newer than the log)"""
     lo, hi = mv["t0"] - 2 * H, mv["t1"]
     seen = []
+    for x in hits or []:
+        try:
+            if lo <= int(x[0]) <= hi:
+                seen.append((int(x[0]), f"{x[1]}: {x[2]}"[:140]))
+        except (TypeError, ValueError, IndexError):
+            pass
     for x in ((pulse.get("velocity") or {}).get("hits") or []):
         try:
             if lo <= int(x[0]) <= hi:
@@ -92,7 +99,12 @@ def first_sight(mv, pulse, patterns):
                 seen.append((int(f["t"]), f"фигура {f.get('coin')} {f.get('tf')} {f.get('kind')}"))
         except (TypeError, ValueError):
             pass
-    return sorted(seen)
+    out, keys = [], set()
+    for t, txt in sorted(seen):
+        if (t // 60_000, txt[:20]) not in keys:
+            keys.add((t // 60_000, txt[:20]))
+            out.append((t, txt))
+    return out
 
 
 def system_did(mv, coin, pr):
@@ -135,6 +147,7 @@ def main(args):
     else:
         t0, t1 = now - 24 * H, now
     pulse = (get("https://app.crypto-capital.app/v2/diag") or {}).get("paper_pulse") or {}
+    hitlog = (get("https://app.crypto-capital.app/v2/diag/hits") or {}).get("hits") or []
     try:
         pr = json.load(open("web/public_real.json", encoding="utf-8"))
     except (OSError, ValueError):
@@ -153,7 +166,7 @@ def main(args):
         rows = candles15(coin, t0, t1)
         for mv in moves(rows, t0, t1):
             n_moves += 1
-            sight = first_sight(mv, pulse, pats)
+            sight = first_sight(mv, pulse, pats, hitlog)
             did = system_did(mv, coin, pr)
             should = ("шорт" if mv["dir"] == "down" else "лонг") + f" по ходу или вне рынка; ход {mv['pct']:+.1f}% за {mv['hours']:g} ч"
             when = dt.datetime.fromtimestamp(mv["t0"] / 1000, KYIV).strftime("%d.%m %H:%M")
@@ -179,8 +192,8 @@ def main(args):
     doc = RL.publish(RL.load())
     md = [f"# Разбор промахов {day}", "", f"Окно: {dt.datetime.fromtimestamp(t0 / 1000, KYIV):%d.%m %H:%M} – {dt.datetime.fromtimestamp(t1 / 1000, KYIV):%d.%m %H:%M} Киев. "
           f"Больших ходов (≥ 4 % за ≤ 4 ч): {n_moves}. Сработавших стопов: {len(stops)}. Новых гипотез: {len(new)} (правила записаны до проверки; "
-          f"повторы уже записанных правил не добавляются). Детекторы ищутся в живом пульсе сервера, он хранит только недавние сигналы — "
-          f"для разбора старого окна «никто» может значить «пульс уже не помнит».", ""] + lines + \
+          f"повторы уже записанных правил не добавляются). Детекторы — из журнала срабатываний сервера за 30 дней (/v2/diag/hits, ведётся с 06.12; "
+          f"в журнале сейчас {len(hitlog)} записей) и живого пульса.", ""] + lines + \
          ["", f"Журнал гипотез: {doc['line_ru']}"]
     os.makedirs("docs/research", exist_ok=True)
     with open(f"docs/research/postmortem_{day}.md", "w", encoding="utf-8") as f:

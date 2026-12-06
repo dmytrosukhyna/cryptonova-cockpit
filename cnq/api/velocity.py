@@ -656,6 +656,19 @@ class Velocity:
             self.pump_err = f"{type(e).__name__}: {str(e)[:80]}"
             return None
 
+    def tick_hitlog(self, now=None):
+        """06.12: the 30-day detector hit log for the research loop's post-mortem (cnq/api/hitlog.py); read-only towards the detectors"""
+        from cnq.api import hitlog as HL
+        try:
+            nd = self.news.dir if self.news else None
+            rd = lambda d, n: (json.load(open(os.path.join(d, n), encoding="utf-8")) if d and os.path.exists(os.path.join(d, n)) else {})  # noqa: E731
+            ent = HL.collect(rd(self.dir, "velocity.json"), rd(nd, "news_shock.json"), rd(nd, "state.json"), rd(self.dir, "patterns.json"),
+                             int(now or time.time() * 1000))
+            return HL.merge(os.path.join(self.dir, "hitlog.jsonl"), ent, now)
+        except Exception as e:  # noqa: BLE001
+            self.hitlog_err = f"{type(e).__name__}"
+            return None
+
     def tick_quantum(self, now=None, news=None, px=None, candles=None):
         """04.12 (owner 17:42): the «квантовая тема» PAPER desk (cnq/agents/quantum), every 15 min"""
         from cnq.agents import quantum as QT
@@ -725,6 +738,7 @@ class Velocity:
                 self.tick_setups()
                 self.tick_pump()
                 self.tick_quantum()
+                self.tick_hitlog()
                 time.sleep(EVERY_S)
         threading.Thread(target=loop, daemon=True, name="velocity").start()
 

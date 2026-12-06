@@ -237,8 +237,20 @@ def report_line(rows: list) -> str:
     m = sum(1 for r in L if r.get("state") == "paper")
     p = sum(1 for r in L if r.get("state") == "предложение")
     best = max((r for r in L if r.get("verdict") == "прошла" and r.get("avg_r") is not None), key=lambda r: r["avg_r"], default=None)
-    return (f"петля: {n} гипотез, прошло {k}, на бумаге {m}, предложено {p}"
-            + (f"; лучшая — {best.get('title')} ({best['avg_r']:+.2f}R)" if best else "; лучшей пока нет") + f" (в журнале ещё {hist} пунктов истории)")
+    near = None
+    if not best:                                   # nobody passed: the closest candidate by t, with what stopped it
+        near = max((r for r in L if r.get("t") is not None and r.get("verdict") == "не прошла" and (r.get("avg_r") or 0) > 0),
+                   key=lambda r: r["t"], default=None)
+    if best:
+        tail = f"; лучшая — {best.get('title')} ({best['avg_r']:+.2f}R" + (f", бумага {best['paper_n']} сделок {best['paper_avg_r']:+.2f}R"
+                                                                              if best.get("paper_n") else "") + ")"
+    elif near:
+        ho = ((near.get("windows") or {}).get("holdout") or {}).get("avg_r")
+        tail = (f"; ближе всех — {near.get('title')} (2 года {near['avg_r']:+.2f}R, t {near['t']}"
+                + (f", отложенные 90 дней {ho:+.2f}R" if ho is not None else "") + ")")
+    else:
+        tail = "; лучшей пока нет"
+    return f"петля: {n} гипотез, прошло {k}, на бумаге {m}, предложено {p}" + tail + f" (в журнале ещё {hist} пунктов истории)"
 
 
 def publish(rows: list, path: str | None = None) -> dict:

@@ -560,6 +560,10 @@ class Api:
                          "peter": self.peter.status()}           # 11.11: timestamps only (the MT5 bridge's heartbeat)
         if method == "GET" and path == "/v2/diag":
             return 200, self._diag()
+        if method == "GET" and path == "/v2/diag/hits":          # 06.12: the 30-day detector hit log (cnq/api/hitlog.py), public like /v2/diag
+            from cnq.api import hitlog as HL
+            vw = getattr(self, "velocity", None)
+            return 200, HL.public(os.path.join(vw.dir, "hitlog.jsonl")) if vw is not None else {"days": 30, "n": 0, "hits": []}
         if method == "GET" and path == "/v2/agent/selftest":
             return 200, self._selftest(lang)
         if method == "GET" and path == "/v2/home":

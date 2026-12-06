@@ -175,6 +175,8 @@ def markdown(b: dict) -> str:
                      f"{_c(r, 'max_dd')} | {'**да**' if r.get('candidate') else '—'} |")
         L += ["", "Закрыто за сутки (мертвые): " + (", ".join(f"`{k}`" for k in f["killed"]) or "нет"),
               "Новые за сутки (мутации лидеров): " + (", ".join(f"`{k}`" for k in f["spawned"]) or "нет")]
+    if b.get("loop_ru"):                     # 06.12: the research loop's line (web/research_ledger.json) for the 09:07 / 21:07 and weekly reports
+        L += ["", "## Петля исследований", "", b["loop_ru"]]
     return "\n".join(L) + "\n"
 
 
@@ -202,6 +204,7 @@ def write(web: str, data: str, now: int | None = None) -> dict:
                             if isinstance(p.get("pnl_pct"), (int, float)) and p["pnl_pct"] >= 50]
     except Exception:  # noqa: BLE001
         b["spot_gain50"] = []
+    b["loop_ru"] = (_load(os.path.join(web, "research_ledger.json")) or {}).get("line_ru")
     os.makedirs(data, exist_ok=True)
     with open(os.path.join(data, "strategy_board.json"), "w", encoding="utf-8") as f:
         json.dump(b, f, ensure_ascii=False)

@@ -10,7 +10,7 @@ on:
     inputs:
       from: { description: "replay window start (ISO, UTC), empty = the last 24 h", required: false, default: "" }
       to: { description: "replay window end (ISO, UTC)", required: false, default: "" }
-      data_run: { description: "research-dca-lab run id holding the lab-data artifact", required: false, default: "46863333226" }
+      data_run: { description: "optional research-dca-lab run id with a lab-data artifact (default: the newest research-loop-data run)", required: false, default: "" }
       meta: { description: "run the meta step too", required: false, default: "false" }
 permissions:
   contents: write
@@ -29,11 +29,19 @@ jobs:
         run: |
           if [ -n "${{ inputs.from }}" ]; then python -W ignore scripts/research/postmortem.py --from "${{ inputs.from }}" --to "${{ inputs.to }}";
           else python -W ignore scripts/research/postmortem.py; fi
-      - uses: actions/download-artifact@v4
-        continue-on-error: true
-        with: { name: lab-data, run-id: "${{ inputs.data_run || '46863333226' }}", github-token: "${{ github.token }}" }
+      - name: the newest lab data (research-loop-data, rebuilt twice a week; an explicit data_run wins)
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          if [ -n "${{ inputs.data_run }}" ]; then gh run download "${{ inputs.data_run }}" -n lab-data -D . || true; fi
+          if [ ! -f lab.npz ]; then
+            rid=$(gh run list -w research-loop-data.yml --status success -L 1 --json databaseId -q '.[0].databaseId')
+            [ -n "$rid" ] && gh run download "$rid" -n loop-lab-data -D . || true
+          fi
+          if [ -f lab.npz ]; then python -c "import numpy as n,time;T=n.load('lab.npz')['T'];a=(time.time()*1000-int(T[-1]))/864e5;print(f'::notice title=lab data::ends {a:.1f} days ago');exit(0)"; fi
       - name: test the new hypotheses (2y / 12m / holdout 90d, BH per family)
         run: if [ -f lab.npz ]; then python -W ignore scripts/research/loop_test.py lab.npz; else echo "::warning title=loop::no lab.npz — hypotheses stay «не проверено»"; fi
+      - name: paper runner (passed hypotheses on live OKX candles → promotion / auto-kill)
+        run: python -W ignore scripts/research/loop_paper.py
       - name: meta week (Sunday)
         if: ${{ github.event.schedule == '47 5 * * 0' || inputs.meta == 'true' }}
         run: python scripts/research/loop_meta.py meta

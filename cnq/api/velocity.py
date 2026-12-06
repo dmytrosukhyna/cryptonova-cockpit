@@ -462,6 +462,14 @@ class Velocity:
                 from cnq.agents import forecast as FC
                 fc = FC.build(b, now, I.get("btc"), st.get("levels") or (self._load_json("velocity.json") or {}).get("levels"),
                               I.get("patterns"), I.get("factors"), others, (I.get("bars4h") or {}).get("BTC"), (I.get("bars1h") or {}).get("BTC"))
+                try:                                   # 06.12 (owner): the «толпа vs крупные» line (cnq/agents/crowd), information only
+                    cw = self._load_json(os.path.join("..", "crowd", "crowd.json")) or {}
+                    cl_ = (((cw.get("doc") or {}).get("coins") or {}).get("BTC") or {}).get("line_ru")
+                    if cl_ and now - int(cw.get("t") or 0) < 30 * 60_000:
+                        fc["crowd_ru"] = cl_
+                        fc["text_ru"] = (fc.get("text_ru") or "") + "\n" + cl_
+                except Exception:  # noqa: BLE001
+                    pass
                 fc["sanity"] = FC.sanity(fc)
                 self._save("forecast.json", fc)
                 if fc["sanity"]:                       # 03.12 (coordinator): an insane forecast never reaches the inbox
@@ -663,7 +671,7 @@ class Velocity:
             nd = self.news.dir if self.news else None
             rd = lambda d, n: (json.load(open(os.path.join(d, n), encoding="utf-8")) if d and os.path.exists(os.path.join(d, n)) else {})  # noqa: E731
             ent = HL.collect(rd(self.dir, "velocity.json"), rd(nd, "news_shock.json"), rd(nd, "state.json"), rd(self.dir, "patterns.json"),
-                             int(now or time.time() * 1000))
+                             int(now or time.time() * 1000), rd(os.path.join(os.path.dirname(self.dir), "crowd"), "crowd.json"))
             return HL.merge(os.path.join(self.dir, "hitlog.jsonl"), ent, now)
         except Exception as e:  # noqa: BLE001
             self.hitlog_err = f"{type(e).__name__}"

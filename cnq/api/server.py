@@ -64,6 +64,7 @@ from . import improver as improver_api
 from . import weekend as weekend_api
 from . import dca as dca_api
 from . import virtual as virtual_api
+from . import crowd as crowd_api
 from . import dca_safe as dca_safe_api
 from . import breakdown as breakdown_api
 from . import situation as situation_api
@@ -177,6 +178,8 @@ class Api:
         self.weekend = weekend_api.Weekend(os.path.join(os.path.dirname(os.path.abspath(web_dir)), "data", "weekend"))
         # 01.12 (owner): DCA bot desks d1–d4 — paper, owner-only, <run>/data/dca; never the real account
         self.dca = dca_api.Dca(os.path.join(os.path.dirname(os.path.abspath(web_dir)), "data", "dca"))
+        # 06.12 20:50 (owner): «толпа vs крупные» — the 5-minute crowd / large-trader logger (research only, never trades)
+        self.crowd = crowd_api.Crowd(os.path.join(os.path.dirname(os.path.abspath(web_dir)), "data", "crowd"), web_dir)
         self.virtual = virtual_api.Virtual(os.path.join(os.path.dirname(os.path.abspath(web_dir)), "data", "virtual"), web_dir,
                                            os.path.join(os.path.dirname(os.path.abspath(web_dir)), "data", "dca"))   # 04.12 18:57: demo only
         # 02.12 (owner): DCA desks with a safety system (minute kill switch) — paper, owner-only, <run>/data/dca_safe
@@ -560,6 +563,9 @@ class Api:
                          "peter": self.peter.status()}           # 11.11: timestamps only (the MT5 bridge's heartbeat)
         if method == "GET" and path == "/v2/diag":
             return 200, self._diag()
+        if method == "GET" and path == "/v2/diag/crowd_hist":    # 06.12: the crowd log at 1 h (public market data) for the tester
+            cw = getattr(self, "crowd", None)
+            return 200, cw.hist_1h() if cw is not None else {"cols": [], "coins": {}}
         if method == "GET" and path == "/v2/diag/hits":          # 06.12: the 30-day detector hit log (cnq/api/hitlog.py), public like /v2/diag
             from cnq.api import hitlog as HL
             vw = getattr(self, "velocity", None)
@@ -1284,6 +1290,7 @@ def main() -> int:
     api.breakdown.start()                    # 03.12: «Пробой вниз · шорт (тест)» — paper, every 10 minutes
     api.dca_safe.start()                     # 02.12: DCA with a safety system — paper, kill switch every minute
     api.dca.start()                          # 01.12: DCA bot desks d1–d4 — paper, every 10 minutes
+    api.crowd.start()                        # 06.12 20:50 (owner): «толпа vs крупные» logger — every 5 minutes, research only
     api.virtual.start()                      # 04.12 18:57 (owner): the virtual account «CRYPTO NOVA AI» — demo, never real
     api.weekend.start()                      # 29.11: «Выходные → понедельник (тест)» — paper, every 10 minutes                     # 27.11: the desk improver — once a UTC day, a separate low-priority process                   # 27.11: «Уровни · лаборатория (тест)» — paper, every 10 minutes, owner-only output                           # 26.11: «Квазимодо 4ч · лонг · 3R (тест)» — paper, every 10 minutes, owner-only output
     api.hacks.start()                        # 20.11: «Взломы → шорт (тест)» — paper, every 5 minutes, owner-only output

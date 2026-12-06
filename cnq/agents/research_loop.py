@@ -35,9 +35,15 @@ TEMPLATES = {
     "move_follow": "после хода BTC {dir} ≥ {pct}% за {win}ч — сделка {side} по {coin} на следующем часе, стоп 1,5 ATR(1ч), выход A, ≤ {hold}ч",
     "move_fade": "после хода BTC {dir} ≥ {pct}% за {win}ч — сделка против хода ({side}) по {coin}, стоп 1,5 ATR(1ч), выход A, ≤ {hold}ч",
     "breakdown_follow": "часовое закрытие {coin} ниже минимума {days} дней — шорт, стоп над свечой + 0,3 ATR, выход A, ≤ {hold}ч",
+    # 06.12 20:50 (owner, «толпа»): crowd positioning — tested by scripts/research/crowd_test.py on the crowd history (Binance ≤ 30 days
+    # + the server's own 5-minute log), re-tested weekly as the log fills
+    "crowd_extreme": "доля лонгов толпы {coin} (Binance, все счета) в верхних {pct}% своих 30 дней — шорт; в нижних {pct}% — лонг; вход на следующем часе, стоп 1,5 ATR(1ч), выход A, ≤ {hold}ч",
+    "crowd_surge": "доля лонгов толпы {coin} +{x} п.п. за 4ч, а цена за 4ч упала — шорт (по цене, против толпы); −{x} п.п. при росте цены — лонг; стоп 1,5 ATR(1ч), выход A, ≤ {hold}ч",
+    "crowd_div": "толпа и крупные ({coin}: доли лонгов всех счетов и позиций топ-трейдеров) за 4ч в разные стороны на ≥ {y} п.п. — сделка в сторону крупных, стоп 1,5 ATR(1ч), выход A, ≤ {hold}ч",
     "volume_spike": "15м объём {coin} ≥ {mult}× медианы 96 свечей и свеча {dir} 2% — сделка {side}, стоп за свечой ± 0,2 ATR, выход A, ≤ 24ч",
 }
-FAMILY_OF = {"move_follow": "momentum", "move_fade": "reversal", "breakdown_follow": "breakdown", "volume_spike": "volume"}
+FAMILY_OF = {"move_follow": "momentum", "move_fade": "reversal", "breakdown_follow": "breakdown", "volume_spike": "volume",
+             "crowd_extreme": "crowd", "crowd_surge": "crowd", "crowd_div": "crowd"}
 
 
 # ── the ledger ───────────────────────────────────────────────────────────────────────────────────────────────────────────────

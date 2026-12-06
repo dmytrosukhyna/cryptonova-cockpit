@@ -1,0 +1,35 @@
+name: research-crowd
+# 06.12 20:50 (owner): «толпа vs крупные» — the depth probe of the sources and the weekly (re)test of the owner's crowd hypotheses
+# H1–H3 × BTC / ETH / SOL (scripts/research/crowd_test.py) on all the history there is (Binance ≤ 30 days + the server's own 5-minute
+# log, which grows every week). Research only.
+on:
+  schedule:
+    - cron: "41 6 * * 0"          # Sunday 08:41 Kyiv (before the 09:07 report; after the meta step at 07:47)
+  workflow_dispatch: {}
+permissions:
+  contents: write
+concurrency: { group: research-loop, cancel-in-progress: false }
+jobs:
+  crowd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q numpy
+      - name: register the pre-registered rows (once)
+        run: python scripts/research/crowd_test.py register
+      - name: how deep each source goes
+        run: python -W ignore scripts/research/crowd_test.py probe || echo "::warning title=crowd probe::failed"
+      - name: test H1–H3 (holdout 90 days, BH over the family «crowd»)
+        run: python -W ignore scripts/research/crowd_test.py test
+      - name: commit (outside the posting slots)
+        run: |
+          h=$(TZ=Europe/Kyiv date +%H%M)
+          if { [ $h -ge 0800 ] && [ $h -lt 1000 ]; } || { [ $h -ge 1100 ] && [ $h -lt 1300 ]; } || { [ $h -ge 1500 ] && [ $h -lt 1700 ]; } || { [ $h -ge 2130 ] && [ $h -lt 2300 ]; }; then
+            echo "::notice title=crowd commit::inside a posting slot (Kyiv $h) — not committed"; exit 0; fi
+          git config user.name "cnq-research"; git config user.email "research@users.noreply.github.com"
+          for f in data/research/ledger.jsonl web/research_ledger.json docs/research/crowd_depth.md; do [ -e "$f" ] && git add -f "$f"; done; true
+          git commit -q -m "research: crowd depth + tests $(date -u +%F)" || exit 0
+          for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done

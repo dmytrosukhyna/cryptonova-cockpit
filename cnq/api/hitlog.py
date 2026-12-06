@@ -4,7 +4,8 @@ data/velocity/hitlog.jsonl — read-only towards the detectors:
   • скорость — velocity.json hits (t, tier, dir, rules);
   • новости — news_shock.json shocks (source, seen_t, severity, direction, title ≤ 80 chars);
   • квант — news_shock state.json «quantum» items (t, cls, coins, title ≤ 80 chars);
-  • фигура — patterns.json flags (coin, tf, kind, status; the time it was first seen).
+  • фигура — patterns.json flags (coin, tf, kind, status; the time it was first seen);
+  • толпа — data/crowd/crowd.json signals (crowd extreme / surge against the price / divergence with the large traders).
 Public via GET /v2/diag/hits: the same class of content the public /v2/diag pulse already shows (no orders, no owner data).
 Stdlib only."""
 from __future__ import annotations
@@ -17,8 +18,14 @@ DAYS = 30
 DAY = 86_400_000
 
 
-def collect(vel: dict, shock: dict, ns_state: dict, pats: dict, now: int) -> list:
+def collect(vel: dict, shock: dict, ns_state: dict, pats: dict, now: int, crowd: dict | None = None) -> list:
     out = []
+    for x in (crowd or {}).get("signals") or []:               # 06.12: «толпа vs крупные» (cnq/agents/crowd.signals)
+        try:
+            t = int(x[0])
+        except (TypeError, ValueError, IndexError):
+            continue
+        out.append({"k": f"c:{t}:{str(x[1])[:40]}", "t": t, "kind": "толпа", "text": str(x[1])[:140]})
     for h in (vel or {}).get("hits") or []:
         try:
             t = int(h.get("t"))

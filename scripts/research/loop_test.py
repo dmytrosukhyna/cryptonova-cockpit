@@ -143,7 +143,8 @@ def main(path):
           f"{time.strftime('%Y-%m-%d', time.gmtime(t_hold / 1000))}", flush=True)
     L = RL.load()
     cur = RL.latest(L)
-    todo = [h for h in cur.values() if h.get("template") and h.get("t") is None and not h.get("tested") and h.get("verdict") != "дубль"]
+    todo = [h for h in cur.values() if h.get("template") and h.get("t") is None and not h.get("tested") and h.get("verdict") != "дубль"
+            and not str(h.get("template")).startswith("crowd_")]                  # the crowd rules: scripts/research/crowd_test.py
     new = []
     for h in todo:
         xs = run(D, h)

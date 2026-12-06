@@ -45,13 +45,7 @@ jobs:
       - name: meta week (Sunday)
         if: ${{ github.event.schedule == '47 5 * * 0' || inputs.meta == 'true' }}
         run: python scripts/research/loop_meta.py meta
-      - name: inbox line + commit (outside the posting slots)
+      - name: commit (outside the posting slots; the ledger rows are never lost on a race)
         run: |
-          h=$(TZ=Europe/Kyiv date +%H%M)
-          if { [ $h -ge 0800 ] && [ $h -lt 1000 ]; } || { [ $h -ge 1100 ] && [ $h -lt 1300 ]; } || { [ $h -ge 1500 ] && [ $h -lt 1700 ]; } || { [ $h -ge 2130 ] && [ $h -lt 2300 ]; }; then
-            echo "::notice title=loop commit::inside a posting slot (Kyiv $h) — not committed"; exit 0; fi
           python scripts/research/loop_meta.py inbox
-          git config user.name "cnq-research"; git config user.email "research@users.noreply.github.com"
-          for f in data/research/ledger.jsonl web/research_ledger.json docs/research/postmortem_*.md docs/research/meta_weekly.md docs/inbox; do [ -e "$f" ] && git add -f "$f"; done; true
-          git commit -q -m "research loop: post-mortem, tests, ledger $(date -u +%F)" || exit 0
-          for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done
+          bash scripts/research/ledger_commit.sh "research loop: post-mortem, tests, ledger $(date -u +%F)" "docs/research/postmortem_*.md docs/research/meta_weekly.md"

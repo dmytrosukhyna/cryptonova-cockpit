@@ -24,14 +24,6 @@ jobs:
         run: python scripts/research/onchain_hl.py arkham
       - name: Hyperliquid — rank on months 1–3, copy on months 4–6, links
         run: python -W ignore scripts/research/onchain_hl.py ${{ inputs.universe || '600' }} ${{ inputs.top || '50' }}
-      - name: commit (outside the posting slots)
+      - name: commit (outside the posting slots; the ledger rows are never lost on a race)
         run: |
-          h=$(TZ=Europe/Kyiv date +%H%M)
-          if { [ $h -ge 0800 ] && [ $h -lt 1000 ]; } || { [ $h -ge 1100 ] && [ $h -lt 1300 ]; } || { [ $h -ge 1500 ] && [ $h -lt 1700 ]; } || { [ $h -ge 2130 ] && [ $h -lt 2300 ]; }; then
-            echo "::notice title=onchain commit::inside a posting slot (Kyiv $h) — waiting until it ends"
-            while :; do h=$(TZ=Europe/Kyiv date +%H%M); { [ $h -ge 2130 ] && [ $h -lt 2300 ]; } || { [ $h -ge 0800 ] && [ $h -lt 1000 ]; } || { [ $h -ge 1100 ] && [ $h -lt 1300 ]; } || { [ $h -ge 1500 ] && [ $h -lt 1700 ]; } || break; sleep 60; done
-          fi
-          git config user.name "cnq-research"; git config user.email "research@users.noreply.github.com"
-          for f in data/research/ledger.jsonl web/research_ledger.json docs/research/onchain_hl.md data/research/onchain_hl.json; do [ -e "$f" ] && git add -f "$f"; done; true
-          git commit -q -m "research: on-chain wallets (Hyperliquid) $(date -u +%F)" || exit 0
-          for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done
+          bash scripts/research/ledger_commit.sh "research: on-chain wallets (Hyperliquid) $(date -u +%F)" "docs/research/onchain_hl.md data/research/onchain_hl.json"

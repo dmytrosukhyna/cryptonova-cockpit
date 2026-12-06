@@ -187,3 +187,25 @@ def test_no_buy_back_at_the_model_stop_morpho_2011():
     assert "BTC" in {o["ccy"] for o in b["buys"]}             # the core is untouched by the guard
     b = ap.build(ap.connect(e, F.FakeOkx(), {}, F.nosleep), e, F.portfolio())   # stop 8.0, 20 % below → bought
     assert "AAA" in {o["ccy"] for o in b["buys"]}
+
+
+def test_a_stop_cancelled_outside_while_the_coin_stays_is_not_a_fire():
+    """06.12 11:36: HYPE / VVV / TRX stops vanished from OKX while the coins stayed — the owner got three false «стоп сработал» and
+    the coins a 14-day hold. A vanished stop with the coin still on the account is re-placed silently; a failed read changes nothing."""
+    fk = F.FakeOkx(balances={"USDT": 1000.0, "AAA": 50.0, "DOGE": 1000.0})
+    cl = ap.connect(F.env(), fk, {}, F.nosleep)
+    st, logs = {}, []
+    ss.sync(cl, pf(), st, NOW, logs.append, avail={"AAA": 50.0, "DOGE": 1000.0})
+    n = len(fk.algo_posts)
+    fk.algos = [a for a in fk.algos if not a["instId"].startswith("AAA")]          # cancelled by hand, AAA still held
+    r = ss.sync(cl, pf(), st, NOW + 1, logs.append, avail={"AAA": 50.0, "DOGE": 1000.0})
+    assert r["fired"] == [] and "AAA" not in ss.held_off(st, NOW + 2) and any(e["ev"] == "spot_stop_gone" for e in logs)
+    assert len(fk.algo_posts) == n + 1 and fk.algo_posts[-1]["instId"] == "AAA-USDT"   # placed again
+    real = cl.call
+    def boom(m, path, *a, **k):
+        if "orders-algo-pending" in path:
+            raise RuntimeError("50011 rate limit")
+        return real(m, path, *a, **k)
+    cl.call = boom
+    r = ss.sync(cl, pf(), st, NOW + 3, logs.append, avail={"AAA": 50.0, "DOGE": 1000.0})
+    assert r["fired"] == [] and r["cancelled"] == [] and len(fk.algo_posts) == n + 1 and set(st["spot_stops"]) == {"AAA", "DOGE"}

@@ -144,7 +144,7 @@ def main(path):
     L = RL.load()
     cur = RL.latest(L)
     todo = [h for h in cur.values() if h.get("template") and h.get("t") is None and not h.get("tested") and h.get("verdict") != "дубль"
-            and not str(h.get("template")).startswith(("crowd_", "onchain_"))]                  # the crowd rules: scripts/research/crowd_test.py
+            and not str(h.get("template")).startswith(("crowd_", "onchain_", "orb_"))]                  # the crowd rules: scripts/research/crowd_test.py
     new = []
     for h in todo:
         xs = run(D, h)

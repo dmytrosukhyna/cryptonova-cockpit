@@ -1,0 +1,26 @@
+name: research-orb
+# 06.12 (owner, a blogger's idea + his grid): the opening-range breakout — 26 pre-registered configurations, one BH family «orb»
+# (scripts/research/orb_study.py). On demand. Research only; anything that passes goes to paper only.
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: write
+concurrency: { group: research-loop, cancel-in-progress: false }
+jobs:
+  orb:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: ORB grid (2y / 12m / holdout 90d, BH over 26)
+        run: python -W ignore scripts/research/orb_study.py
+      - name: commit (outside the posting slots)
+        run: |
+          slot() { h=$(TZ=Europe/Kyiv date +%H%M); { [ $h -ge 0800 ] && [ $h -lt 1000 ]; } || { [ $h -ge 1100 ] && [ $h -lt 1300 ]; } || { [ $h -ge 1500 ] && [ $h -lt 1700 ]; } || { [ $h -ge 2130 ] && [ $h -lt 2300 ]; }; }
+          while slot; do sleep 60; done
+          git config user.name "cnq-research"; git config user.email "research@users.noreply.github.com"
+          for f in data/research/ledger.jsonl web/research_ledger.json docs/research/orb.md; do [ -e "$f" ] && git add -f "$f"; done; true
+          git commit -q -m "research: ORB grid $(date -u +%F)" || exit 0
+          for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done

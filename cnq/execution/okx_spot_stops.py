@@ -78,12 +78,13 @@ def last_of(rt: dict, cl, inst_id: str) -> float:
     return _f((rt.get("tk") or cl.ticker(inst_id) or {}).get("last"))
 
 
-def pending(cl) -> list:
+def pending(cl) -> list | None:
+    """our pending spot stops; None when OKX could not be read (06.12: a failed read used to look like «every stop is gone»)"""
     try:
         return [a for a in cl.call("GET", "/api/v5/trade/orders-algo-pending", {"ordType": "conditional", "instType": "SPOT"}) or []
                 if str(a.get("algoClOrdId") or "").startswith(PREFIX)]
     except Exception:  # noqa: BLE001
-        return []
+        return None
 
 
 LEAD_ALGO = "/api/v5/copytrading/algo-order"
@@ -111,8 +112,13 @@ def sync(cl, pf: dict, st: dict, now: int, log, quote: str = "USDT", avail: dict
     want = {**{c: float(p) for c, p in (extra or {}).items() if c not in CORE and float(p or 0) > 0}, **wanted(pf)}   # 21.11: kept deposit coins
     # 03.12 14:12 (owner, spot_protect_1203): the CORE BTC / ETH / SOL get the owner's exchange stops on their whole quantity
     want.update({c: float(p) for c, p in (core or {}).items() if c in CORE and float(p or 0) > 0})
-    mine = {str(a.get("instId") or "").split("-")[0]: a for a in pending(cl)}
+    pend = pending(cl)
     known = st.setdefault("spot_stops", {})
+    if pend is None:                    # 06.12: the pending list was not read — nothing is «fired», cancelled or re-placed this pass
+        res["skipped"].append({"ccy": "*", "why": "OKX: список стоп-ордеров не прочитан — проход пропущен"})
+        log({"ev": "spot_stop_read_fail", "t": now})
+        return res
+    mine = {str(a.get("instId") or "").split("-")[0]: a for a in pend}
     hold = {c: t for c, t in (st.get("spot_hold") or {}).items() if int(t) > now}
     # fired: a stop we placed is gone without our cancel
     lead = lead or {}
@@ -130,6 +136,13 @@ def sync(cl, pf: dict, st: dict, now: int, log, quote: str = "USDT", avail: dict
             continue
         if c not in mine:
             known.pop(c)
+            # 06.12 11:36 (HYPE / VVV / TRX «сработал», but the coins never left the account): a stop that vanished while the coin
+            # is still there was cancelled outside the engine, not filled — no alert, no 14-day hold; it is simply placed again
+            q_now, q_stop = _f((avail or {}).get(c)), _f(k.get("sz"))
+            if avail is not None and q_stop > 0 and q_now >= 0.5 * q_stop:
+                log({"ev": "spot_stop_gone", "ccy": c, "px": k.get("px"), "t": now,
+                     "why": f"стоп {c} исчез с OKX, но монета на месте ({q_now:g} из {q_stop:g}) — не срабатывание, ставим заново"})
+                continue
             if c in want:
                 hold[c] = now + HOLD_MS
                 res["fired"].append(c)
@@ -260,7 +273,7 @@ def release(cl, coins, st: dict, log, quote: str = "USDT") -> list:
     """before the rebalance sells a coin: its stop is cancelled first (whether or not OKX reserves the coin for it), the next sync
     re-places it on what is left"""
     out = []
-    mine = {str(a.get("instId") or "").split("-")[0]: a for a in pending(cl)}
+    mine = {str(a.get("instId") or "").split("-")[0]: a for a in pending(cl) or []}
     for c in coins:
         a = mine.get(c)
         if not a:

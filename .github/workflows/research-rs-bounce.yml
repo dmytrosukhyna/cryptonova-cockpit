@@ -1,0 +1,29 @@
+name: research-rs-bounce
+# 06.12 (researcher deep run, backlog 367): strongest coins after a BTC crash day vs weakest (relative strength bounce).
+# scripts/research/rs_bounce367.py — public data.binance.vision files only, no keys, no trading. Manual only.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: rs-bounce, cancel-in-progress: false }
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/cache@v4
+        with:
+          path: /tmp/rscache
+          key: rscache-${{ github.run_id }}
+          restore-keys: |
+            rscache-
+      - name: Study
+        run: python scripts/research/rs_bounce367.py docs/research/rs_bounce367.md docs/research/rs_bounce367.json
+      - name: Commit
+        run: |
+          git config user.name "cnq-bot"; git config user.email "cnq-bot@users.noreply.github.com"
+          git add docs/research/rs_bounce367.md docs/research/rs_bounce367.json && git commit -q -m "research: rs bounce 367 [skip ci]" || exit 0
+          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep $((i*7)); done

@@ -35,7 +35,7 @@ TEMPLATES = {
     "move_follow": "после хода BTC {dir} ≥ {pct}% за {win}ч — сделка {side} по {coin} на следующем часе, стоп 1,5 ATR(1ч), выход A, ≤ {hold}ч",
     "move_fade": "после хода BTC {dir} ≥ {pct}% за {win}ч — сделка против хода ({side}) по {coin}, стоп 1,5 ATR(1ч), выход A, ≤ {hold}ч",
     "breakdown_follow": "часовое закрытие {coin} ниже минимума {days} дней — шорт, стоп над свечой + 0,3 ATR, выход A, ≤ {hold}ч",
-    "volume_spike": "15м объём {coin} ≥ {mult}× медианы 96 свечей и свеча {dir} ≥ 2% — сделка {side}, стоп за свечой ± 0,2 ATR, выход A, ≤ 24ч",
+    "volume_spike": "15м объём {coin} ≥ {mult}× медианы 96 свечей и свеча {dir} 2% — сделка {side}, стоп за свечой ± 0,2 ATR, выход A, ≤ 24ч",
 }
 FAMILY_OF = {"move_follow": "momentum", "move_fade": "reversal", "breakdown_follow": "breakdown", "volume_spike": "volume"}
 
@@ -79,12 +79,29 @@ def p_from_t(t: float | None) -> float | None:
     return math.erfc(abs(float(t)) / math.sqrt(2))
 
 
+def rule_key(h: dict) -> str:
+    """the same pre-registered rule → one key (a rule seen in two misses is ONE hypothesis, not two tests)"""
+    return json.dumps([h.get("template"), h.get("params") or {}], sort_keys=True, ensure_ascii=False)
+
+
+def mark_dups(rows: list) -> list:
+    """updates that mark every later copy of an already-registered rule «дубль» (kept in the ledger, out of the BH family)"""
+    first, out = {}, []
+    for r in sorted((r for r in rows if r.get("template")), key=lambda r: (r.get("date") or "", r["id"])):
+        k = rule_key(r)
+        if k not in first:
+            first[k] = r["id"]
+        elif r.get("verdict") != "дубль":
+            out.append({"id": r["id"], "verdict": "дубль", "dup_of": first[k]})
+    return out
+
+
 def bh_pass(rows: list, alpha: float = ALPHA) -> set:
     """Benjamini–Hochberg over every TESTED row of each family (rows with t) → the ids that pass the family's threshold; a positive
     effect is required too (avg R > 0)"""
     by = {}
     for r in rows:
-        if r.get("t") is not None:
+        if r.get("t") is not None and r.get("verdict") != "дубль":
             by.setdefault(r.get("family") or "other", []).append(r)
     ok = set()
     for fam, xs in by.items():
@@ -213,7 +230,7 @@ def template_weights(rows: list) -> dict:
 def report_line(rows: list) -> str:
     """the loop's OWN hypotheses (pre-registered templates); the back-filled history is counted apart"""
     allL = list(latest(rows).values())
-    L = [r for r in allL if r.get("template")]
+    L = [r for r in allL if r.get("template") and r.get("verdict") != "дубль"]
     hist = sum(1 for r in allL if r.get("kind") == "backfill")
     n = len(L)
     k = sum(1 for r in L if r.get("verdict") == "прошла")

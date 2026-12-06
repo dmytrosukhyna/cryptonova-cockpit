@@ -57,3 +57,13 @@ def test_postmortem_moves_and_pre_registered_hypotheses():
     assert mv and mv[0]["dir"] == "down" and mv[0]["pct"] <= -4
     hs = PM.hypotheses(mv[0], "BTC", [], {}, random.Random(1))
     assert 1 <= len(hs) <= 3 and all(h["template"] in PM.RL.TEMPLATES and h["params"]["coin"] == "BTC" for h in hs)
+
+
+def test_the_same_rule_twice_is_one_test():
+    from cnq.agents import research_loop as RL
+    a = {"id": "pm1_a", "date": "2026-12-06", "template": "breakdown_follow", "params": {"coin": "ETH", "days": 30, "hold": 24}, "t": 2.35, "avg_r": 0.68, "family": "breakdown"}
+    b = dict(a, id="pm1_b")
+    up = RL.mark_dups([a, b])
+    assert up == [{"id": "pm1_b", "verdict": "дубль", "dup_of": "pm1_a"}]
+    b["verdict"] = "дубль"
+    assert RL.bh_pass([a, b]) == RL.bh_pass([a])

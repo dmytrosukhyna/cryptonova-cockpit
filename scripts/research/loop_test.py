@@ -94,7 +94,7 @@ def main(path):
     t_2y, t_12 = t_hold - 730 * DAY, t_hold - 365 * DAY
     L = RL.load()
     cur = RL.latest(L)
-    todo = [h for h in cur.values() if h.get("template") and h.get("t") is None and not h.get("tested")]
+    todo = [h for h in cur.values() if h.get("template") and h.get("t") is None and not h.get("tested") and h.get("verdict") != "дубль"]
     new = []
     for h in todo:
         xs = run(D, h)
@@ -104,13 +104,14 @@ def main(path):
         w = {"2y": stats([x for x in xs if t_2y <= x[0] < t_hold]), "12m": stats([x for x in xs if t_12 <= x[0] < t_hold]),
              "holdout": stats([x for x in xs if x[0] >= t_hold])}
         new.append({"id": h["id"], "tested": int(time.time() * 1000), "n": w["2y"]["n"], "avg_r": w["2y"]["avg_r"], "t": w["2y"]["t"],
-                    "sd": w["2y"].get("sd"), "windows": w})
+                    "sd": w["2y"].get("sd"), "windows": w, **({"verdict": "мало сделок"} if w["2y"]["t"] is None else {})})
     RL.append(new)
+    RL.append(RL.mark_dups(list(RL.latest(RL.load()).values())))
     rows = list(RL.latest(RL.load()).values())
     passed = RL.bh_pass(rows)
     fin = []
     for r in rows:
-        if r.get("template") and r.get("t") is not None:
+        if r.get("template") and r.get("t") is not None and r.get("verdict") != "дубль":
             v = RL.verdict(r, passed)
             if v != r.get("verdict"):
                 fin.append({"id": r["id"], "verdict": v, **({"state": "paper"} if v == "прошла" and not r.get("state") else {})})

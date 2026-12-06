@@ -115,7 +115,7 @@ def hypotheses(mv, coin, sight, weights, rnd):
     cand = {"move_follow": {"dir": mv["dir"], "pct": pct, "win": win, "coin": coin, "hold": 24, "side": side_follow},
             "move_fade": {"dir": mv["dir"], "pct": max(3, int(abs(mv["pct"]))), "win": max(1, int(round(mv["hours"]))), "coin": coin, "hold": 24, "side": side_fade},
             "breakdown_follow": {"coin": coin, "days": 30, "hold": 24} if mv["dir"] == "down" else None,
-            "volume_spike": {"coin": coin, "mult": 4, "dir": "≥" if mv["dir"] == "up" else "≤", "side": side_follow}}
+            "volume_spike": {"coin": coin, "mult": 4, "dir": mv["dir"], "side": side_follow}}
     order = sorted((k for k, v in cand.items() if v), key=lambda k: -rnd.betavariate(weights.get(k, 0.5) * 10 + 1, (1 - weights.get(k, 0.5)) * 10 + 1))
     out = []
     for k in order[:3]:
@@ -148,6 +148,7 @@ def main(args):
     rnd = random.Random(t1 // H)
     day = dt.datetime.fromtimestamp(t1 / 1000, KYIV).strftime("%Y-%m-%d")
     lines, new, n_moves = [], [], 0
+    known = {RL.rule_key(h) for h in RL.latest(led).values() if h.get("template")}
     for coin in ("BTC", "ETH", "SOL"):
         rows = candles15(coin, t0, t1)
         for mv in moves(rows, t0, t1):
@@ -159,6 +160,10 @@ def main(args):
             first = f"{sight[0][1]} в {dt.datetime.fromtimestamp(sight[0][0] / 1000, KYIV):%H:%M}" if sight else "никто"
             hs = hypotheses(mv, coin, sight, weights, rnd)
             for k, hyp in enumerate(hs):
+                if RL.rule_key(hyp) in known:            # the same rule from an earlier miss: one hypothesis, one test
+                    hyp["title"] += " (уже в журнале)"
+                    continue
+                known.add(RL.rule_key(hyp))
                 new.append({"id": f"pm{day.replace('-', '')}_{coin}_{mv['t0'] // M15}_{k}", "source": "postmortem", "family": RL.FAMILY_OF[hyp["template"]],
                             "template": hyp["template"], "params": hyp["params"], "title": hyp["title"], "date": day, "verdict": "не проверено",
                             "miss": {"coin": coin, "t0": mv["t0"], "pct": mv["pct"], "hours": mv["hours"], "first": first, "did": did}})
@@ -166,10 +171,16 @@ def main(args):
                          f"Первым увидел: {first}.\n" + "\n".join(f"  - гипотеза: {h['title']}" for h in hs))
     # a stop that filled inside the window is a miss of its own (the post-mortem says what happened around it)
     stops = [a for a in pr.get("actions") or [] if t0 <= int(a.get("t") or 0) <= t1 and "stop_fired" in str(a.get("kind"))]
+    for a in stops:
+        when = dt.datetime.fromtimestamp(int(a["t"]) / 1000, KYIV).strftime("%d.%m %H:%M")
+        lines.append(f"- **Стоп {a.get('sym')} {when} Киев** по {a.get('px')}: защита сработала; разбор хода — в строках выше по этой монете.")
     RL.append(new)
+    RL.append(RL.mark_dups(list(RL.latest(RL.load()).values())))
     doc = RL.publish(RL.load())
     md = [f"# Разбор промахов {day}", "", f"Окно: {dt.datetime.fromtimestamp(t0 / 1000, KYIV):%d.%m %H:%M} – {dt.datetime.fromtimestamp(t1 / 1000, KYIV):%d.%m %H:%M} Киев. "
-          f"Больших ходов (≥ 4 % за ≤ 4 ч): {n_moves}. Сработавших стопов: {len(stops)}. Новых гипотез: {len(new)} (правила записаны до проверки).", ""] + lines + \
+          f"Больших ходов (≥ 4 % за ≤ 4 ч): {n_moves}. Сработавших стопов: {len(stops)}. Новых гипотез: {len(new)} (правила записаны до проверки; "
+          f"повторы уже записанных правил не добавляются). Детекторы ищутся в живом пульсе сервера, он хранит только недавние сигналы — "
+          f"для разбора старого окна «никто» может значить «пульс уже не помнит».", ""] + lines + \
          ["", f"Журнал гипотез: {doc['line_ru']}"]
     os.makedirs("docs/research", exist_ok=True)
     with open(f"docs/research/postmortem_{day}.md", "w", encoding="utf-8") as f:

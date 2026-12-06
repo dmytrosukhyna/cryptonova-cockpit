@@ -1,0 +1,77 @@
+{
+ "cells": {
+  "desk|bear|LONG": {
+   "n": 100,
+   "mean": -12.03,
+   "pf": 0.31,
+   "win": 41,
+   "t": -3.78
+  },
+  "desk|bear|SHORT": {
+   "n": 62,
+   "mean": 0.82,
+   "pf": 1.11,
+   "win": 53,
+   "t": 0.26
+  },
+  "desk|bull|LONG": {
+   "n": 44,
+   "mean": -7.19,
+   "pf": 0.19,
+   "win": 41,
+   "t": -3.26
+  },
+  "desk|bull|SHORT": {
+   "n": 39,
+   "mean": 10.09,
+   "pf": 6.85,
+   "win": 85,
+   "t": 3.63
+  },
+  "real|bear|LONG": {
+   "n": 34,
+   "mean": -6.01,
+   "pf": 0.28,
+   "win": 59,
+   "t": -1.89
+  },
+  "real|bear|SHORT": {
+   "n": 16,
+   "mean": 2.36,
+   "pf": 1.85,
+   "win": 50,
+   "t": 0.79
+  },
+  "real|bull|LONG": {
+   "n": 0
+  },
+  "real|bull|SHORT": {
+   "n": 0
+  }
+ },
+ "gate": {
+  "bear_long_minus_short": -12.85,
+  "t": -2.85,
+  "halves": [
+   {
+    "nL": 56,
+    "nS": 25,
+    "diff_t": [
+     -19.36,
+     -2.93
+    ]
+   },
+   {
+    "nL": 44,
+    "nS": 37,
+    "diff_t": [
+     -9.77,
+     -1.54
+    ]
+   }
+  ],
+  "bull_long_minus_short": -17.28,
+  "bull_t": -4.87,
+  "passed": false
+ }
+}

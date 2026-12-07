@@ -1,0 +1,444 @@
+{
+ "generated": "2026-12-07T08:01+00:00",
+ "end": "2026-12-05",
+ "results": {
+  "BTC": {
+   "base": {
+    "24": -0.0809427011789005,
+    "72": -0.19379656874963697
+   },
+   "setups": {
+    "X12_24h": {
+     "n": 3,
+     "mean": -3.23,
+     "edge_vs_base": -3.15,
+     "A": [
+      1,
+      -1.25
+     ],
+     "B": [
+      2,
+      -4.21
+     ],
+     "hit": 0,
+     "t": -2.18,
+     "p2x4": 0.118,
+     "giveback72_median": -9.05,
+     "revisit6_pct": 67,
+     "episodes": [
+      {
+       "ev": "2025-03-02 16:00",
+       "B": false,
+       "r": -1.15,
+       "net": -1.25,
+       "giveback72": -9.2,
+       "revisit6": true
+      },
+      {
+       "ev": "2026-02-06 17:00",
+       "B": true,
+       "r": -2.2,
+       "net": -2.3,
+       "giveback72": -3.92,
+       "revisit6": false
+      },
+      {
+       "ev": "2026-11-23 13:00",
+       "B": true,
+       "r": -6.03,
+       "net": -6.13,
+       "giveback72": -9.05,
+       "revisit6": true
+      }
+     ]
+    },
+    "X12_72h": {
+     "n": 3,
+     "mean": -2.56,
+     "edge_vs_base": -2.37,
+     "A": [
+      1,
+      -2.61
+     ],
+     "B": [
+      2,
+      -2.54
+     ],
+     "hit": 0,
+     "t": -1.97,
+     "p2x4": 0.193,
+     "giveback72_median": -9.05,
+     "revisit6_pct": 67,
+     "episodes": [
+      {
+       "ev": "2025-03-02 16:00",
+       "B": false,
+       "r": -2.51,
+       "net": -2.61,
+       "giveback72": -9.2,
+       "revisit6": true
+      },
+      {
+       "ev": "2026-02-06 17:00",
+       "B": true,
+       "r": -0.19,
+       "net": -0.29,
+       "giveback72": -3.92,
+       "revisit6": false
+      },
+      {
+       "ev": "2026-11-23 13:00",
+       "B": true,
+       "r": -4.68,
+       "net": -4.78,
+       "giveback72": -9.05,
+       "revisit6": true
+      }
+     ]
+    },
+    "X18_24h": {
+     "n": 1,
+     "mean": -4.12,
+     "edge_vs_base": -4.04,
+     "A": [
+      1,
+      -4.12
+     ],
+     "B": [
+      0,
+      null
+     ],
+     "hit": 0,
+     "t": null,
+     "p2x4": null,
+     "giveback72_median": -11.97,
+     "revisit6_pct": 100,
+     "episodes": [
+      {
+       "ev": "2025-03-02 17:00",
+       "B": false,
+       "r": -4.02,
+       "net": -4.12,
+       "giveback72": -11.97,
+       "revisit6": true
+      }
+     ]
+    },
+    "X18_72h": {
+     "n": 1,
+     "mean": -4.77,
+     "edge_vs_base": -4.58,
+     "A": [
+      1,
+      -4.77
+     ],
+     "B": [
+      0,
+      null
+     ],
+     "hit": 0,
+     "t": null,
+     "p2x4": null,
+     "giveback72_median": -11.97,
+     "revisit6_pct": 100,
+     "episodes": [
+      {
+       "ev": "2025-03-02 17:00",
+       "B": false,
+       "r": -4.67,
+       "net": -4.77,
+       "giveback72": -11.97,
+       "revisit6": true
+      }
+     ]
+    }
+   }
+  },
+  "ETH": {
+   "base": {
+    "24": -0.07428683989376661,
+    "72": -0.18038493705708245
+   },
+   "setups": {
+    "X12_24h": {
+     "n": 11,
+     "mean": -3.04,
+     "edge_vs_base": -2.97,
+     "A": [
+      9,
+      -2.91
+     ],
+     "B": [
+      2,
+      -3.61
+     ],
+     "hit": 18,
+     "t": -3.05,
+     "p2x4": 0.009,
+     "giveback72_median": -6.5,
+     "revisit6_pct": 55,
+     "episodes": [
+      {
+       "ev": "2024-12-20 19:00",
+       "B": false,
+       "r": -3.41,
+       "net": -3.51,
+       "giveback72": -6.67,
+       "revisit6": true
+      },
+      {
+       "ev": "2025-01-15 18:00",
+       "B": false,
+       "r": -1.37,
+       "net": -1.47,
+       "giveback72": -3.51,
+       "revisit6": false
+      },
+      {
+       "ev": "2025-02-03 19:00",
+       "B": false,
+       "r": 0.24,
+       "net": 0.14,
+       "giveback72": -4.5,
+       "revisit6": false
+      },
+      {
+       "ev": "2025-03-02 16:00",
+       "B": false,
+       "r": -6.79,
+       "net": -6.89,
+       "giveback72": -15.81,
+       "revisit6": true
+      },
+      {
+       "ev": "2025-03-06 05:00",
+       "B": false,
+       "r": -5.99,
+       "net": -6.09,
+       "giveback72": -8.47,
+       "revisit6": true
+      },
+      {
+       "ev": "2025-04-09 17:00",
+       "B": false,
+       "r": -7.42,
+       "net": -7.52,
+       "giveback72": -8.38,
+       "revisit6": true
+      },
+      {
+       "ev": "2025-06-24 15:00",
+       "B": false,
+       "r": -1.33,
+       "net": -1.43,
+       "giveback72": -1.55,
+       "revisit6": false
+      },
+      {
+       "ev": "2025-10-12 23:00",
+       "B": false,
+       "r": 2.16,
+       "net": 2.06,
+       "giveback72": -5.07,
+       "revisit6": false
+      },
+      {
+       "ev": "2025-11-10 00:00",
+       "B": false,
+       "r": -1.38,
+       "net": -1.48,
+       "giveback72": -6.5,
+       "revisit6": true
+      },
+      {
+       "ev": "2026-02-06 17:00",
+       "B": true,
+       "r": -0.3,
+       "net": -0.4,
+       "giveback72": -2.75,
+       "revisit6": false
+      },
+      {
+       "ev": "2026-11-23 13:00",
+       "B": true,
+       "r": -6.72,
+       "net": -6.82,
+       "giveback72": -9.89,
+       "revisit6": true
+      }
+     ]
+    },
+    "X12_72h": {
+     "n": 11,
+     "mean": -3.63,
+     "edge_vs_base": -3.45,
+     "A": [
+      9,
+      -4.09
+     ],
+     "B": [
+      2,
+      -1.6
+     ],
+     "hit": 9,
+     "t": -3.32,
+     "p2x4": 0.004,
+     "giveback72_median": -6.5,
+     "revisit6_pct": 55,
+     "episodes": [
+      {
+       "ev": "2024-12-20 19:00",
+       "B": false,
+       "r": -4.05,
+       "net": -4.15,
+       "giveback72": -6.67,
+       "revisit6": true
+      },
+      {
+       "ev": "2025-01-15 18:00",
+       "B": false,
+       "r": -3.19,
+       "net": -3.29,
+       "giveback72": -3.51,
+       "revisit6": false
+      },
+      {
+       "ev": "2025-02-03 19:00",
+       "B": false,
+       "r": -2.65,
+       "net": -2.75,
+       "giveback72": -4.5,
+       "revisit6": false
+      },
+      {
+       "ev": "2025-03-02 16:00",
+       "B": false,
+       "r": -10.33,
+       "net": -10.43,
+       "giveback72": -15.81,
+       "revisit6": true
+      },
+      {
+       "ev": "2025-03-06 05:00",
+       "B": false,
+       "r": -5.63,
+       "net": -5.73,
+       "giveback72": -8.47,
+       "revisit6": true
+      },
+      {
+       "ev": "2025-04-09 17:00",
+       "B": false,
+       "r": 0.08,
+       "net": -0.02,
+       "giveback72": -8.38,
+       "revisit6": true
+      },
+      {
+       "ev": "2025-06-24 15:00",
+       "B": false,
+       "r": 0.03,
+       "net": -0.07,
+       "giveback72": -1.55,
+       "revisit6": false
+      },
+      {
+       "ev": "2025-10-12 23:00",
+       "B": false,
+       "r": -4.0,
+       "net": -4.1,
+       "giveback72": -5.07,
+       "revisit6": false
+      },
+      {
+       "ev": "2025-11-10 00:00",
+       "B": false,
+       "r": -6.14,
+       "net": -6.24,
+       "giveback72": -6.5,
+       "revisit6": true
+      },
+      {
+       "ev": "2026-02-06 17:00",
+       "B": true,
+       "r": 2.91,
+       "net": 2.81,
+       "giveback72": -2.75,
+       "revisit6": false
+      },
+      {
+       "ev": "2026-11-23 13:00",
+       "B": true,
+       "r": -5.91,
+       "net": -6.01,
+       "giveback72": -9.89,
+       "revisit6": true
+      }
+     ]
+    },
+    "X18_24h": {
+     "n": 1,
+     "mean": -15.26,
+     "edge_vs_base": -15.19,
+     "A": [
+      1,
+      -15.26
+     ],
+     "B": [
+      0,
+      null
+     ],
+     "hit": 0,
+     "t": null,
+     "p2x4": null,
+     "giveback72_median": -17.28,
+     "revisit6_pct": 100,
+     "episodes": [
+      {
+       "ev": "2025-03-02 19:00",
+       "B": false,
+       "r": -15.16,
+       "net": -15.26,
+       "giveback72": -17.28,
+       "revisit6": true
+      }
+     ]
+    },
+    "X18_72h": {
+     "n": 1,
+     "mean": -10.87,
+     "edge_vs_base": -10.69,
+     "A": [
+      1,
+      -10.87
+     ],
+     "B": [
+      0,
+      null
+     ],
+     "hit": 0,
+     "t": null,
+     "p2x4": null,
+     "giveback72_median": -17.28,
+     "revisit6_pct": 100,
+     "episodes": [
+      {
+       "ev": "2025-03-02 19:00",
+       "B": false,
+       "r": -10.77,
+       "net": -10.87,
+       "giveback72": -17.28,
+       "revisit6": true
+      }
+     ]
+    }
+   }
+  }
+ },
+ "pass": {
+  "X12_24h": false,
+  "X12_72h": false,
+  "X18_24h": false,
+  "X18_72h": false
+ }
+}

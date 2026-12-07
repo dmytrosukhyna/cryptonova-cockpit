@@ -67,7 +67,6 @@
    "bigmiss"
   ],
   "0x7fdafde5cfb5465924316eced2d3715494c517d1": [
-   "carry",
    "bigbook"
   ],
   "0x8328446602cb4c3b2b4a25beca6488e947b6f54a": [
@@ -114,6 +113,9 @@
    "carry",
    "bigbook"
   ],
+  "0xb71ae0e322046e912d2eb3cd0c668428916ce1d0": [
+   "bigmiss"
+  ],
   "0xba5d9cc840745aeeeeedac5712e32f13ab8ea352": [
    "bigbook"
   ],
@@ -151,7 +153,8 @@
    "bigbook"
   ],
   "0xf780adb6ca4a737d2a8def6dd445b0c0276d70e1": [
-   "offset"
+   "offset",
+   "bigbook"
   ],
   "0xfeec88b13fc0be31695069f02bac18538a154e9c": [
    "bigbook"
@@ -178,6 +181,9 @@
    "bigmiss"
   ],
   "bn:5200577810959877121": [
+   "bigmiss"
+  ],
+  "bn:5203127428354577409": [
    "bigmiss"
   ],
   "bn:5219234690161308161": [
@@ -238,6 +244,7 @@
   "0xb40f5b80560e09dab9a0188497d361d1f666923a",
   "0xb4a3349619ff3da514b42bd7a124947aaf2b9210",
   "0xb695651daa495f59dd2725c6fe98322d8b51a92d",
+  "0xb71ae0e322046e912d2eb3cd0c668428916ce1d0",
   "0xba5d9cc840745aeeeeedac5712e32f13ab8ea352",
   "0xc593d110620dfed019fc8bcab7c8d33ce78ee677",
   "0xc5f033a47dde827133850ced50009c3802c989ba",
@@ -260,6 +267,7 @@
   "bn:5195371262516037377",
   "bn:5200471579895174144",
   "bn:5200577810959877121",
+  "bn:5203127428354577409",
   "bn:5219234690161308161",
   "bn:5268457791561958145",
   "bn:5292715340661823488",

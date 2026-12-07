@@ -40,7 +40,7 @@ UA = {"User-Agent": "Mozilla/5.0 (research)", "Content-Type": "application/json"
 DAY = 86400
 MORPHO_DAYS = 7
 MIN_CONF = 0.9      # DefiLlama price confidence below this → the token counts as unpriced
-OUTLIER = 25_000    # a flash-loan tx whose |net| exceeds this is set aside as a likely mispriced token (counted, not averaged)
+OUTLIER = 5_000    # a flash-loan tx whose |net| exceeds this is set aside as a likely mispriced token (counted, not averaged)
 random.seed(20261207)
 LOG = []
 
@@ -251,7 +251,7 @@ def block_at(chain, ts, hi):
 def get_logs(chain, addresses, topics0, b0, b1, label=""):
     """adaptive chunks: halve on any error (range / result-size limits differ per node), grow slowly on success"""
     out, b, step, t0 = [], b0, {"ethereum": 5000, "arbitrum": 200000, "base": 20000}[chain], time.time()
-    fails, t_last = 0, time.time()
+    fails, t_last, cap = 0, time.time(), 10 ** 9
     while b <= b1:
         e = min(b + step - 1, b1)
         try:
@@ -268,9 +268,10 @@ def get_logs(chain, addresses, topics0, b0, b1, label=""):
                 say(f"    … {chain} {label}: {100 * (b - b0) / max(1, b1 - b0):.0f}%, {len(out)} logs, step {step}")
             fails = 0
             if len(res["result"]) < 3000:
-                step = int(step * 1.4) + 1
+                step = min(int(step * 1.4) + 1, cap)
         except Exception as ex:  # noqa: BLE001
             fails += 1
+            cap = max(int(step * 0.9), 1)       # never grow back past a range that already failed
             step = max(step // 2, 1)
             if fails % 3 == 0:
                 _ep[chain] += 1
@@ -390,6 +391,14 @@ def q(xs, p):
 
 def r2(x, n=2):
     return None if x is None else round(x, n)
+
+
+def tmean(xs, cut=0.05):
+    """mean with 5 % cut from each tail: one mispriced token must not set the monthly estimate"""
+    xs = sorted(xs)
+    k = int(len(xs) * cut)
+    xs = xs[k:len(xs) - k] or xs
+    return statistics.mean(xs) if xs else 0.0
 
 
 def top_share(counter, k=10):
@@ -699,12 +708,12 @@ def flash(S, fl, liq_txs):
             k = S["morpho_scale"] if src == "Morpho" else 1.0
             m = len(hs) * k * len(a_) / len(rs)
             est_n += m
-            est_net += m * statistics.mean(r["net"] for r in a_)
+            est_net += m * tmean([r["net"] for r in a_])
     out["kind_share"] = {k: r2(sum(r["kind"] == k for r in rows) / n, 3) if n else None for k in ("arb", "liq", "other")}
     if arb:
         c = Counter(r["from"] for r in arb)
         out["arb"] = {"n": len(arb), "gross_med": r2(q([r["gross"] for r in arb], 0.5)), "net_med": r2(q([r["net"] for r in arb], 0.5)),
-                      "net_mean": r2(statistics.mean(r["net"] for r in arb)), "net_p90": r2(q([r["net"] for r in arb], 0.9)),
+                      "net_mean": r2(tmean([r["net"] for r in arb])), "net_p90": r2(q([r["net"] for r in arb], 0.9)),
                       "gas_med": r2(q([r["gas"] for r in arb], 0.5)), "pos_share": r2(sum(r["net"] > 0 for r in arb) / len(arb), 3),
                       "senders": len(c), "top10_share": r2(top_share(c), 3), "top1_share": r2(c.most_common(1)[0][1] / len(arb), 3),
                       "est_txs_90d": int(est_n), "unpriced_share": r2(sum(r["unpriced"] > 0 for r in arb) / len(arb), 3),
@@ -939,7 +948,7 @@ def report(R):
     for ch, C in R["chains"].items():
         for src, s in ((C.get("flash") or {}).get("by_src") or {}).items():
             md.append(f"| {CH_RU[ch]} | {src}{f' (последние {MORPHO_DAYS} дн. × {R['days'] / MORPHO_DAYS:.1f})' if s.get('scaled') else ''} | {s['n']} | {money(s['vol_usd'])} | {money(s['vol_med'])} | {s['borrowers']} | {pct(s['top10_share_n'])} |")
-    md += ["", "| Сеть | Транзакций с флеш-кредитом | Из них ликвидации | Выборка | Арбитраж / прочее | Арбитраж: прибыль до газа, медиана | Газ, медиана | Чистыми, медиана | Чистыми, среднее | В плюсе | Отправителей | Топ-10 | Топ-1 | ≈ арбитражей за окно | ≈ чистыми в месяц, все вместе |",
+    md += ["", "| Сеть | Транзакций с флеш-кредитом | Из них ликвидации | Выборка | Арбитраж / прочее | Арбитраж: прибыль до газа, медиана | Газ, медиана | Чистыми, медиана | Чистыми, среднее (без 5% хвостов) | В плюсе | Отправителей | Топ-10 | Топ-1 | ≈ арбитражей за окно | ≈ чистыми в месяц, все вместе |",
            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for ch, C in R["chains"].items():
         F = C.get("flash") or {}

@@ -1,0 +1,747 @@
+{
+ "item": 373,
+ "asof": "2026-12-07T08:01:18.693103+00:00",
+ "pass": false,
+ "gate": [
+  {
+   "half": "A",
+   "btc_dd_better_5pp": true,
+   "btc_ret_ok": true,
+   "eth_dd_better_5pp": false
+  },
+  {
+   "half": "B",
+   "btc_dd_better_5pp": false,
+   "btc_ret_ok": false,
+   "eth_dd_better_5pp": false
+  }
+ ],
+ "results": {
+  "BTCUSDT": {
+   "rows": {
+    "H": {
+     "all": {
+      "ret": -55.3,
+      "mdd": -67.2,
+      "worst30": -48.1,
+      "in_mkt": 100,
+      "switches": 0
+     },
+     "A": {
+      "ret": -9.8,
+      "mdd": -34.8,
+      "worst30": -24.7,
+      "in_mkt": 100,
+      "switches": 0
+     },
+     "B": {
+      "ret": -50.5,
+      "mdd": -57.7,
+      "worst30": -48.1,
+      "in_mkt": 100,
+      "switches": 0
+     }
+    },
+    "S7": {
+     "all": {
+      "ret": -8.5,
+      "mdd": -41.3,
+      "worst30": -20.8,
+      "in_mkt": 40,
+      "switches": 49
+     },
+     "A": {
+      "ret": -8.5,
+      "mdd": -41.3,
+      "worst30": -20.8,
+      "in_mkt": 82,
+      "switches": 49
+     },
+     "B": {
+      "ret": 0.0,
+      "mdd": 0.0,
+      "worst30": 0.0,
+      "in_mkt": 0,
+      "switches": 0
+     }
+    },
+    "S10": {
+     "all": {
+      "ret": -45.6,
+      "mdd": -60.4,
+      "worst30": -35.5,
+      "in_mkt": 96,
+      "switches": 65
+     },
+     "A": {
+      "ret": -26.3,
+      "mdd": -37.4,
+      "worst30": -26.4,
+      "in_mkt": 100,
+      "switches": 36
+     },
+     "B": {
+      "ret": -26.2,
+      "mdd": -46.2,
+      "worst30": -35.5,
+      "in_mkt": 93,
+      "switches": 29
+     }
+    },
+    "E_fix": {
+     "all": {
+      "ret": -6.5,
+      "mdd": -33.3,
+      "worst30": -17.9,
+      "in_mkt": 48,
+      "switches": 13
+     },
+     "A": {
+      "ret": -3.8,
+      "mdd": -27.7,
+      "worst30": -17.9,
+      "in_mkt": 63,
+      "switches": 7
+     },
+     "B": {
+      "ret": -2.8,
+      "mdd": -12.1,
+      "worst30": -11.0,
+      "in_mkt": 33,
+      "switches": 6
+     }
+    },
+    "E_wf": {
+     "all": {
+      "ret": -19.9,
+      "mdd": -33.0,
+      "worst30": -18.9,
+      "in_mkt": 40,
+      "switches": 15
+     },
+     "A": {
+      "ret": -9.1,
+      "mdd": -24.3,
+      "worst30": -18.9,
+      "in_mkt": 56,
+      "switches": 11
+     },
+     "B": {
+      "ret": -11.9,
+      "mdd": -14.3,
+      "worst30": -11.0,
+      "in_mkt": 24,
+      "switches": 4
+     }
+    },
+    "B_fix": {
+     "all": {
+      "ret": -33.2,
+      "mdd": -49.9,
+      "worst30": -27.6,
+      "in_mkt": 74,
+      "switches": 13
+     },
+     "A": {
+      "ret": -5.7,
+      "mdd": -29.9,
+      "worst30": -16.4,
+      "in_mkt": 82,
+      "switches": 7
+     },
+     "B": {
+      "ret": -29.1,
+      "mdd": -34.9,
+      "worst30": -27.6,
+      "in_mkt": 67,
+      "switches": 6
+     }
+    },
+    "B_wf": {
+     "all": {
+      "ret": -37.9,
+      "mdd": -50.9,
+      "worst30": -27.6,
+      "in_mkt": 70,
+      "switches": 15
+     },
+     "A": {
+      "ret": -8.2,
+      "mdd": -27.9,
+      "worst30": -14.7,
+      "in_mkt": 78,
+      "switches": 11
+     },
+     "B": {
+      "ret": -32.4,
+      "mdd": -37.6,
+      "worst30": -27.6,
+      "in_mkt": 62,
+      "switches": 4
+     }
+    }
+   },
+   "wf_chosen": [
+    {
+     "from": "2024-12-01",
+     "pair_days": [
+      10,
+      30
+     ],
+     "fit_sharpe_h": 0.0181
+    },
+    {
+     "from": "2025-03-01",
+     "pair_days": [
+      20,
+      50
+     ],
+     "fit_sharpe_h": 0.0214
+    },
+    {
+     "from": "2025-06-01",
+     "pair_days": [
+      20,
+      50
+     ],
+     "fit_sharpe_h": 0.007
+    },
+    {
+     "from": "2025-09-01",
+     "pair_days": [
+      10,
+      30
+     ],
+     "fit_sharpe_h": 0.0208
+    },
+    {
+     "from": "2025-12-01",
+     "pair_days": [
+      30,
+      100
+     ],
+     "fit_sharpe_h": 0.0041
+    },
+    {
+     "from": "2026-03-01",
+     "pair_days": [
+      30,
+      100
+     ],
+     "fit_sharpe_h": 0.0011
+    },
+    {
+     "from": "2026-06-01",
+     "pair_days": [
+      50,
+      200
+     ],
+     "fit_sharpe_h": 0.0
+    },
+    {
+     "from": "2026-09-01",
+     "pair_days": [
+      20,
+      50
+     ],
+     "fit_sharpe_h": 0.0073
+    },
+    {
+     "from": "2026-12-01",
+     "pair_days": [
+      10,
+      30
+     ],
+     "fit_sharpe_h": 0.0122
+    }
+   ],
+   "bars": 25680,
+   "first": 1704067200000,
+   "last": 1796511600000
+  },
+  "ETHUSDT": {
+   "rows": {
+    "H": {
+     "all": {
+      "ret": -64.0,
+      "mdd": -74.0,
+      "worst30": -46.5,
+      "in_mkt": 100,
+      "switches": 0
+     },
+     "A": {
+      "ret": -23.2,
+      "mdd": -65.3,
+      "worst30": -34.9,
+      "in_mkt": 100,
+      "switches": 0
+     },
+     "B": {
+      "ret": -53.1,
+      "mdd": -62.2,
+      "worst30": -46.5,
+      "in_mkt": 100,
+      "switches": 0
+     }
+    },
+    "S7": {
+     "all": {
+      "ret": -39.4,
+      "mdd": -55.5,
+      "worst30": -34.6,
+      "in_mkt": 23,
+      "switches": 65
+     },
+     "A": {
+      "ret": -31.3,
+      "mdd": -44.6,
+      "worst30": -34.6,
+      "in_mkt": 35,
+      "switches": 53
+     },
+     "B": {
+      "ret": -11.7,
+      "mdd": -20.3,
+      "worst30": -15.6,
+      "in_mkt": 11,
+      "switches": 12
+     }
+    },
+    "S10": {
+     "all": {
+      "ret": -60.8,
+      "mdd": -64.4,
+      "worst30": -33.4,
+      "in_mkt": 54,
+      "switches": 79
+     },
+     "A": {
+      "ret": -35.7,
+      "mdd": -57.3,
+      "worst30": -33.4,
+      "in_mkt": 73,
+      "switches": 61
+     },
+     "B": {
+      "ret": -39.0,
+      "mdd": -39.4,
+      "worst30": -27.1,
+      "in_mkt": 35,
+      "switches": 18
+     }
+    },
+    "E_fix": {
+     "all": {
+      "ret": 33.7,
+      "mdd": -36.0,
+      "worst30": -25.2,
+      "in_mkt": 46,
+      "switches": 9
+     },
+     "A": {
+      "ret": 33.0,
+      "mdd": -34.8,
+      "worst30": -25.2,
+      "in_mkt": 55,
+      "switches": 3
+     },
+     "B": {
+      "ret": 0.5,
+      "mdd": -23.0,
+      "worst30": -15.1,
+      "in_mkt": 36,
+      "switches": 6
+     }
+    },
+    "E_wf": {
+     "all": {
+      "ret": -14.5,
+      "mdd": -41.6,
+      "worst30": -25.2,
+      "in_mkt": 38,
+      "switches": 13
+     },
+     "A": {
+      "ret": 4.4,
+      "mdd": -34.5,
+      "worst30": -25.2,
+      "in_mkt": 48,
+      "switches": 7
+     },
+     "B": {
+      "ret": -18.2,
+      "mdd": -21.3,
+      "worst30": -15.1,
+      "in_mkt": 28,
+      "switches": 6
+     }
+    },
+    "B_fix": {
+     "all": {
+      "ret": -25.4,
+      "mdd": -52.8,
+      "worst30": -28.3,
+      "in_mkt": 73,
+      "switches": 9
+     },
+     "A": {
+      "ret": 4.9,
+      "mdd": -47.9,
+      "worst30": -23.3,
+      "in_mkt": 78,
+      "switches": 3
+     },
+     "B": {
+      "ret": -28.9,
+      "mdd": -38.2,
+      "worst30": -28.3,
+      "in_mkt": 68,
+      "switches": 6
+     }
+    },
+    "B_wf": {
+     "all": {
+      "ret": -40.0,
+      "mdd": -58.9,
+      "worst30": -28.3,
+      "in_mkt": 69,
+      "switches": 13
+     },
+     "A": {
+      "ret": -6.7,
+      "mdd": -47.9,
+      "worst30": -24.2,
+      "in_mkt": 74,
+      "switches": 7
+     },
+     "B": {
+      "ret": -35.7,
+      "mdd": -43.1,
+      "worst30": -28.3,
+      "in_mkt": 64,
+      "switches": 6
+     }
+    }
+   },
+   "wf_chosen": [
+    {
+     "from": "2024-12-01",
+     "pair_days": [
+      20,
+      50
+     ],
+     "fit_sharpe_h": 0.0023
+    },
+    {
+     "from": "2025-03-01",
+     "pair_days": [
+      20,
+      50
+     ],
+     "fit_sharpe_h": -0.0015
+    },
+    {
+     "from": "2025-06-01",
+     "pair_days": [
+      10,
+      30
+     ],
+     "fit_sharpe_h": 0.0104
+    },
+    {
+     "from": "2025-09-01",
+     "pair_days": [
+      10,
+      30
+     ],
+     "fit_sharpe_h": 0.0329
+    },
+    {
+     "from": "2025-12-01",
+     "pair_days": [
+      20,
+      50
+     ],
+     "fit_sharpe_h": 0.0208
+    },
+    {
+     "from": "2026-03-01",
+     "pair_days": [
+      20,
+      50
+     ],
+     "fit_sharpe_h": -0.0095
+    },
+    {
+     "from": "2026-06-01",
+     "pair_days": [
+      30,
+      100
+     ],
+     "fit_sharpe_h": 0.0
+    },
+    {
+     "from": "2026-09-01",
+     "pair_days": [
+      20,
+      50
+     ],
+     "fit_sharpe_h": 0.0121
+    },
+    {
+     "from": "2026-12-01",
+     "pair_days": [
+      10,
+      30
+     ],
+     "fit_sharpe_h": 0.0238
+    }
+   ],
+   "bars": 25680,
+   "first": 1704067200000,
+   "last": 1796511600000
+  },
+  "SOLUSDT": {
+   "rows": {
+    "H": {
+     "all": {
+      "ret": -76.2,
+      "mdd": -81.2,
+      "worst30": -47.4,
+      "in_mkt": 100,
+      "switches": 0
+     },
+     "A": {
+      "ret": -46.4,
+      "mdd": -66.1,
+      "worst30": -47.4,
+      "in_mkt": 100,
+      "switches": 0
+     },
+     "B": {
+      "ret": -55.6,
+      "mdd": -63.4,
+      "worst30": -46.9,
+      "in_mkt": 100,
+      "switches": 0
+     }
+    },
+    "S7": {
+     "all": {
+      "ret": -50.8,
+      "mdd": -62.8,
+      "worst30": -49.0,
+      "in_mkt": 17,
+      "switches": 91
+     },
+     "A": {
+      "ret": -50.8,
+      "mdd": -62.8,
+      "worst30": -49.0,
+      "in_mkt": 35,
+      "switches": 91
+     },
+     "B": {
+      "ret": 0.0,
+      "mdd": 0.0,
+      "worst30": 0.0,
+      "in_mkt": 0,
+      "switches": 0
+     }
+    },
+    "S10": {
+     "all": {
+      "ret": -20.0,
+      "mdd": -31.2,
+      "worst30": -26.2,
+      "in_mkt": 10,
+      "switches": 23
+     },
+     "A": {
+      "ret": -20.0,
+      "mdd": -31.2,
+      "worst30": -26.2,
+      "in_mkt": 20,
+      "switches": 23
+     },
+     "B": {
+      "ret": 0.0,
+      "mdd": 0.0,
+      "worst30": 0.0,
+      "in_mkt": 0,
+      "switches": 0
+     }
+    },
+    "E_fix": {
+     "all": {
+      "ret": -38.8,
+      "mdd": -50.1,
+      "worst30": -32.7,
+      "in_mkt": 37,
+      "switches": 17
+     },
+     "A": {
+      "ret": -33.1,
+      "mdd": -47.6,
+      "worst30": -32.7,
+      "in_mkt": 51,
+      "switches": 7
+     },
+     "B": {
+      "ret": -8.4,
+      "mdd": -26.5,
+      "worst30": -19.7,
+      "in_mkt": 24,
+      "switches": 10
+     }
+    },
+    "E_wf": {
+     "all": {
+      "ret": -56.8,
+      "mdd": -64.5,
+      "worst30": -47.4,
+      "in_mkt": 39,
+      "switches": 13
+     },
+     "A": {
+      "ret": -46.1,
+      "mdd": -55.6,
+      "worst30": -47.4,
+      "in_mkt": 53,
+      "switches": 9
+     },
+     "B": {
+      "ret": -20.0,
+      "mdd": -31.2,
+      "worst30": -26.2,
+      "in_mkt": 25,
+      "switches": 4
+     }
+    },
+    "B_fix": {
+     "all": {
+      "ret": -58.0,
+      "mdd": -60.1,
+      "worst30": -36.4,
+      "in_mkt": 69,
+      "switches": 17
+     },
+     "A": {
+      "ret": -37.0,
+      "mdd": -51.4,
+      "worst30": -36.4,
+      "in_mkt": 76,
+      "switches": 7
+     },
+     "B": {
+      "ret": -33.4,
+      "mdd": -40.2,
+      "worst30": -26.6,
+      "in_mkt": 62,
+      "switches": 10
+     }
+    },
+    "B_wf": {
+     "all": {
+      "ret": -65.0,
+      "mdd": -71.7,
+      "worst30": -47.4,
+      "in_mkt": 69,
+      "switches": 13
+     },
+     "A": {
+      "ret": -43.8,
+      "mdd": -57.8,
+      "worst30": -47.4,
+      "in_mkt": 77,
+      "switches": 9
+     },
+     "B": {
+      "ret": -37.8,
+      "mdd": -44.7,
+      "worst30": -29.1,
+      "in_mkt": 62,
+      "switches": 4
+     }
+    }
+   },
+   "wf_chosen": [
+    {
+     "from": "2024-12-01",
+     "pair_days": [
+      50,
+      200
+     ],
+     "fit_sharpe_h": 0.0094
+    },
+    {
+     "from": "2025-03-01",
+     "pair_days": [
+      30,
+      100
+     ],
+     "fit_sharpe_h": 0.0067
+    },
+    {
+     "from": "2025-06-01",
+     "pair_days": [
+      10,
+      30
+     ],
+     "fit_sharpe_h": -0.0043
+    },
+    {
+     "from": "2025-09-01",
+     "pair_days": [
+      10,
+      30
+     ],
+     "fit_sharpe_h": 0.0154
+    },
+    {
+     "from": "2025-12-01",
+     "pair_days": [
+      20,
+      50
+     ],
+     "fit_sharpe_h": 0.0063
+    },
+    {
+     "from": "2026-03-01",
+     "pair_days": [
+      20,
+      50
+     ],
+     "fit_sharpe_h": -0.0014
+    },
+    {
+     "from": "2026-06-01",
+     "pair_days": [
+      30,
+      100
+     ],
+     "fit_sharpe_h": 0.0
+    },
+    {
+     "from": "2026-09-01",
+     "pair_days": [
+      30,
+      100
+     ],
+     "fit_sharpe_h": 0.0123
+    },
+    {
+     "from": "2026-12-01",
+     "pair_days": [
+      10,
+      30
+     ],
+     "fit_sharpe_h": 0.0141
+    }
+   ],
+   "bars": 25680,
+   "first": 1704067200000,
+   "last": 1796511600000
+  }
+ }
+}

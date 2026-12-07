@@ -1,0 +1,30 @@
+name: research-flashloan
+# 07.12 (owner): can a small newcomer earn with flash loans? Liquidations (Aave v3, Compound v3), flash-loan arbitrage (Aave,
+# Balancer, Morpho) and cross-DEX gaps on Ethereum / Arbitrum / Base, from public event logs (scripts/research/flashloan_study.py).
+# Research and paper only: no contract, no wallet, no key, no funds. Descriptive family «flashloan» in the ledger. On demand.
+on:
+  workflow_dispatch:
+    inputs:
+      days: { description: "window, days", default: "90" }
+      gap_days: { description: "cross-DEX gap window, days", default: "7" }
+      commit: { description: "commit the results (false = smoke test)", default: "true" }
+permissions:
+  contents: write
+concurrency: { group: research-flashloan, cancel-in-progress: false }
+jobs:
+  flashloan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: flash loans study (public logs, descriptive)
+        run: python -W ignore scripts/research/flashloan_study.py "${{ inputs.days }}" "${{ inputs.gap_days }}"
+      - name: show the report (smoke)
+        if: ${{ inputs.commit != 'true' }}
+        run: cat docs/research/flashloan.md
+      - name: commit (outside the posting slots; the ledger rows are never lost on a race)
+        if: ${{ inputs.commit == 'true' }}
+        run: |
+          bash scripts/research/ledger_commit.sh "research: flash loans $(date -u +%F)" "docs/research/flashloan.md" "data/research/flashloan.json"

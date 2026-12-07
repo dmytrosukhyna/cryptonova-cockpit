@@ -1,0 +1,23 @@
+name: research-dca-vflag381
+# 07.12 backlog 381 (b): BTC dispersion flag (376) vs deep DCA bots / «no new bots while on» (scripts/research/dca_vflag381.py, pre-registered)
+on:
+  workflow_dispatch:
+    inputs:
+      data_run: { description: "research-dca-lab run id holding the lab-data artifact", required: true, default: "46863333226" }
+permissions:
+  contents: read
+  actions: read
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q numpy pandas
+      - uses: actions/download-artifact@v4
+        with: { name: lab-data, run-id: "${{ inputs.data_run }}", github-token: "${{ github.token }}" }
+      - run: python -W ignore scripts/research/dca_vflag381.py lab.npz vflag381.json
+      - uses: actions/upload-artifact@v4
+        with: { name: vflag381, path: vflag381.json }

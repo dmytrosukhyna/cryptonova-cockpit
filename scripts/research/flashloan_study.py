@@ -38,6 +38,9 @@ from cnq.agents import research_loop as RL  # noqa: E402
 FAMILY = "flashloan"
 UA = {"User-Agent": "Mozilla/5.0 (research)", "Content-Type": "application/json"}
 DAY = 86400
+MORPHO_DAYS = 7
+MIN_CONF = 0.9      # DefiLlama price confidence below this → the token counts as unpriced
+OUTLIER = 25_000    # a flash-loan tx whose |net| exceeds this is set aside as a likely mispriced token (counted, not averaged)
 random.seed(20261207)
 LOG = []
 
@@ -248,7 +251,7 @@ def block_at(chain, ts, hi):
 def get_logs(chain, addresses, topics0, b0, b1, label=""):
     """adaptive chunks: halve on any error (range / result-size limits differ per node), grow slowly on success"""
     out, b, step, t0 = [], b0, {"ethereum": 5000, "arbitrum": 200000, "base": 20000}[chain], time.time()
-    fails = 0
+    fails, t_last = 0, time.time()
     while b <= b1:
         e = min(b + step - 1, b1)
         try:
@@ -260,6 +263,9 @@ def get_logs(chain, addresses, topics0, b0, b1, label=""):
                 raise RuntimeError(str(res["error"])[:160])
             out.extend(res["result"])
             b = e + 1
+            if time.time() - t_last > 300:
+                t_last = time.time()
+                say(f"    … {chain} {label}: {100 * (b - b0) / max(1, b1 - b0):.0f}%, {len(out)} logs, step {step}")
             fails = 0
             if len(res["result"]) < 3000:
                 step = int(step * 1.4) + 1
@@ -318,7 +324,7 @@ def load_prices(keys, t0, days):
         js = http_json(f"https://coins.llama.fi/chart/{','.join(part)}?start={int(t0) - DAY}&span={days + 3}&period=1d&searchWidth=600")
         for k, v in ((js or {}).get("coins") or {}).items():
             pts = sorted((int(p["timestamp"]), float(p["price"])) for p in v.get("prices") or [])
-            if pts:
+            if pts and float(v.get("confidence") or 1) >= MIN_CONF:
                 PX[k.lower() if not k.startswith("coingecko") else k] = (v.get("decimals"), v.get("symbol") or "?", pts)
         time.sleep(0.5)
 
@@ -328,6 +334,8 @@ def load_current(keys):
     for i in range(0, len(keys), 60):
         js = http_json("https://coins.llama.fi/prices/current/" + ",".join(keys[i:i + 60]))
         for k, v in ((js or {}).get("coins") or {}).items():
+            if float(v.get("confidence") or 0) < MIN_CONF:
+                continue
             CUR[k.lower()] = (v.get("decimals"), v.get("symbol") or "?", float(v.get("price") or 0))
         time.sleep(0.5)
 
@@ -428,9 +436,16 @@ def scan_chain(chain, days):
     b0 = block_at(chain, t0, head)
     cm = comets(chain)
     say(f"{chain}: head {head}, window from block {b0}; comets {len(cm)}")
-    addrs = AAVE[chain] + [BALANCER] + ([MORPHO[chain]] if chain in MORPHO else []) + list(cm)
-    logs = get_logs(chain, addrs, [T["liq"], T["aave_fl"], T["bal_fl"], T["morpho_fl"], T["absorb_debt"], T["absorb_coll"], T["buy_coll"]],
-                    b0, head, "liquidations + flash loans")
+    addrs = AAVE[chain] + [BALANCER] + list(cm)
+    logs = get_logs(chain, addrs, [T["liq"], T["aave_fl"], T["bal_fl"], T["absorb_debt"], T["absorb_coll"], T["buy_coll"]],
+                    b0, head, "liquidations + Aave/Balancer flash loans")
+    morpho_scale = 1.0
+    if chain in MORPHO:
+        # Morpho Blue flash loans are a firehose of tiny bot loops (≈ 100k a day on Base): read the last MORPHO_DAYS and scale up
+        md_ = min(MORPHO_DAYS, days)
+        bm = block_at(chain, t_head - md_ * DAY, head)
+        logs += get_logs(chain, [MORPHO[chain]], [T["morpho_fl"]], bm, head, f"Morpho flash loans ({md_} d)")
+        morpho_scale = days / md_
     # block → timestamp: anchors + linear interpolation (day precision is all the prices need)
     anchors = sorted({b0, head} | {b0 + (head - b0) * i // 200 for i in range(201)})
     ts_res = rpc_batch(chain, [("eth_getBlockByNumber", [hex(b), False]) for b in anchors])
@@ -446,7 +461,7 @@ def scan_chain(chain, days):
         return A[-1][1]
     for lg in logs:
         lg["_ts"] = ts_of(lg)
-    return {"chain": chain, "head": head, "b0": b0, "t0": t0, "t1": t_head, "comets": cm, "logs": logs}
+    return {"chain": chain, "head": head, "b0": b0, "t0": t0, "t1": t_head, "comets": cm, "logs": logs, "morpho_scale": morpho_scale}
 
 
 # ---------- part 1: liquidations ----------
@@ -616,7 +631,8 @@ def flash(S, fl, liq_txs):
         xs = [f for f in fl if f["src"] == src]
         vol = [usd(chain, f["token"], f["amt"], f["ts"]) for f in xs]
         c = Counter(f["recv"] for f in xs)
-        out["by_src"][src] = {"n": len(xs), "txs": len({f["tx"] for f in xs}), "vol_usd": r2(sum(v for v in vol if v), 0),
+        k = S["morpho_scale"] if src == "Morpho" else 1.0
+        out["by_src"][src] = {"n": int(len(xs) * k), "scaled": k > 1, "txs": int(len({f["tx"] for f in xs}) * k), "vol_usd": r2(k * sum(v for v in vol if v), 0),
                               "vol_med": r2(q([v for v in vol if v], 0.5), 0), "unpriced": sum(v is None for v in vol),
                               "borrowers": len(c), "top10_share_n": r2(top_share(c), 3)}
     tx_fl = defaultdict(list)
@@ -670,8 +686,20 @@ def flash(S, fl, liq_txs):
         rows.append({"kind": kind, "src": tx_fl[h][0]["src"], "from": (rc.get("from") or "").lower(), "gross": gross, "gas": g,
                      "net": gross - g, "swaps": swaps, "unpriced": unpriced, "ok": rc.get("status") == "0x1"})
     n = len(rows)
+    out["outliers"] = sum(abs(r["net"]) > OUTLIER for r in rows)
+    rows = [r for r in rows if abs(r["net"]) <= OUTLIER]
     arb = [r for r in rows if r["kind"] == "arb"]
     out["sample"] = n
+    # per-source extrapolation (Morpho was read over a shorter window and is scaled up)
+    est_n, est_net = 0.0, 0.0
+    for src, hs in by_src.items():
+        rs = [r for r in rows if r["src"] == src]
+        a_ = [r for r in rs if r["kind"] == "arb"]
+        if rs and a_:
+            k = S["morpho_scale"] if src == "Morpho" else 1.0
+            m = len(hs) * k * len(a_) / len(rs)
+            est_n += m
+            est_net += m * statistics.mean(r["net"] for r in a_)
     out["kind_share"] = {k: r2(sum(r["kind"] == k for r in rows) / n, 3) if n else None for k in ("arb", "liq", "other")}
     if arb:
         c = Counter(r["from"] for r in arb)
@@ -679,8 +707,11 @@ def flash(S, fl, liq_txs):
                       "net_mean": r2(statistics.mean(r["net"] for r in arb)), "net_p90": r2(q([r["net"] for r in arb], 0.9)),
                       "gas_med": r2(q([r["gas"] for r in arb], 0.5)), "pos_share": r2(sum(r["net"] > 0 for r in arb) / len(arb), 3),
                       "senders": len(c), "top10_share": r2(top_share(c), 3), "top1_share": r2(c.most_common(1)[0][1] / len(arb), 3),
-                      "est_txs_90d": int(len(txs) * len(arb) / n), "unpriced_share": r2(sum(r["unpriced"] > 0 for r in arb) / len(arb), 3)}
-        out["arb"]["est_net_month"] = r2(out["arb"]["net_mean"] * out["arb"]["est_txs_90d"] / ((S["t1"] - S["t0"]) / DAY / 30.4), 0)
+                      "est_txs_90d": int(est_n), "unpriced_share": r2(sum(r["unpriced"] > 0 for r in arb) / len(arb), 3),
+                      "net_sum_sample": r2(sum(r["net"] for r in arb), 0),
+                      "top10_net_share": r2(sum(v for a_, v in Counter({x: sum(r["net"] for r in arb if r["from"] == x) for x in c}).most_common(10))
+                                            / sum(r["net"] for r in arb), 3) if sum(r["net"] for r in arb) > 0 else None}
+        out["arb"]["est_net_month"] = r2(est_net / ((S["t1"] - S["t0"]) / DAY / 30.4), 0)
     return out
 
 
@@ -717,7 +748,8 @@ def gaps(chain, days, gas_ref):
         return {"error": "fewer than 2 pools"}
     logs = get_logs(chain, list(pools), [T["uni3_swap"], T["sync2"], T["sync_aero"]], b0, head, f"WETH/USDC pools ({len(pools)})")
     logs.sort(key=lambda lg: (hexi(lg["blockNumber"]), hexi(lg["logIndex"])))
-    cur, prev_blk = {}, None
+    cur, prev_blk, depth = {}, None, {}
+    usdc0 = USDC[chain].lower() == a
     pairs = [(x, y) for i, x in enumerate(pools) for y in list(pools)[i + 1:]]
     state = {pr: None for pr in pairs}   # pr → block where the current open gap opened
     opened = defaultdict(list)            # pr → durations in blocks
@@ -747,6 +779,7 @@ def gaps(chain, days, gas_ref):
             cur[p] = (w[2] / 2 ** 96) ** 2
         elif lg["topics"][0] in (T["sync2"], T["sync_aero"]) and len(w) >= 2 and w[0]:
             cur[p] = w[1] / w[0]
+            depth[p] = 2 * (w[0] if usdc0 else w[1]) / 1e6
     if prev_blk is not None:
         close_block(prev_blk)
     out = {"days": days, "blocks": head - b0, "block_sec": r2(secs, 2), "swaps_logs": len(logs), "gas_ref_usd": gas_ref, "pairs": []}
@@ -765,6 +798,12 @@ def gaps(chain, days, gas_ref):
             "excess_med_bp": r2((q(gm, 0.5) or 0) * 1e4, 1), "excess_p90_bp": r2((q(gm, 0.9) or 0) * 1e4, 1),
             # the trade a gap of the median excess must carry just to pay one tx of gas
             "size_to_pay_gas_usd": r2(gas_ref / q(gm, 0.5), 0) if gas_ref and gm and q(gm, 0.5) else None})
+        v2 = [x for x in pr if pools[x]["kind"] == "v2"]
+        if v2 and depth.get(v2[0]) and gm:
+            # a constant-product pool of total value V pushed back by a relative excess e yields ≈ V·e²/8 (before gas)
+            V = depth[v2[0]]
+            out["pairs"][-1].update({"v2_depth_usd": r2(V, 0), "v2_profit_med_usd": r2(V * q(gm, 0.5) ** 2 / 8, 2),
+                                     "v2_profit_p90_usd": r2(V * q(gm, 0.9) ** 2 / 8, 2)})
     return out
 
 
@@ -899,7 +938,7 @@ def report(R):
            "| Сеть | Источник | Кредитов | Объём | Медиана кредита | Заёмщиков | Топ-10 по числу |", "|---|---|---|---|---|---|---|"]
     for ch, C in R["chains"].items():
         for src, s in ((C.get("flash") or {}).get("by_src") or {}).items():
-            md.append(f"| {CH_RU[ch]} | {src} | {s['n']} | {money(s['vol_usd'])} | {money(s['vol_med'])} | {s['borrowers']} | {pct(s['top10_share_n'])} |")
+            md.append(f"| {CH_RU[ch]} | {src}{f' (последние {MORPHO_DAYS} дн. × {R['days'] / MORPHO_DAYS:.1f})' if s.get('scaled') else ''} | {s['n']} | {money(s['vol_usd'])} | {money(s['vol_med'])} | {s['borrowers']} | {pct(s['top10_share_n'])} |")
     md += ["", "| Сеть | Транзакций с флеш-кредитом | Из них ликвидации | Выборка | Арбитраж / прочее | Арбитраж: прибыль до газа, медиана | Газ, медиана | Чистыми, медиана | Чистыми, среднее | В плюсе | Отправителей | Топ-10 | Топ-1 | ≈ арбитражей за окно | ≈ чистыми в месяц, все вместе |",
            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for ch, C in R["chains"].items():
@@ -913,10 +952,11 @@ def report(R):
     md += ["", "Арбитраж = в транзакции не меньше 2 обменов на DEX (Uniswap v2/v3/v4, Curve, Balancer, Aerodrome) и нет ликвидации. "
            "Прибыль = чистый приток токенов на адреса бота (отправитель, контракт, получатель кредита) по ценам DefiLlama. "
            "Переводы нативного ETH в логах не видны: на Ethereum взятка строителю блока обычно платится именно так, поэтому прибыль там завышена. "
+           f"Транзакции с |чистыми| > ${OUTLIER:,} отложены как вероятная ошибка цены токена: " + ", ".join(f"{CH_RU[c]} {(C.get('flash') or {}).get('outliers', 0)}" for c, C in R["chains"].items()) + ". "
            "Не видны и флеш-свопы Uniswap и арбитраж на свои деньги — а это большая часть арбитража на L2.", "",
            "## 3. Разрывы цен между DEX (WETH/USDC)", "",
-           "| Сеть | Пулы | Комиссии вместе | Открытий разрыва в день | Закрыт в следующем блоке | Прожил ≥ 3 блоков | Медиана жизни | Превышение над комиссиями, медиана / p90 | Сделка, чтобы окупить газ |",
-           "|---|---|---|---|---|---|---|---|---|"]
+           "| Сеть | Пулы | Комиссии вместе | Открытий разрыва в день | Закрыт в следующем блоке | Прожил ≥ 3 блоков | Медиана жизни | Превышение над комиссиями, медиана / p90 | Сделка, чтобы окупить газ | Глубина v2-пула | Прибыль до газа на разрыв: медиана / p90 |",
+           "|---|---|---|---|---|---|---|---|---|---|---|"]
     for ch, C in R["chains"].items():
         G = C.get("gaps") or {}
         if G.get("error"):
@@ -927,7 +967,8 @@ def report(R):
                 md.append(f"| {CH_RU[ch]} | {p['a']} ↔ {p['b']} | {p['fees']}% | 0 | | | | | |")
                 continue
             md.append(f"| {CH_RU[ch]} | {p['a']} ↔ {p['b']} | {p['fees']}% | {p['opens_per_day']} | {pct(p['closed_next_block'])} | {pct(p['lived_3plus'])} | "
-                      f"{p['dur_med_blocks']} бл. ({p['dur_med_sec']} с) | {p['excess_med_bp']} / {p['excess_p90_bp']} б.п. | {money(p['size_to_pay_gas_usd'])} |")
+                      f"{p['dur_med_blocks']} бл. ({p['dur_med_sec']} с) | {p['excess_med_bp']} / {p['excess_p90_bp']} б.п. | {money(p['size_to_pay_gas_usd'])} | "
+                      f"{money(p.get('v2_depth_usd'))} | {money(p.get('v2_profit_med_usd'))} / {money(p.get('v2_profit_p90_usd'))} |")
     md += ["", "Цена пула — на конец блока (после последнего обмена). Разрыв «открыт», когда разница цен больше суммы комиссий двух пулов; "
            "«жизнь» — сколько блоков подряд он держался на конец блока. Сделка, чтобы окупить газ = медианный газ арбитража в этой сети / медианное превышение.", "",
            f"RPC-вызовов: {R.get('rpc_calls')}", ""]

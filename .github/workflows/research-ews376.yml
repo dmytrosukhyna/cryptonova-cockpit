@@ -1,0 +1,23 @@
+name: research-ews376
+# Backlog 376 (07.12): do variance / AR(1) «critical slowing down» signals lead BTC cascades by 6–24 h?
+# scripts/research/ews_cascade376.py — public data.binance.vision files only, no keys, no trading. Manual only.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: ews376, cancel-in-progress: false }
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Study
+        run: python scripts/research/ews_cascade376.py docs/research/ews_cascade376.md docs/research/ews_cascade376.json
+      - name: Commit
+        run: |
+          git config user.name "cnq-bot"; git config user.email "cnq-bot@users.noreply.github.com"
+          git add docs/research/ews_cascade376.md docs/research/ews_cascade376.json && git commit -q -m "research: ews cascade 376 [skip ci]" || exit 0
+          for i in 1 2 3 4 5; do git pull -q --rebase origin ${{ github.ref_name }} && git push -q origin HEAD:${{ github.ref_name }} && break; sleep $((i*7)); done

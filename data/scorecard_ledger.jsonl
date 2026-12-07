@@ -742,3 +742,4 @@
 {"ev":"close_up","hz":24,"id":"base:BTC:day:1796610761254","n":11258,"p":0.487,"px":46952.9,"rec":1796611123594,"src":"base","sym":"BTC","t":1796610761254,"h":"9175d292ab719219a0d976c2ff37da51a77b4ef204c7b9312527414d2c1b1b1f"}
 {"ev":"close_up","hz":24,"id":"base:ETH:day:1796610761254","n":11259,"p":0.5,"px":1456.51,"rec":1796611123594,"src":"base","sym":"ETH","t":1796610761254,"h":"28f4068a176a87f848d547a0fc8c464f32eb498f2ffd5b193fa8a711a6c61c7e"}
 {"ev":"close_up","hz":24,"id":"base:SOL:day:1796610761254","n":11260,"p":0.483,"px":61.66,"rec":1796611123594,"src":"base","sym":"SOL","t":1796610761254,"h":"b4ed82339e5cc4152d2923c700a0cbfcfc674b35a9d9d8c9dd294e09a7961348"}
+{"cat":"other","conf":0.2,"dir":"neutral","ev":"neutral","hz":48,"id":"news:73b4096446bcb6f0:BTC","mag":1,"n":11261,"rec":1796611728980,"src":"news","sym":"BTC","t":1796611087653,"tt":"Гала-ужин Turning Point собрал $81 млн","h":"7fd1d1f9b0fe4ec040fb30d5a58ded5b2a4232a915fcd93a9441f48c611a4c03"}

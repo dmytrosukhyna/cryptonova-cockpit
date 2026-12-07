@@ -60,3 +60,4 @@
 {"day":"2026-12-07","t":1796603277853,"key":"hl:UZEC","src":"hl","chain":"hl","address":null,"symbol":"UZEC","n":2,"wallets":["0xfe7c…b7ae","0xecb6…2b00"],"price":810.67,"liq":null,"fdv":null,"flags":0}
 {"day":"2026-12-07","t":1796603277853,"key":"hl:UBTC","src":"hl","chain":"hl","address":null,"symbol":"UBTC","n":2,"wallets":["x.com/SilkBtc","0xecb6…2b00"],"price":46533.0,"liq":null,"fdv":null,"flags":0}
 {"day":"2026-12-07","t":1796603277853,"key":"hl:UPUMP","src":"hl","chain":"hl","address":null,"symbol":"UPUMP","n":2,"wallets":["0xfe7c…b7ae","0xecb6…2b00"],"price":0.002367,"liq":null,"fdv":null,"flags":0}
+{"day":"2026-12-07","t":1796607076602,"key":"hl:UETH","src":"hl","chain":"hl","address":null,"symbol":"UETH","n":2,"wallets":["0xecb6…2b00","0x6859…7e1e"],"price":1431.1,"liq":null,"fdv":null,"flags":0}

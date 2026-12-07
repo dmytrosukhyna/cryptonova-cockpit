@@ -415,3 +415,31 @@ def test_1206_range_guard_blocks_new_bots_and_safety_orders_below_40700():
     D.step(e, cl=cl, now=now + 32 * M15 + 60_000, ov=ov, sleep=F.nosleep, log_path=os.path.join(tmp, "l"), candles_fn=lambda i: [])   # rebuilt next pass
     st = D.load_state(e)
     assert any("снова закрыл 4ч свечу выше 40 700" in a["text"] for a in st["alerts"]) and st["bots"]["SOL-USDT-SWAP"]["so_ids"]
+
+
+def test_rules_key_switches_new_bots_to_d3_and_open_bots_keep_their_own():
+    """07.12 (prepared, not armed): «rules»: "d3" on the key → new bots take d3's ladder (TP 1 %, 7 safety orders 2 % apart, ×1.3);
+    an unknown name or no key → d1; a bot stores its rules, so its TP is re-placed with the rules it was opened with"""
+    from cnq.execution import okx_dca as D
+    assert D.rules(None) == {"name": "d1", "tp": 0.006, "k": 5, "step": 0.015, "mult": 1.5}
+    assert D.rules({"rules": "zz"})["name"] == "d1"
+    R3 = D.rules({"rules": "d3"})
+    assert (R3["tp"], R3["k"], R3["step"], R3["mult"]) == (0.01, 7, 0.02, 1.3)
+    btc = {"ctVal": "0.01", "lotSz": "0.01", "minSz": "0.01", "tickSz": "0.1"}
+    f = D.fit(btc, 60000.0, True, 50.0, R3)
+    assert f and sum(D.ladder_usd(btc, f[1])) <= 50.0 + 1e-9
+    k, L = D.fit(btc, 60000.0, True, 500.0, R3)
+    assert k == 7 and abs(L[1][0] / L[0][0] - 0.98) < 1e-9 and abs(L[7][0] / L[0][0] - (1 - 0.14)) < 1e-9
+    e, ov, fk, cl, tmp = _setup(armed=True)
+    ov["dca_real_1202"]["rules"] = "d3"
+    now = F.NOW
+    cf = lambda i: _rows(now, 0.06 if i.startswith("SOL") else None, F.PX.get(i.split("-")[0], 1.0))  # noqa: E731
+    r = D.step(e, cl=cl, now=now, ov=ov, sleep=F.nosleep, log_path=os.path.join(tmp, "l.jsonl"), candles_fn=cf)
+    assert [o["inst"] for o in r["opened"]] == ["SOL-USDT-SWAP"]
+    b = D.load_state(e)["bots"]["SOL-USDT-SWAP"]
+    assert b["rules"] == "d3" and b["tp_pct"] == 0.01 and abs(b["tp"] / b["entry"] - 1.01) < 0.002
+    assert abs(b["ladder"][1][0] / b["ladder"][0][0] - 0.98) < 1e-6
+    # an old (d1) bot keeps 0.6 % even after the switch
+    old = {"inst": "X", "side": "L", "soft": True}
+    D._place_tp(cl, old, {"tickSz": "0.0001", "lotSz": "1", "ctVal": "1", "minSz": "1"}, 100.0, 1, now, 1)
+    assert abs(old["tp"] - 100.6) < 1e-9

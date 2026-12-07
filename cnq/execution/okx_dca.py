@@ -165,20 +165,32 @@ def carve(env=None, ov: dict | None = None) -> float:
 
 
 # ── sizing ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+def rules(k_: dict | None) -> dict:
+    """the ladder rules NEW bots use: the key's «rules» names a paper variant of cnq/agents/dca_desk.py (only d1 / d3 —
+    same entry signal, they differ in TP / safety count / step / volume multiplier); no key or anything else → d1 (the constants).
+    A bot keeps the rules it was opened with (stored on the bot), so switching never re-prices an open ladder or its TP."""
+    name = (k_ or {}).get("rules")
+    if name in ("d1", "d3"):
+        from ..agents import dca_desk as DD
+        v = DD.VARIANTS[name]
+        return {"name": name, "tp": float(v["tp"]), "k": int(v["k"]), "step": float(v["step"]), "mult": float(v["mult"])}
+    return {"name": "d1", "tp": TP, "k": K, "step": STEP, "mult": MULT}
+
+
 def weights(k: int, m: float = MULT) -> list:
     w = [m ** j for j in range(k + 1)]
     s = sum(w)
     return [x / s for x in w]
 
 
-def ladder(inst: dict, px: float, long: bool, k: int = K, margin: float = BOT_MARGIN) -> list | None:
+def ladder(inst: dict, px: float, long: bool, k: int = K, margin: float = BOT_MARGIN, step: float = STEP, mult: float = MULT) -> list | None:
     """[(price, contracts)] for the base order + k safety orders, the whole ladder ≤ BOT_MARGIN of margin at LEV; None = OKX's
     minimum size does not fit even one order at this k"""
     ct, lot, mn = float(inst["ctVal"]), float(inst["lotSz"]), float(inst["minSz"])
     s = 1 if long else -1
     out = []
-    for j, w in enumerate(weights(k)):
-        p = px * (1 - s * STEP * j)
+    for j, w in enumerate(weights(k, mult)):
+        p = px * (1 - s * step * j)
         sz = math.floor(margin * LEV * w / (ct * p) / lot + 1e-9) * lot
         if sz < mn - 1e-12:
             return None
@@ -186,10 +198,11 @@ def ladder(inst: dict, px: float, long: bool, k: int = K, margin: float = BOT_MA
     return out
 
 
-def fit(inst: dict, px: float, long: bool = True, margin: float = BOT_MARGIN) -> tuple[int, list] | None:
-    """the largest k ≤ K whose ladder meets the minimum size (5 if it fits)"""
-    for k in range(K, -1, -1):
-        L = ladder(inst, px, long, k, margin)
+def fit(inst: dict, px: float, long: bool = True, margin: float = BOT_MARGIN, R: dict | None = None) -> tuple[int, list] | None:
+    """the largest k ≤ the rules' K whose ladder meets the minimum size (K if it fits)"""
+    R = R or rules(None)
+    for k in range(R["k"], -1, -1):
+        L = ladder(inst, px, long, k, margin, R["step"], R["mult"])
         if L:
             return k, L
     return None
@@ -382,7 +395,8 @@ def _soft(ctx, inst_id: str) -> bool:
 def _place_tp(ctx, b: dict, inst: dict, avg: float, sz: float, now: int, seq: int) -> None:
     long = b["side"] == "L"
     _cancel(ctx, b["inst"], b.get("tp_id"))
-    tp = avg * (1 + TP) if long else avg * (1 - TP)
+    tpp = float(b.get("tp_pct") or TP)                # the rules the bot was opened with (old bots: d1's 0.6 %)
+    tp = avg * (1 + tpp) if long else avg * (1 - tpp)
     b["tp"] = float(_px(inst, tp, long))
     if b.get("soft"):
         b["tp_id"], b["tp_sz"] = None, sz
@@ -499,6 +513,7 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
     now = int(now or time.time() * 1000)
     ov = O.load(env=env) if ov is None else ov
     k_ = key(ov)
+    RU = rules(k_)                                  # entry / TP / safety rules for NEW bots (owner key «rules»: d1 or d3)
     res = {"t": now, "mode": None, "opened": [], "fills": [], "closed": [], "why": None}
     if not k_:
         res["why"] = f"нет ключа {KEY} — DCA выключен"
@@ -762,11 +777,11 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
                     skips[coin] = f"режим BTC 4ч {'вниз' if regime < 0 else 'вверх' if regime > 0 else 'не определён'} — только {'шорты' if regime < 0 else 'лонги' if regime > 0 else 'ничего'}"
                     continue
             px = rows[-1][4] * (1 + SLIP)             # sized at the worst fill the entry allows → the ladder stays ≤ $50 of margin
-            f = fit(inst, px, sig != "S", W / NB)
+            f = fit(inst, px, sig != "S", W / NB, RU)
             fit_rep[coin] = {"k": f[0], "ladder_usd": ladder_usd(inst, f[1])} if f else None
             if not sig or not f:
                 continue
-            k, L = f[0], ladder(inst, px, sig == "L", f[0], W / NB)
+            k, L = f[0], ladder(inst, px, sig == "L", f[0], W / NB, RU["step"], RU["mult"])
             plan = {"inst": inst_id, "side": sig, "k": k, "ladder": [[round(p, 8), s] for p, s in L], "ladder_usd": ladder_usd(inst, L),
                     "margin_usd": round(sum(ladder_usd(inst, L)), 2)}
             if not live:
@@ -788,7 +803,7 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
             tk = ctx.ticker(inst_id) or {}
             bid = float(tk.get("bidPx") or tk.get("last") or px)
             ask = float(tk.get("askPx") or tk.get("last") or px)
-            f = fit(inst, max(ask, bid) * (1 + SLIP), long, W / NB)          # the live price, the worst fill
+            f = fit(inst, max(ask, bid) * (1 + SLIP), long, W / NB, RU)      # the live price, the worst fill
             if not f:
                 continue
             k, L = f
@@ -808,8 +823,8 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
             new_n += 1
             b = {"inst": inst_id, "side": sig, "opened": now, "entry": avg, "k": k, "sz": ent["filled"], "filled": 1, "so_ids": [],
                  "ladder_usd_total": plan["margin_usd"], "ladder_ok": False,
-                 "soft": _soft(ctx, inst_id),
-                 "ladder": [[round(avg * (1 - (1 if long else -1) * STEP * j), 8), s] for j, (_, s) in enumerate(L)]}
+                 "soft": _soft(ctx, inst_id), "rules": RU["name"], "tp_pct": RU["tp"], "step": RU["step"],
+                 "ladder": [[round(avg * (1 - (1 if long else -1) * RU["step"] * j), 8), s] for j, (_, s) in enumerate(L)]}
             st["bots"][inst_id] = b
             save_state(st, env)                       # the position exists now — never lose it to a crash below
             try:
@@ -856,7 +871,7 @@ def write_status(st: dict, ov: dict, env=None, mode=None) -> None:
     doc = {"t": int(time.time() * 1000), "mode": mode, "key": {k: v for k, v in key(ov).items() if k in ("armed", "date", "reason", "budget")},
            "budget": BUDGET, "working": st.get("working"), "swept": st.get("swept"), "cash": st.get("cash"),
            "returned_ru": f"бюджет возвращён: {float(st.get('swept') or 0.0) / BUDGET * 100:.0f}%",
-           "rules": {"bots": n_bots(ov), "bot_margin": round(working(ov) / n_bots(ov), 2), "lev": LEV, "tp": TP, "k": K, "step": STEP, "mult": MULT,
+           "rules": {"bots": n_bots(ov), "bot_margin": round(working(ov) / n_bots(ov), 2), "lev": LEV, "tp": rules(key(ov))["tp"], "k": rules(key(ov))["k"], "step": rules(key(ov))["step"], "mult": rules(key(ov))["mult"], "variant": rules(key(ov))["name"],
                                        "kill_equity": kill_levels(ov)[0], "kill_loss": kill_levels(ov)[1], "range_floor": key(ov).get("range_floor")},
            "line": st.get("line"), "equity": st.get("equity"), "realized": st.get("realized"), "upl": st.get("upl"),
            "killed": st.get("killed"), "fit": st.get("fit"), "skips": st.get("skips"), "lead": st.get("lead"),

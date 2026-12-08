@@ -1,0 +1,33 @@
+name: research-deep-below-sma
+# 08.12 (market-view daily study): price ≤ −8/−12 % under the 4h SMA50 — momentum or snap-back 24/72 h ahead?
+# scripts/research/deep_below_sma.py — public data.binance.vision files only, no keys, no trading. Manual only.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: deep-below-sma, cancel-in-progress: false }
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/cache@v4
+        with:
+          path: /tmp/mvcache
+          key: deepsma-${{ github.run_id }}
+          restore-keys: |
+            deepsma-
+            capitreb-
+            lowerhigh-
+            postflush-
+            mvhist-
+      - name: Study
+        run: python scripts/research/deep_below_sma.py docs/research/deep_below_sma_2026-12-08.md docs/research/deep_below_sma_2026-12-08.json
+      - name: Commit
+        run: |
+          git config user.name "cnq-bot"; git config user.email "cnq-bot@users.noreply.github.com"
+          git add docs/research/deep_below_sma_2026-12-08.md docs/research/deep_below_sma_2026-12-08.json && git commit -q -m "market-view: deep-below-SMA study [skip ci]" || exit 0
+          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep $((i*7)); done

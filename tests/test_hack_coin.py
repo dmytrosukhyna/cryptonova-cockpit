@@ -45,7 +45,7 @@ def test_enforcement_shock_maps_to_the_exchange_token_and_dca_excludes_bnb():
     assert [o["coin"] for o in st["open"]] == ["BNB"] and st["open"][0]["kind"] == "enforcement"
     import json
     ov = json.load(open("config/owner_overrides.json", encoding="utf-8"))
-    assert ov["dca_real_1202"]["exclude"] == ["BNB"] and "Иран" in ov["dca_real_1202"]["exclude_reason"]
+    assert ov["dca_real_1202"]["exclude"] == [] and "Иран" in ov["dca_real_1202"]["exclude_reason"] and "08.12" in ov["dca_real_1202"]["exclude_reason"]   # 08.12: BNB back
 
 
 def test_armed_real_hack_short_dry_run_on_cetus(tmp_path):

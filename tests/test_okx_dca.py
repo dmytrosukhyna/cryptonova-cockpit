@@ -299,6 +299,22 @@ def test_whale_reserve_and_sleeve_line_block_new_bots():
     assert D.load_state(e2)["skips"]["SOL"].startswith("лимит рукава")                     # 4 × $50 + $50 > $190 left
 
 
+def test_reserve_free_only_while_copies_paused_and_key_says_so():
+    from cnq.execution import okx_dca as D
+    e, ov, fk, cl, tmp = _setup(armed=True)
+    json.dump({"budget": {"usd": 564.0, "how": "own", "t": F.NOW}, "trades": {}}, open(e["OKX_FUT_STATE"], "w"))
+    ov = dict(ov)
+    k = dict(ov[D.KEY])
+    assert D.whale_reserve(None, e, {}, ov) > 0                                             # no flag → the reserve stays
+    k["reserve_free_when_copies_paused"] = True
+    ov[D.KEY] = k
+    assert D.whale_reserve(None, e, {}, ov) > 0                                             # flag, copies not paused → stays
+    ov["fut_pause_1203"] = {"on": True}
+    assert D.whale_reserve(None, e, {}, ov) == 0.0                                          # flag + pause → 0
+    ov["fut_pause_1203"] = {"on": False}
+    assert D.whale_reserve(None, e, {}, ov) > 0
+
+
 def test_dca_losses_never_reach_the_whale_day_stop():
     from cnq.execution import okx_dca as D, okx_futures as FU
     e, ov, fk, cl, tmp = _setup(armed=True)

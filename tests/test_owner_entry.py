@@ -382,11 +382,12 @@ def test_a_stopped_out_owner_long_always_gets_an_alert(monkeypatch):
 def test_cn_system_1204_armed_with_the_owner_yes_and_its_limits():
     import json
     m = json.load(open("config/owner_overrides.json", encoding="utf-8"))["cn_system_1204"]
-    assert m["armed"] is False and m["approved"] == "owner 04.12 08:46 «Да»" and "18:57" in m["disarmed_ru"]   # 04.12: demo only
-    assert all(x["armed"] is False for x in m["sleeves"].values())
-    assert m["sleeves"]["levels"]["armed"] is False and m["sleeves"]["own"]["armed"] is False and "−0,19R" in m["sleeves"]["levels"]["disarmed_ru"]
+    assert m["armed"] is True and m["approved"] == "owner 04.12 08:46 «Да»" and "18:57" in m["disarmed_ru"]    # 04.12: demo only
+    assert "Включай уровни" in m["armed_ru"] and "0.5%" in m["armed_ru"]                                       # 08.12: levels only
+    assert [s for s, x in m["sleeves"].items() if x["armed"]] == ["levels"]
+    assert m["sleeves"]["own"]["armed"] is False and m["sleeves"]["whales"]["armed"] is False and "−0,19R" in m["sleeves"]["levels"]["disarmed_ru"]
     assert m["global"]["max_total_risk_pct"] == 3 and m["global"]["weekly_loss_cap_usd"] == -300
-    assert m["sleeves"]["levels"]["risk_pct_of_equity"] == 0.25 and m["sleeves"]["whales"]["max_open"] == 3 and m["sleeves"]["own"]["kill_usd"] == -100
+    assert m["sleeves"]["levels"]["risk_pct_of_equity"] == 0.5 and m["sleeves"]["levels"]["kill_usd"] == -100 and m["sleeves"]["levels"]["max_open"] == 2 and m["sleeves"]["whales"]["max_open"] == 3 and m["sleeves"]["own"]["kill_usd"] == -100
 
 
 def test_be_floor_1204_keeps_the_runner_at_entry_plus_fees(monkeypatch):

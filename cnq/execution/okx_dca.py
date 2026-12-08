@@ -262,10 +262,16 @@ def _rate_limited(e) -> bool:
     return any(c in str(e) for c in ("50011", "50061", "Too Many Requests"))
 
 
-def whale_reserve(ctx, env, pos: dict) -> float:
+def whale_reserve(ctx, env, pos: dict, ov: dict | None = None) -> float:
     """the whale budget not yet in use as margin (okx_futures' cached budget minus this sleeve's carve, minus the whale positions'
-    margin) — DCA never takes it"""
+    margin) — DCA never takes it.
+    08.12 10:44 (owner, real money: «DCA пилот должен работать»): while the copies are paused (fut_pause_1203 on) no copy can open,
+    so a reserve kept for them only blocked the pilot (07.12: 5 signals, 0 bots — free $163 < reserve ≈ $200). With the key's
+    «reserve_free_when_copies_paused» the reserve is 0 during the pause; the sleeve's own $100 line and kill switches stay."""
     from . import okx_futures as FU
+    k_ = key(ov) if ov is not None else None
+    if k_ and k_.get("reserve_free_when_copies_paused") and ((ov or {}).get("fut_pause_1203") or {}).get("on"):
+        return 0.0
     fst = FU.load_state(env)
     bud = float((fst.get("budget") or {}).get("usd") or 0.0) - carve(env)
     used = 0.0
@@ -779,7 +785,7 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
                 skips[coin] = f"лимит рукава: занято {committed:.0f}$ из {eq:.0f}$"
                 continue
             # the whale copies keep their margin: free USDT after this whole ladder ≥ the whale budget not yet in use
-            res_w = whale_reserve(ctx, env, pos)
+            res_w = whale_reserve(ctx, env, pos, ov)
             avail = ctx.avail_usdt()
             if avail - plan["margin_usd"] < res_w:
                 skips[coin] = f"резерв копий: свободно {avail:.0f}$, нужно оставить {res_w:.0f}$"

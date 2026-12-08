@@ -63,10 +63,17 @@
    "offset",
    "bigbook"
   ],
+  "0x6752fd3edb8a9adf4db1eed002f7134cf7ae7a2f": [
+   "offset"
+  ],
   "0x75afaece8cf2a7974b1e541648923afd9339b3f8": [
    "bigmiss"
   ],
+  "0x774f28fc243d6aa8787506869643fb4698bd2133": [
+   "offset"
+  ],
   "0x7fdafde5cfb5465924316eced2d3715494c517d1": [
+   "carry",
    "bigbook"
   ],
   "0x8328446602cb4c3b2b4a25beca6488e947b6f54a": [
@@ -105,6 +112,9 @@
   ],
   "0xb40f5b80560e09dab9a0188497d361d1f666923a": [
    "bigbook"
+  ],
+  "0xb428b17717c817672645cc559940771f502e2667": [
+   "offset"
   ],
   "0xb4a3349619ff3da514b42bd7a124947aaf2b9210": [
    "bigmiss"
@@ -153,8 +163,7 @@
    "bigbook"
   ],
   "0xf780adb6ca4a737d2a8def6dd445b0c0276d70e1": [
-   "offset",
-   "bigbook"
+   "offset"
   ],
   "0xfeec88b13fc0be31695069f02bac18538a154e9c": [
    "bigbook"
@@ -201,6 +210,12 @@
   "bn:5304286558448176640": [
    "bigmiss"
   ],
+  "bn:5325455338411550465": [
+   "bigmiss"
+  ],
+  "okx:b43249ae7107e26c": [
+   "bigmiss"
+  ],
   "okx:cb312175a85c9b68": [
    "bigmiss"
   ],
@@ -228,7 +243,9 @@
   "0x5e9eadc22514f35af45de3ea4c3c9e56d21435ee",
   "0x617eb09d7869de4ea8a9768c5c657ff7c2d80f97",
   "0x63618d66c7a6a487491e2d0793f7b5b1c86485c0",
+  "0x6752fd3edb8a9adf4db1eed002f7134cf7ae7a2f",
   "0x75afaece8cf2a7974b1e541648923afd9339b3f8",
+  "0x774f28fc243d6aa8787506869643fb4698bd2133",
   "0x7fdafde5cfb5465924316eced2d3715494c517d1",
   "0x8328446602cb4c3b2b4a25beca6488e947b6f54a",
   "0x880ac484a1743862989a441d6d867238c7aa311c",
@@ -242,6 +259,7 @@
   "0xa31ba0a5a8e1edbafff9c9175848fe79c442c40c",
   "0xafd2fedf8615a073f1cd80884e91e1c4ef1ad797",
   "0xb40f5b80560e09dab9a0188497d361d1f666923a",
+  "0xb428b17717c817672645cc559940771f502e2667",
   "0xb4a3349619ff3da514b42bd7a124947aaf2b9210",
   "0xb695651daa495f59dd2725c6fe98322d8b51a92d",
   "0xb71ae0e322046e912d2eb3cd0c668428916ce1d0",
@@ -273,6 +291,8 @@
   "bn:5292715340661823488",
   "bn:5303152603950345985",
   "bn:5304286558448176640",
+  "bn:5325455338411550465",
+  "okx:b43249ae7107e26c",
   "okx:cb312175a85c9b68",
   "okx:f61990b585217c24"
  ]

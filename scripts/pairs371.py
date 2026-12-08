@@ -359,7 +359,7 @@ def main(md):
     note("SUMMARY", summ, "notice" if final else "warning")
     out = {"summary": summ, "variants": S, "placebo": SP, "v0_minus_placebo": SD, "btc": SB, "trades": T, "still_coint_pct": st,
            "top_pairs": top, "cand_per_month": ncand, "selected_per_month": nsel, "pass": final, "contradicting": contra}
-    print(json.dumps(out, ensure_ascii=False))
+    print(json.dumps(out, ensure_ascii=False, default=lambda o: o.item() if hasattr(o, "item") else str(o)))
     def row(name, s):
         return f"| {name} | {s['mean']:+.3f} | {s['A']:+.3f} | {s['B']:+.3f} | {s['t']} | {s['sharpe']} | {s['total']:+.1f} | {s['maxdd']:.1f} |"
     lines = [f"# П. 371 — парный трейдинг (правило-база), результаты", "", summ, "",

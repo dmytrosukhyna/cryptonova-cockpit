@@ -290,17 +290,6 @@ def run(out: str = "web", conn=None, now: int | None = None, db_path: str = "dat
     return d
 
 
-if __name__ == "__main__":
-    import sqlite3
-    c = None
-    try:
-        c = sqlite3.connect("data/agents.sqlite")
-    except Exception:  # noqa: BLE001
-        c = None
-    for r in run("web", c)["rows"]:
-        print(r["icon"], r["name"], "|", r["note"])
-
-
 def with_stop_reasons(doc: dict, state: dict | None) -> dict:
     """11.11 (owner-only): the server, serving the sealed health file to the signed-in owner, adds the reason of every missing spot
     stop from its own autopilot state («spot_stop_missing» {coin: {t, why}}) — the raw OKX text never goes into a public file"""
@@ -406,3 +395,15 @@ def with_channel_blocks(doc: dict, db_path: str, now: int | None = None) -> dict
         row = _row("channel_blocks", "Канал новостей: проверка перед публикацией", "Пост не вышел, если проверка дважды подряд его остановила.",
                    max(t for _s, t, _p in bad), RED, "заблокировано дважды подряд — " + note, ASK.format(x="канал новостей"), now)
     return {**doc, "rows": [r for r in doc.get("rows") or [] if r.get("key") != "channel_blocks"] + [row]}
+
+
+# 08.12: at the end of the module — above, it ran before with_channel_blocks existed (NameError every pipeline run since 29.11)
+if __name__ == "__main__":
+    import sqlite3
+    c = None
+    try:
+        c = sqlite3.connect("data/agents.sqlite")
+    except Exception:  # noqa: BLE001
+        c = None
+    for r in run("web", c)["rows"]:
+        print(r["icon"], r["name"], "|", r["note"])

@@ -382,3 +382,25 @@ def test_quiet_slot_fallback_stays_silent_below_2_percent_and_without_a_referenc
     assert ch.fallback_move("2026-12-01", "news1", facts) is None                                  # no post earlier that day
     ch2, f2 = _fb_channel(tmp_path, {"BTC": 60000.0}, {"BTC": "58 700"})
     assert ch2.fallback_move("2026-11-30", "news2", f2).startswith("<b>Биткоин снизился на 2.2% с утреннего поста</b>")
+
+
+def test_long_template_line_is_split_not_blocked_0812():
+    """08.12: the LLM hit its daily token limit → the template went out with a 354-character «Вывод» line → «слишком длинный абзац»
+    blocked the morning slot on every pass. The splitter keeps every word and number, only breaks lines ≤ 320."""
+    v = ("Склон рынка: на сутки нейтрально, на три дня слабо к снижению. Ключевые уровни биткоина: Сломать картину: 4ч-закрытие выше "
+         "$47 700 — сутки вверх, ниже $46 500 — сутки вниз. Дальше в календаре: 09.12 — Решение ФРС 19:00 UTC (~35 ч, ждут повышения), "
+         "10.12 — Инфляция США (CPI) 13:30 UTC — через ~54 ч, внутри окна 72 ч, 11.12 — Экспирация опционов Deribit.")
+    assert len(v) > 320
+    t = "<b>Вывод CRYPTO NOVA AI</b>\n" + v
+    s = channel.split_long(t)
+    assert all(len(re.sub(r"<[^>]+>", "", ln)) <= 320 for ln in s.splitlines())
+    assert s.replace("\n", " ") == t.replace("\n", " ")                      # same words, numbers and length
+    one = "а, " * 200                                                        # no sentence end at all → split at commas
+    assert all(len(ln) <= 320 for ln in channel.split_long(one).splitlines())
+    tmp = tempfile.mkdtemp(); _web(tmp)
+    ch = channel.Channel(sqlite3.connect(":memory:"), tmp)
+    orig = ch.post
+    ch.post = lambda slot, now=None, llm=None: orig(slot, now, llm).replace("<b>Вывод CRYPTO NOVA AI</b>\n", "<b>Вывод CRYPTO NOVA AI</b>\n" + v + " ")
+    sent = []
+    r = ch.run(lambda x: sent.append(x) or True, now=dt.datetime(2026, 10, 15, 8, 30, tzinfo=channel.KYIV))
+    assert r["sent"] and "Экспирация опционов Deribit" in sent[-1], r

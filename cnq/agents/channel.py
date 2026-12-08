@@ -204,6 +204,50 @@ def mv_verdict(mv: dict, recent: list | None = None) -> str:
     return variants[-1].strip()
 
 
+LINE_MAX = 320   # lint: a visible line longer than this is «слишком длинный абзац»
+
+
+def split_long(text: str, limit: int = LINE_MAX) -> str:
+    """08.12: the morning post was blocked all slot long by «слишком длинный абзац» — the data-only template (used when the LLM hit
+    its daily token limit) carries the market_view verdict as one 354-character line. A long line is broken at sentence ends
+    (then at «; » / «, ») into lines ≤ limit; the words, numbers and length stay the same (a space becomes a line break)."""
+    vis = lambda x: len(re.sub(r"<[^>]+>", "", x))  # noqa: E731
+    out = []
+    for ln in (text or "").split("\n"):
+        if vis(ln) <= limit:
+            out.append(ln)
+            continue
+        parts = re.split(r"(?<=[.!?])\s+(?=[«\"(<А-ЯЁA-Z0-9—-])", ln)
+        fine = []
+        for p in parts:
+            if vis(p) <= limit:
+                fine.append(p)
+                continue
+            for sep in ("; ", ", "):
+                bits = p.split(sep)
+                if len(bits) > 1 and all(vis(b) <= limit for b in bits):
+                    cur = bits[0]
+                    for b in bits[1:]:
+                        if vis(cur + sep + b) <= limit:
+                            cur += sep + b
+                        else:
+                            fine.append(cur + sep.rstrip())
+                            cur = b
+                    fine.append(cur)
+                    break
+            else:
+                fine.append(p)
+        cur = ""
+        for f in fine:
+            if cur and vis(cur + " " + f) > limit:
+                out.append(cur)
+                cur = f
+            else:
+                cur = (cur + " " + f) if cur else f
+        out.append(cur)
+    return "\n".join(out)
+
+
 def kyiv_now(now_ms: int | None = None) -> dt.datetime:
     t = (now_ms or int(time.time() * 1000)) / 1000
     return dt.datetime.fromtimestamp(t, KYIV)
@@ -870,7 +914,7 @@ class Channel:
             probs.append("повторяющиеся разделы")
         if re.search(r"\*\*|(^|\s)\*[^*\n]+\*", out):
             probs.append("markdown со звёздочками — для жирного используй только <b>…</b>")
-        if any(len(re.sub(r"<[^>]+>", "", ln)) > 320 for ln in out.splitlines()):
+        if any(len(re.sub(r"<[^>]+>", "", ln)) > LINE_MAX for ln in out.splitlines()):
             probs.append("слишком длинный абзац — разбей на короткие абзацы или пункты через «— »")
         # the post must not claim a fall the data does not show (18.10: «Система фиксирует падение» at BTC +0.4 % / 24 h)
         try:
@@ -914,7 +958,7 @@ class Channel:
             except Exception as e:  # noqa: BLE001
                 self.last_review.append({"attempt": attempt + 1, "error": str(e)[:200]})
                 return None
-            out = re.sub(r"<b>\s*Шапка\s*</b>\s*\n?", "", (out or "").strip())
+            out = split_long(re.sub(r"<b>\s*Шапка\s*</b>\s*\n?", "", (out or "").strip()))
             probs = [] if self.guard(out, facts) else ["в тексте есть числа, которых нет в данных — используй только числа из JSON"]
             probs += self.lint(out, facts)
             if not probs:
@@ -1311,6 +1355,7 @@ class Channel:
         t = self.post(slot, now, llm)
         if not t:
             return {"slot": slot, "sent": bool(sent), "n": sent, "why": "nothing worth posting"}
+        t = split_long(t)                          # 08.12: a long line (template verdict) must never block a whole slot
         final = self.lint(re.sub(r"Источник: <a [^>]*>.*?</a>", "", t), {})
         if final:
             self._log(day, slot, {"blocked": final, "review": self.last_review})

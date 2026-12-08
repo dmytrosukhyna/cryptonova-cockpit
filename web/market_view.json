@@ -1,50 +1,50 @@
 {
- "asof": 1796686027457,
- "updated": "2026-12-07T23:27Z",
+ "asof": 1796700420000,
+ "updated": "2026-12-08T03:27Z",
  "horizon": "24h / 72h",
- "summary_ru": "Ночь перед неделей ФРС: Nasdaq закрылся −1.5% (Nvidia и Tesla −10%), а BTC устоял — $47.8–48.0k, +4.4% за сутки, коридор 47.1–48.25k. На сутки слегка вверх (53): опционный страх быстро уходит (перекос путов Deribit 33 → 20, DVOL 91 → 77), толпа разгружена — 68% лонгов, 5-й процентиль за месяц, страх 6. На 3 дня слегка вниз (52): режим спада, ФРС через ~43 ч (ждут повышения), затем CPI, из ETF BTC за 5 дней ушло $1.4 млрд. Альты слабее: SOL −2%, лонги SOL выбивает. Сломать картину: 4ч-закрытие выше $48 800 — вверх, ниже $47 100 — сутки в нейтраль, ниже $46 000 — вниз.",
+ "summary_ru": "Коридор $47.1–48.25k, который держался сутки, ночью сломан вниз: BTC $46.7k, −1.8% за 4 ч. Продают рынком (тейкеры-покупатели 48%), открытый интерес −2.8% — лонги выходят, но без каскада: ликвидации BTC мелкие, в стакане ±2% покупок на четверть больше, фандинг около нуля, страх 7. На сутки — нейтрально (50): до ФРС скорее «пила», чем обвал. На 3 дня — вниз (54): спад, ФРС 09.12 почти наверняка повышает ставку при доходности 10-леток выше 5%, затем CPI, из ETF за 5 дней ушёл $1 млрд, альты слабее (SOL −4% за сутки). Сломать картину: 4ч-закрытие выше $47 700 — сутки вверх, ниже $46 000 — сутки вниз.",
  "assets": [
   {
    "asset": "BTC",
-   "price": 47799,
-   "direction": "лонг",
+   "price": 46705,
+   "direction": "нейтрально",
    "direction_72h": "шорт",
-   "confidence": 53,
-   "confidence_72h": 52,
+   "confidence": 50,
+   "confidence_72h": 54,
    "horizon": "24h",
-   "text_ru": "BTC $47.8k: падение техов США не продавило, опционный страх тает — на сутки слабо вверх (53); ФРС и CPI в окне, режим спада — на 3 дня слабо вниз (52)."
+   "text_ru": "BTC $46.7k: коридор сломан вниз без каскада — сутки нейтрально (50); ФРС с ожидаемым повышением и CPI в окне, режим спада — на 3 дня вниз (54)."
   }
  ],
  "features": {
-  "fng": 6,
-  "btc_dom": 54.45,
-  "funding_btc_okx": 2.03158520856e-05,
-  "oi_btc_chg24_pct": 6.38,
-  "oi_btc_chg4_pct": -0.93,
-  "taker_buy_share_4h_btc": 0.5115,
-  "put_call_oi_deribit": 0.779,
-  "put_call_vol24_deribit": 1.336,
-  "ls_ratio_btc": 2.02,
-  "book_imb_2pct_btc": -0.0685,
-  "dvol_btc": 77.39,
-  "skew_10pct_btc": 20.0,
-  "dvol_eth": 81.83,
-  "skew_10pct_eth": 19.82,
-  "funding_eth_okx": 1.07e-05,
-  "funding_sol_okx": 5.51e-05,
-  "liq_4h_btc_long_usd": 117803,
-  "liq_4h_btc_short_usd": 296853,
-  "coinbase_premium_pct": -0.052,
-  "note_derivs": "деривативы на 23:26 UTC",
-  "etf_btc_5d_musd": -1375.5,
-  "us_stocks": "07.12: Nasdaq −1.49%, S&P 500 −1.02%"
+  "fng": 7,
+  "btc_dom": 54.13,
+  "funding_btc_okx": -7.35e-06,
+  "oi_btc_chg24_pct": 1.1,
+  "oi_btc_chg4_pct": -2.79,
+  "taker_buy_share_4h_btc": 0.4845,
+  "put_call_oi_deribit": 0.774,
+  "put_call_vol24_deribit": 1.396,
+  "ls_ratio_btc": 1.99,
+  "book_imb_2pct_btc": 0.2474,
+  "dvol_btc": 82.7,
+  "skew_10pct_btc": 20.33,
+  "dvol_eth": 83.24,
+  "skew_10pct_eth": 15.37,
+  "funding_eth_okx": 4.16e-05,
+  "funding_sol_okx": 2.43e-05,
+  "liq_4h_btc_long_usd": 166967,
+  "liq_4h_btc_short_usd": 408513,
+  "coinbase_premium_pct": -0.084,
+  "note_derivs": "деривативы на 03:26 UTC",
+  "etf_btc_5d_musd": -1031.7,
+  "us_yields": "10-летняя доходность США выше 5% (по заголовкам 07–08.12)"
  },
  "score": {
-  "resolved_24h": 98,
+  "resolved_24h": 99,
   "hits_24h": 50,
-  "resolved_72h": 86,
+  "resolved_72h": 87,
   "hits_72h": 63,
-  "note_ru": "На сутки: 50 из 98 верно; 45 направленных оценок дали в среднем +2.82% по направлению. На 3 дня: 63 из 86 верно; 41 направленная — в среднем +9.24%. Оценки соседних запусков перекрываются — до ~30 независимых дней выводов нет."
+  "note_ru": "На сутки: 50 из 99 верно; 46 направленных оценок дали в среднем +2.75% по направлению. На 3 дня: 63 из 87 верно; 42 направленные — в среднем +8.88%. Оценки соседних запусков перекрываются — до ~30 независимых дней выводов нет."
  },
  "disclaimer_ru": "Оценка вероятности, не торговый сигнал. Направление на 1–3 дня на истории угадывается немногим лучше монетки.",
  "history_check": {
@@ -55,34 +55,34 @@
  },
  "news": [
   {
-   "t": "Invezz: Nasdaq закрылся −1.5%, Nvidia и Tesla ведут распродажу перед ФРС",
-   "u": "https://invezz.com/news/2026/12/07/nasdaq-closes-1-5-lower-as-nvidia-and-tesla-lead-selloff-ahead-of-fed-rate-decision"
+   "t": "CoinDesk: разработчики Bitcoin предложили криптографический апгрейд на фоне квантовых страхов",
+   "u": "https://www.coindesk.com/business/2026/12/07/bitcoin-developers-propose-new-security-upgrade-as-cryptography-fears-rock-markets"
   },
   {
-   "t": "Decrypt: майнер ранней эпохи сдвинул $714 млн в BTC — «спящие» монеты просыпаются",
-   "u": "https://decrypt.co/384774/bitcoin-og-craig-wright-fraud-moves-714-million-dormant-btc"
+   "t": "Cointelegraph: из Tornado Cash ушло $44 млн после предупреждения Ethereum о криптографии",
+   "u": "https://cointelegraph.com/news/tornado-cash-bleeds-44m-after-ethereums-cryptography-warning"
   },
   {
-   "t": "Cointelegraph: казначейские компании разошлись — Strategy и Strive докупают, Smarter Web продаёт",
-   "u": "https://cointelegraph.com/news/bitcoin-treasury-firms-split-strategy-market-downturn"
+   "t": "CoinDesk: Сенат США утвердил новых членов SEC и CFTC",
+   "u": "https://www.coindesk.com/policy/2026/12/07/u-s-senate-confirms-new-sec-cftc-commissioners-including-one-democrat-each"
   },
   {
-   "t": "Bitcoin Magazine: Peter Tchir — STRC Strategy показывает стресс после «квантовой» распродажи",
-   "u": "https://bitcoinmagazine.com/videos/peter-tchir-strategys-strc-showing-stress-after-quantum-selloff"
+   "t": "MarketIntelLabs: повышение ставки ФРС в декабре почти неизбежно",
+   "u": "https://marketintellabs.com/research/wall-street-week-in-review-bitcoin-52-week-low-december-fed-hike"
   },
   {
-   "t": "Cointelegraph: BTC отыгрывает, инвесторы взвешивают квантовые риски и ФРС",
-   "u": "https://cointelegraph.com/news/bitcoin-regains-ground-investors-weigh-quantum-risks-fed-decision"
+   "t": "InvestorIdeas: 10-летние доходности выше 5% и квантовые страхи перед ФРС",
+   "u": "https://www.investorideas.com/news/2026/cryptocurrency/12072-bitcoin-drops-over-22-as-10-year-yields-top-5-and-quantum-fears-trigger-sell-off-ahead-of-fed-decision.asp"
   }
  ],
  "events_48h": [
   {
    "t": "2026-12-09",
-   "ru": "Решение ФРС 19:00 UTC (~43 ч, ждут повышения)"
+   "ru": "Решение ФРС 19:00 UTC (~40 ч, ждут повышения)"
   },
   {
    "t": "2026-12-10",
-   "ru": "Инфляция США (CPI) 13:30 UTC — через ~62 ч, внутри окна 72 ч"
+   "ru": "Инфляция США (CPI) 13:30 UTC — через ~58 ч, внутри окна 72 ч"
   },
   {
    "t": "2026-12-11",
@@ -91,16 +91,16 @@
  ],
  "levels": {
   "support": [
-   47300,
-   47100,
    46050,
-   45500
+   45500,
+   44000,
+   42900
   ],
   "resistance": [
-   48000,
+   47100,
+   47700,
    48250,
-   48750,
-   49000
+   48750
   ]
  },
  "history_check_post_flush": {
@@ -115,11 +115,12 @@
   "passed": 0,
   "note_ru": "Пробой последнего понижающегося максимума после просадки −15% за неделю на истории 2 лет роста не обещал: 11 случаев, за 72 ч −1.3%, в 64% — ложный пробой за сутки; ETH (38 случаев) −1.4%."
  },
- "crowd_ru": "Толпа BTC: 68% счетов в лонге (-5.3 п.п. за сутки), крупные — 60% позиций в лонге; 5-й процентиль за 30 дней. Информация, не сигнал.",
+ "crowd_ru": "Толпа BTC: 68% счетов в лонге (-3.6 п.п. за сутки), крупные — 61% позиций в лонге; 6-й процентиль за 30 дней. Информация, не сигнал.",
  "triggers": {
-  "long_57": "закрытие 4ч выше 48 800 → 24 ч лонг 57, 72 ч нейтрально 50",
-  "neutral_50": "закрытие 4ч ниже 47 100 → 24 ч нейтрально 50",
-  "short_54": "закрытие 4ч ниже 46 000 → 24 ч шорт 54, 72 ч шорт 55"
+  "long_53": "закрытие 4ч выше 47 700 → 24 ч лонг 53",
+  "neutral72_50": "закрытие 4ч выше 48 800 → 72 ч нейтрально 50",
+  "short_55": "закрытие 4ч ниже 46 000 → 24 ч шорт 55",
+  "short72_57": "закрытие 4ч ниже 45 500 → 72 ч шорт 57"
  },
  "history_check_capit_rebound": {
   "date": "2026-12-07",

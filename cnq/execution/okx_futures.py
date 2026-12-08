@@ -1363,6 +1363,9 @@ def step(env=None, opener=None, desks: list | None = None, now: int | None = Non
                                        lambda e: log(e, log_path), env)
             CN.evening(kcn, st, now)
             CN.status(st, env, now)
+        from . import okx_levels_real as LVR             # 08.12: «Уровни» 1:1 on the real account — OFF unless levels_real_1208 armed
+        if LVR.armed(ova_):
+            res["levels_real"] = LVR.step(ctx, sys.modules[__name__], ap, st, ova_, now, sleep, lambda e: log(e, log_path), env)
     except Exception as e:  # noqa: BLE001
         res["owner_entry"] = {"error": str(e)[:200]}
         log({"ev": "owner_entry_error", "error": str(e)[:200]}, log_path)

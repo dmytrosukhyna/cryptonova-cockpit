@@ -36,7 +36,8 @@ permissions:
   actions: read          # 09.11: scripts/ci_runs.py reads the workflow runs for «Состояние системы»
 
 concurrency:
-  group: site
+  # 08.12: a forced channel post (workflow_dispatch channel_slot) gets its own group — in «site» a newer pending push run replaced it
+  group: ${{ inputs.channel_slot != '' && inputs.channel_slot != null && format('site-force-{0}', github.run_id) || 'site' }}
   cancel-in-progress: false
 
 jobs:

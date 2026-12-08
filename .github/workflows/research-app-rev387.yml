@@ -1,0 +1,33 @@
+name: research-app-rev387
+# Manual only. Backlog #387 (owner 08.12): why the reversal of the app signals is in plus — scripts/research/app_rev387.py on
+# the live app_signals table (data/agents.sqlite lives in the Actions cache). Read-only: cache restored, never saved; no commit —
+# the result is in the step summary and the uploaded artifact.
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Restore department state (read-only)
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            data/cnq.sqlite
+            data/agents.sqlite
+          key: cnq-state-none
+          restore-keys: |
+            cnq-state-
+            cnq-db-
+      - run: python scripts/research/app_rev387.py /tmp/app_rev387.md /tmp/app_rev387.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app_rev387
+          path: /tmp/app_rev387.*

@@ -39,6 +39,7 @@ FAMILY = "flashloan"
 UA = {"User-Agent": "Mozilla/5.0 (research)", "Content-Type": "application/json"}
 DAY = 86400
 MORPHO_DAYS = 7
+FLASH_DAYS = 21     # Aave / Balancer flash loans: the last 21 days, scaled to the window (liquidations: the whole window)
 MIN_CONF = 0.9      # DefiLlama price confidence below this → the token counts as unpriced
 OUTLIER = 5_000    # a flash-loan tx whose |net| exceeds this is set aside as a likely mispriced token (counted, not averaged)
 random.seed(20261207)
@@ -251,7 +252,7 @@ def block_at(chain, ts, hi):
 def get_logs(chain, addresses, topics0, b0, b1, label=""):
     """adaptive chunks: halve on any error (range / result-size limits differ per node), grow slowly on success"""
     out, b, step, t0 = [], b0, {"ethereum": 5000, "arbitrum": 200000, "base": 20000}[chain], time.time()
-    fails, t_last, cap = 0, time.time(), 10 ** 9
+    fails, t_last, cap, ok_run = 0, time.time(), 10 ** 9, 0
     while b <= b1:
         e = min(b + step - 1, b1)
         try:
@@ -267,11 +268,15 @@ def get_logs(chain, addresses, topics0, b0, b1, label=""):
                 t_last = time.time()
                 say(f"    … {chain} {label}: {100 * (b - b0) / max(1, b1 - b0):.0f}%, {len(out)} logs, step {step}")
             fails = 0
+            ok_run += 1
+            if ok_run >= 10:                        # a failure is often transient: let the cap recover
+                cap, ok_run = min(cap * 2, 10 ** 9), 0
             if len(res["result"]) < 3000:
                 step = min(int(step * 1.4) + 1, cap)
         except Exception as ex:  # noqa: BLE001
             fails += 1
-            cap = max(int(step * 0.9), 1)       # never grow back past a range that already failed
+            ok_run = 0
+            cap = max(int(step * 0.9), 50)       # never grow back past a range that already failed
             step = max(step // 2, 1)
             if fails % 3 == 0:
                 _ep[chain] += 1
@@ -445,9 +450,11 @@ def scan_chain(chain, days):
     b0 = block_at(chain, t0, head)
     cm = comets(chain)
     say(f"{chain}: head {head}, window from block {b0}; comets {len(cm)}")
-    addrs = AAVE[chain] + [BALANCER] + list(cm)
-    logs = get_logs(chain, addrs, [T["liq"], T["aave_fl"], T["bal_fl"], T["absorb_debt"], T["absorb_coll"], T["buy_coll"]],
-                    b0, head, "liquidations + Aave/Balancer flash loans")
+    logs = get_logs(chain, AAVE[chain] + list(cm), [T["liq"], T["absorb_debt"], T["absorb_coll"], T["buy_coll"]], b0, head, "liquidations")
+    # 08.12: the first full run timed out on Ethereum's flash-loan logs — flash loans are read over the last FLASH_DAYS and scaled up
+    fd = min(FLASH_DAYS, days)
+    bf = block_at(chain, t_head - fd * DAY, head)
+    logs += get_logs(chain, AAVE[chain] + [BALANCER], [T["aave_fl"], T["bal_fl"]], bf, head, f"Aave/Balancer flash loans ({fd} d)")
     morpho_scale = 1.0
     if chain in MORPHO:
         # Morpho Blue flash loans are a firehose of tiny bot loops (≈ 100k a day on Base): read the last MORPHO_DAYS and scale up
@@ -470,7 +477,8 @@ def scan_chain(chain, days):
         return A[-1][1]
     for lg in logs:
         lg["_ts"] = ts_of(lg)
-    return {"chain": chain, "head": head, "b0": b0, "t0": t0, "t1": t_head, "comets": cm, "logs": logs, "morpho_scale": morpho_scale}
+    return {"chain": chain, "head": head, "b0": b0, "t0": t0, "t1": t_head, "comets": cm, "logs": logs, "morpho_scale": morpho_scale,
+            "scale": {"Aave v3": days / fd, "Balancer v2": days / fd, "Morpho": morpho_scale}}
 
 
 # ---------- part 1: liquidations ----------
@@ -640,7 +648,7 @@ def flash(S, fl, liq_txs):
         xs = [f for f in fl if f["src"] == src]
         vol = [usd(chain, f["token"], f["amt"], f["ts"]) for f in xs]
         c = Counter(f["recv"] for f in xs)
-        k = S["morpho_scale"] if src == "Morpho" else 1.0
+        k = S["scale"].get(src, 1.0)
         out["by_src"][src] = {"n": int(len(xs) * k), "scaled": k > 1, "txs": int(len({f["tx"] for f in xs}) * k), "vol_usd": r2(k * sum(v for v in vol if v), 0),
                               "vol_med": r2(q([v for v in vol if v], 0.5), 0), "unpriced": sum(v is None for v in vol),
                               "borrowers": len(c), "top10_share_n": r2(top_share(c), 3)}
@@ -705,7 +713,7 @@ def flash(S, fl, liq_txs):
         rs = [r for r in rows if r["src"] == src]
         a_ = [r for r in rs if r["kind"] == "arb"]
         if rs and a_:
-            k = S["morpho_scale"] if src == "Morpho" else 1.0
+            k = S["scale"].get(src, 1.0)
             m = len(hs) * k * len(a_) / len(rs)
             est_n += m
             est_net += m * tmean([r["net"] for r in a_])
@@ -947,8 +955,8 @@ def report(R):
            "| Сеть | Источник | Кредитов | Объём | Медиана кредита | Заёмщиков | Топ-10 по числу |", "|---|---|---|---|---|---|---|"]
     for ch, C in R["chains"].items():
         for src, s in ((C.get("flash") or {}).get("by_src") or {}).items():
-            md.append(f"| {CH_RU[ch]} | {src}{f' (последние {MORPHO_DAYS} дн. × {R['days'] / MORPHO_DAYS:.1f})' if s.get('scaled') else ''} | {s['n']} | {money(s['vol_usd'])} | {money(s['vol_med'])} | {s['borrowers']} | {pct(s['top10_share_n'])} |")
-    md += ["", "| Сеть | Транзакций с флеш-кредитом | Из них ликвидации | Выборка | Арбитраж / прочее | Арбитраж: прибыль до газа, медиана | Газ, медиана | Чистыми, медиана | Чистыми, среднее (без 5% хвостов) | В плюсе | Отправителей | Топ-10 | Топ-1 | ≈ арбитражей за окно | ≈ чистыми в месяц, все вместе |",
+            md.append(f"| {CH_RU[ch]} | {src}{f' (прочитаны последние {MORPHO_DAYS if src == "Morpho" else FLASH_DAYS} дн., пересчитано на {R["days"]} дн.)' if s.get('scaled') else ''} | {s['n']} | {money(s['vol_usd'])} | {money(s['vol_med'])} | {s['borrowers']} | {pct(s['top10_share_n'])} |")
+    md += ["", "| Сеть | Транзакций с флеш-кредитом (в окне чтения, без пересчёта) | Из них ликвидации | Выборка | Арбитраж / прочее | Арбитраж: прибыль до газа, медиана | Газ, медиана | Чистыми, медиана | Чистыми, среднее (без 5% хвостов) | В плюсе | Отправителей | Топ-10 | Топ-1 | ≈ арбитражей за окно | ≈ чистыми в месяц, все вместе |",
            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for ch, C in R["chains"].items():
         F = C.get("flash") or {}
@@ -981,6 +989,12 @@ def report(R):
     md += ["", "Цена пула — на конец блока (после последнего обмена). Разрыв «открыт», когда разница цен больше суммы комиссий двух пулов; "
            "«жизнь» — сколько блоков подряд он держался на конец блока. Сделка, чтобы окупить газ = медианный газ арбитража в этой сети / медианное превышение.", "",
            f"RPC-вызовов: {R.get('rpc_calls')}", ""]
+    md += ["## 4. «Боты флеш-кредитов» с YouTube — что это на самом деле", "",
+           "Это известная схема кражи, а не арбитраж. Зрителю дают Solidity-контракт, он сам разворачивает его в Remix и пополняет ETH "
+           "«для газа и ликвидности»; адрес получателя спрятан (склеен из кусков строк или «хешей мемпула», либо подтягивается внешним "
+           "импортом), и вызов start() / action() просто переводит весь баланс контракта на адрес мошенника. Флеш-кредита и арбитража "
+           "внутри нет, «прибыль» в видео — постановка. Источники: SentinelOne Labs (Smart Contract Scams: Ethereum Drainers Pose as Trading "
+           "Bots), arXiv 2310.12306 (Arbitrage Bot Scam In the Wild), предупреждение Remix (Remix in YouTube Crypto Scams), SlowMist.", ""]
     md += ["## Журнал прогона", "", "```"] + LOG[-60:] + ["```", ""]
     os.makedirs("docs/research", exist_ok=True)
     open("docs/research/flashloan.md", "w", encoding="utf-8").write("\n".join(md))

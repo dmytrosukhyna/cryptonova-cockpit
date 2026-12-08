@@ -28,6 +28,8 @@ on:
     - cron: "5 22 * * 0"        # гэпы понедельника по валютам, воскресенье 22:05 UTC
     - cron: "5 17 * * 5"        # недельный обзор, пятница 17:05 UTC (20:05 Афины)
   workflow_dispatch:
+    inputs:
+      channel_slot: { description: "08.12: force ONE channel post for this slot now (morning / news1 / news2 / evening); empty = normal", default: "" }
 
 permissions:
   contents: write
@@ -264,7 +266,8 @@ jobs:
           CNQ_LLM_MODEL: ${{ vars.CNQ_LLM_MODEL }}
           CNQ_TG_TOKEN: ${{ secrets.CNQ_TG_TOKEN }}
           CNQ_TG_CHAT: ${{ secrets.CNQ_TG_CHAT }}
-        run: python -m cnq.cli channel --out web --send
+          SLOT: ${{ inputs.channel_slot }}
+        run: python -m cnq.cli channel --out web --send ${SLOT:+--slot "$SLOT"}
       - name: Bot mailbox (answers /start and messages, remembers chats)
         continue-on-error: true
         env:

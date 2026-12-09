@@ -258,7 +258,10 @@ def test_run_end_to_end_json_shape(tmp_path=None):
     assert bf["as_is"]["trades"] == 2 and bf["improved"]["trades"] == 2 and d["accounts"]["since_live"]["as_is"]["trades"] == 0
     assert bf["as_is"]["curve"][0] == [bf["start_t"], 10000.0] and d["coin_filter"]["blacklist"] == []
     assert "coin_filter_skip" in a
-    assert conn.execute("SELECT COUNT(*) FROM app_signal_candles WHERE interval IN ('1m','15m')").fetchone()[0] == 0   # all finished → pruned
+    # BTC finished → pruned; ETH stopped, but its mirrored («Разворот») short is still open on day 9 of 14 → its path is kept (п. 390)
+    left = {s_ for (s_,) in conn.execute("SELECT DISTINCT symbol FROM app_signal_candles WHERE interval IN ('1m','15m')")}
+    assert left == {"ETH-USDT"}
+    assert conn.execute("SELECT done FROM app_signals WHERE signal_id='2'").fetchone()[0] == 0
     assert any(p["id"] == "exit_policy" for p in d["proposals"])
     assert all("рано судить" in p["verdict_ru"] for p in d["proposals"])          # 2 resolved signals < 30
     assert "меньше 30" in d["summary_ru"]
@@ -492,3 +495,40 @@ def test_source_that_keeps_only_the_newest_1000_candles_leaves_no_hole_in_the_pa
     sim = json.loads(conn.execute("SELECT sim FROM app_signals").fetchone()[0])
     assert sim["ended"] == "sl" and sim["best_tp"] == 0
     assert 39 * H1 < sim["sl_t"] - TS < 42 * H1
+
+
+def test_mirror_trade_is_followed_to_its_own_exit_after_the_signal_stops():
+    """п. 390: the signal stops out early; the mirrored trade must keep getting candles until its own exit (here the 14-day
+    timeout), not freeze at the signal's stop + 7 days as «в работе» forever. An old finished row is reopened once."""
+    conn = sqlite3.connect(":memory:")
+    paths = {"ETH-USDT": [[b[0], b[1] * 20, b[2] * 20, b[3] * 20, b[4] * 20] for b in
+                          _q([(100.0, 100.5, 99.5, 100.2), (100.2, 100.4, 94.0, 95.0)])]}
+    api = {aps.API_ACTIVE: {"code": 1, "body": []},
+           aps.API_HISTORY: {"code": 1, "body": [_api_item(2, entry="2000", sl="1900", tps=("2100", "2200"), name="ETHUSDT", done=(1,))]}}
+    aps.run(conn, now=P0 + 9 * DAY, fetch_json=lambda u: api[u], klines=_market(paths), budget_s=30, max_requests=500)
+    sim = json.loads(conn.execute("SELECT sim FROM app_signals WHERE signal_id='2'").fetchone()[0])
+    assert sim["state"] == "closed" and sim["ended"] == "sl" and sim["whatif"]["rev"]["state"] == "open"
+    # the old behaviour left it finished with the mirror open → simulate that and check the one-time reopen
+    conn.execute("UPDATE app_signals SET done=1")
+    conn.commit()
+    aps.run(conn, now=P0 + 20 * DAY, fetch_json=lambda u: api[u], klines=_market(paths), budget_s=30, max_requests=2000)
+    sim = json.loads(conn.execute("SELECT sim FROM app_signals WHERE signal_id='2'").fetchone()[0])
+    w = sim["whatif"]["rev"]
+    assert w["state"] == "closed" and w["t_last"] is not None and w["t_last"] >= w["fill_t"] + aps.MAX_HOLD_MS - M15
+    assert conn.execute("SELECT done FROM app_signals WHERE signal_id='2'").fetchone()[0] == 1
+    assert not sim.get("rev_final")
+    # a third run does not reopen it again
+    calls = []
+    aps.run(conn, now=P0 + 21 * DAY, fetch_json=lambda u: api[u], klines=_market(paths, calls=calls), budget_s=30, max_requests=2000)
+    assert not [c for c in calls if c[1] in ("1m", "15m")]
+
+
+def test_account_margin_never_above_equity():
+    """50 trades open at once at 5 % margin each → only 20 fit in the equity, the rest are counted as skipped."""
+    rows = []
+    for i in range(50):
+        rows.append({"id": str(i), "coin": "X", "side": "LONG", "t": TS + i, "leverage": 1.0, "status": "closed",
+                     "sim": {"state": "open", "fill": 1.0, "fill_t": TS + i, "last_price": 1.0, "best_tp": 0, "policies": {}}})
+    a = aps.run_account(rows, "as_is", "x", "x", "ladder_be", False, TS - 1, TS + DAY, {})
+    assert len(a["open"]) == 20 and a["skipped_no_margin"] == 30
+    assert abs(sum(o["margin"] for o in a["open"]) - 10000.0) < 1e-6

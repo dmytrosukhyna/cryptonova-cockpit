@@ -992,6 +992,15 @@ def _sim_from_cache(conn, sig: dict, m1_final: bool, now: int, path_until: int |
     return res
 
 
+def _rev_hold_end(sim: dict) -> int | None:
+    """While the mirrored («Разворот») trade is still open after the signal itself closed: the time its 14-day hold runs out,
+    so the 15m path keeps being fetched until the mirror closes (it used to freeze at the signal's own stop + 7 days)."""
+    w = (sim.get("whatif") or {}).get("rev") or {}
+    if w.get("state") == "open" and w.get("fill_t") is not None and not sim.get("rev_final"):
+        return int(w["fill_t"]) + MAX_HOLD_MS
+    return None
+
+
 def _variant(sig: dict, key: str) -> dict:
     v = dict(sig)
     mid = (sig["entry_lo"] + sig["entry_hi"]) / 2
@@ -1035,8 +1044,20 @@ def process(conn, now: int, klines, budget: _Budget, notes: list) -> dict:
         # version 1 also cached the candle still forming at fetch time; the newest 15m candle per coin may be partial → refetch it
         conn.execute("DELETE FROM app_signal_candles WHERE interval='15m' AND (symbol, t) IN "
                      "(SELECT symbol, MAX(t) FROM app_signal_candles WHERE interval='15m' GROUP BY symbol)")
+    # signals finished before the mirrored trade was followed to its own exit (п. 390): reopen once, refetch the path from the start
+    # (the old candles were pruned); rev_final marks the ones given up on, so this never loops
+    reopen = []
+    for sid_, sim_ in conn.execute("SELECT signal_id, sim FROM app_signals WHERE done=1 AND sim LIKE '%\"rev\"%'"):
+        try:
+            s_ = json.loads(sim_)
+        except Exception:  # noqa: BLE001
+            continue
+        if s_.get("state") == "closed" and _rev_hold_end(s_) is not None:
+            reopen.append(sid_)
+    for sid_ in reopen:
+        conn.execute("UPDATE app_signals SET done=0, path_until=NULL, m1_done=0, fetch_fail=0 WHERE signal_id=?", (sid_,))
     rows = cur.execute("SELECT * FROM app_signals WHERE done=0 ORDER BY (status='active') DESC, t_signal DESC").fetchall()
-    st = {"unfinished": len(rows), "fetch_errors": 0, "skipped_budget": 0}
+    st = {"unfinished": len(rows), "fetch_errors": 0, "skipped_budget": 0, "rev_reopened": len(reopen)}
 
     def note(msg):
         if len(notes) < 40:
@@ -1079,6 +1100,8 @@ def process(conn, now: int, klines, budget: _Budget, notes: list) -> dict:
         path_until = r["path_until"]
         prev = json.loads(r["sim"]) if r["sim"] else {}
         stop_at = prev.get("done_at") if prev.get("state") == "closed" else None
+        if stop_at is not None and _rev_hold_end(prev):
+            stop_at = max(stop_at, _rev_hold_end(prev))
         q0 = t0 // M15 * M15
         last_closed = now // M15 * M15 - M15
         for _ in range(8):
@@ -1106,7 +1129,7 @@ def process(conn, now: int, klines, budget: _Budget, notes: list) -> dict:
             conn.execute("UPDATE app_signals SET path_until=? WHERE signal_id=?", (path_until, sid))
             sim = _sim_from_cache(conn, sig, m1_final, now, path_until)
             if sim["state"] == "closed":
-                stop_at = sim["done_at"]
+                stop_at = max(sim["done_at"], _rev_hold_end(sim) or 0)
             elif sim["state"] in ("not_filled", "bad_data"):
                 break
             if w_end >= end:
@@ -1143,6 +1166,13 @@ def process(conn, now: int, klines, budget: _Budget, notes: list) -> dict:
             done = 1
         elif state == "closed":
             done = int(sim.get("ended") != "sl" or sim.get("after_tp1") is not None or now >= sim["done_at"] + DAY)
+            rev_end = _rev_hold_end(sim)
+            if done and rev_end is not None:            # the mirrored trade is still open → keep following it to its exit
+                covered = path_until is not None and path_until >= rev_end and path_complete and not short
+                if (failed and fail0 + 1 >= MAX_FETCH_FAIL) or covered:
+                    sim["rev_final"] = True            # path fetched to its 14-day end (holes) or the source keeps failing: give up
+                else:
+                    done = 0
         else:
             done = 0
         if done and not ctx_done:
@@ -1657,7 +1687,7 @@ def run_account(rows, key: str, name_ru: str, rules_ru: str, policy: str, use_fi
             if not wi or wi.get("fill_t") is None:
                 continue
             closed_ = wi.get("t_last") if wi.get("state") == "closed" else None
-            rr = {**r, "side": "SHORT" if r["side"] == "LONG" else "LONG", "sim": {**sim, "first": wi.get("first"), "risk_pct": wi.get("risk_pct")}}
+            rr = {**r, "side": "SHORT" if r["side"] == "LONG" else "LONG", "sim": {**sim, "first": wi.get("first"), "risk_pct": wi.get("risk_pct"), "best_tp": wi.get("best_tp") or 0}}
             trades.append({"r": rr, "open_t": wi["fill_t"], "close_t": closed_, "net": wi.get("last") if closed_ else None,
                            "lev": min(float(r["leverage"] or 1.0), ACCOUNT_LEV_CAP)})
             continue
@@ -1669,7 +1699,7 @@ def run_account(rows, key: str, name_ru: str, rules_ru: str, policy: str, use_fi
                 trades.append({"r": r, "open_t": sim["fill_t"], "close_t": p["t"], "net": p["net"], "lev": lev, "w": 0.5})
             if wi and wi.get("fill_t") is not None:
                 closed_ = wi.get("t_last") if wi.get("state") == "closed" else None
-                rr = {**r, "side": "SHORT" if r["side"] == "LONG" else "LONG", "sim": {**sim, "first": wi.get("first"), "risk_pct": wi.get("risk_pct")}}
+                rr = {**r, "side": "SHORT" if r["side"] == "LONG" else "LONG", "sim": {**sim, "first": wi.get("first"), "risk_pct": wi.get("risk_pct"), "best_tp": wi.get("best_tp") or 0}}
                 trades.append({"r": rr, "open_t": wi["fill_t"], "close_t": closed_, "net": wi.get("last") if closed_ else None, "lev": lev, "w": 0.5})
             continue
         if policy.startswith("rev_long:") and r["side"] != "LONG":
@@ -1680,7 +1710,7 @@ def run_account(rows, key: str, name_ru: str, rules_ru: str, policy: str, use_fi
             if not wi or wi.get("fill_t") is None:
                 continue
             closed_ = wi.get("t_be") if wi.get("state") == "closed" else None
-            rr = {**r, "side": "SHORT" if r["side"] == "LONG" else "LONG", "sim": {**sim, "first": wi.get("first"), "risk_pct": wi.get("risk_pct")}}
+            rr = {**r, "side": "SHORT" if r["side"] == "LONG" else "LONG", "sim": {**sim, "first": wi.get("first"), "risk_pct": wi.get("risk_pct"), "best_tp": wi.get("best_tp") or 0}}
             trades.append({"r": rr, "open_t": wi["fill_t"], "close_t": closed_, "net": wi.get("be") if closed_ else None,
                            "lev": min(float(r["leverage"] or 1.0), ACCOUNT_LEV_CAP)})
             continue
@@ -1690,11 +1720,22 @@ def run_account(rows, key: str, name_ru: str, rules_ru: str, policy: str, use_fi
     events = [(tr["open_t"], 0, i) for i, tr in enumerate(trades)] + [(tr["close_t"], 1, i) for i, tr in enumerate(trades) if tr["close_t"]]
     equity = peak = ACCOUNT_START
     max_dd, curve, closed = 0.0, [[start_t, ACCOUNT_START]], []
+    live: set = set()
+    no_margin = 0
     for t, kind, i in sorted(events, key=lambda e: (e[0], e[1])):
         tr = trades[i]
-        if kind == 0:
-            tr["margin"] = equity * ACCOUNT_MARGIN_SHARE * tr.get("w", 1.0)
+        if kind == 0:                                 # margin of all open trades never above the (realized) equity
+            free = equity - sum(trades[j]["margin"] for j in live)
+            tr["margin"] = min(equity * ACCOUNT_MARGIN_SHARE * tr.get("w", 1.0), max(free, 0.0))
+            if tr["margin"] <= 0:
+                tr["skip"] = True
+                no_margin += 1
+                continue
+            live.add(i)
             continue
+        if tr.get("skip"):
+            continue
+        live.discard(i)
         m = _margin_return(tr["r"], tr["net"], tr["lev"])
         pnl = tr["margin"] * m / 100.0
         equity += pnl
@@ -1707,7 +1748,7 @@ def run_account(rows, key: str, name_ru: str, rules_ru: str, policy: str, use_fi
                        "outcome_ru": _state_ru(r["sim"], r["status"])})
     opened = []
     for tr in trades:
-        if tr["close_t"]:
+        if tr["close_t"] or tr.get("skip"):
             continue
         r, sim = tr["r"], tr["r"]["sim"]
         s_ = 1 if r["side"] == "LONG" else -1
@@ -1723,7 +1764,7 @@ def run_account(rows, key: str, name_ru: str, rules_ru: str, policy: str, use_fi
             "start": ACCOUNT_START, "start_t": start_t, "equity": round(equity, 2), "equity_with_open": round(equity + unreal, 2),
             "pnl_usd": round(equity - ACCOUNT_START, 2), "pnl_pct": round((equity / ACCOUNT_START - 1) * 100, 2),
             "trades": len(closed), "wins": wins, "winrate": round(wins / len(closed), 3) if closed else None,
-            "max_dd_pct": round(max_dd, 2), "skipped_by_filter": skipped, "open": opened,
+            "max_dd_pct": round(max_dd, 2), "skipped_by_filter": skipped, "skipped_no_margin": no_margin, "open": opened,
             "last": sorted(closed, key=lambda c: -c["closed"])[:10], "curve": curve}
 
 

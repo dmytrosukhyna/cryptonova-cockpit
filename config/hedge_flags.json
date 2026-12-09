@@ -34,7 +34,7 @@
    "offset"
   ],
   "0x404ca2035b37bf2e83505134ebcf8d03babb5f03": [
-   "offset"
+   "bigbook"
   ],
   "0x41d3becb24ca37fc4f620b2738eb74a6e56c89f0": [
    "bigmiss"
@@ -70,6 +70,9 @@
    "bigmiss"
   ],
   "0x774f28fc243d6aa8787506869643fb4698bd2133": [
+   "offset"
+  ],
+  "0x77eeda199553e33b246e4b4666849b9ad0972902": [
    "offset"
   ],
   "0x7fdafde5cfb5465924316eced2d3715494c517d1": [
@@ -246,6 +249,7 @@
   "0x6752fd3edb8a9adf4db1eed002f7134cf7ae7a2f",
   "0x75afaece8cf2a7974b1e541648923afd9339b3f8",
   "0x774f28fc243d6aa8787506869643fb4698bd2133",
+  "0x77eeda199553e33b246e4b4666849b9ad0972902",
   "0x7fdafde5cfb5465924316eced2d3715494c517d1",
   "0x8328446602cb4c3b2b4a25beca6488e947b6f54a",
   "0x880ac484a1743862989a441d6d867238c7aa311c",

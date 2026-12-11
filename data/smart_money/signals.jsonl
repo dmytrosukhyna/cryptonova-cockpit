@@ -77,3 +77,6 @@
 {"day":"2026-12-10","t":1796867042355,"key":"hl:UPUMP","src":"hl","chain":"hl","address":null,"symbol":"UPUMP","n":2,"wallets":["0xfe7c…b7ae","0xecb6…2b00"],"price":0.0024417,"liq":null,"fdv":null,"flags":0}
 {"day":"2026-12-11","t":1796948997508,"key":"hl:HYPE","src":"hl","chain":"hl","address":null,"symbol":"HYPE","n":3,"wallets":["0xfe7c…b7ae","0xecb6…2b00","NMTD -Thank you Jeff"],"price":59.708,"liq":null,"fdv":null,"flags":0}
 {"day":"2026-12-11","t":1796948997508,"key":"hl:UPUMP","src":"hl","chain":"hl","address":null,"symbol":"UPUMP","n":2,"wallets":["0xfe7c…b7ae","0xecb6…2b00"],"price":0.002369,"liq":null,"fdv":null,"flags":0}
+{"day":"2026-12-11","t":1796977936662,"key":"hl:UBTC","src":"hl","chain":"hl","address":null,"symbol":"UBTC","n":2,"wallets":["0xecb6…2b00","0x6859…7e1e"],"price":46683.0,"liq":null,"fdv":null,"flags":0}
+{"day":"2026-12-11","t":1796977936662,"key":"hl:UETH","src":"hl","chain":"hl","address":null,"symbol":"UETH","n":2,"wallets":["0xecb6…2b00","0x6859…7e1e"],"price":1445.9,"liq":null,"fdv":null,"flags":0}
+{"day":"2026-12-11","t":1796977936662,"key":"hl:UZEC","src":"hl","chain":"hl","address":null,"symbol":"UZEC","n":2,"wallets":["0xecb6…2b00","0x6859…7e1e"],"price":720.11,"liq":null,"fdv":null,"flags":0}

@@ -1,5 +1,5 @@
 {
- "asof": 1797100401028,
+ "asof": 1797101036092,
  "name": "Настроение опционов",
  "source": "deribit",
  "error": null,
@@ -7,8 +7,8 @@
  "dvol_pct_1y": 97,
  "dvol_hist_days": 365,
  "put_call_oi": 0.794,
- "puts_oi": 207124.4,
- "calls_oi": 261013.9,
+ "puts_oi": 207143.4,
+ "calls_oi": 261022.7,
  "label": "fear",
  "label_ru": "страх",
  "label_en": "fear",

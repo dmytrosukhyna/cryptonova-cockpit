@@ -1,5 +1,5 @@
 {
- "asof": 1797325517570,
+ "asof": 1797326015669,
  "name": "Настроение опционов",
  "source": "okx",
  "error": "fetch_deribit: HTTPError: HTTP Error 503: Service Unavailable",
@@ -7,8 +7,8 @@
  "dvol_pct_1y": null,
  "dvol_hist_days": 0,
  "put_call_oi": 0.958,
- "puts_oi": 3521177.0,
- "calls_oi": 3675851.0,
+ "puts_oi": 3522097.0,
+ "calls_oi": 3677159.0,
  "label": "fear",
  "label_ru": "страх",
  "label_en": "fear",

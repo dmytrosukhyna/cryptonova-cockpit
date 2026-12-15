@@ -1,9 +1,9 @@
 {
- "asof": 1797352011572,
+ "asof": 1797352651384,
  "name": "Настроение опционов",
  "source": "deribit",
  "error": null,
- "dvol": 70.59,
+ "dvol": 70.91,
  "dvol_pct_1y": 98,
  "dvol_hist_days": 365,
  "put_call_oi": 0.814,

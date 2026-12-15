@@ -16,3 +16,4 @@
 {"key":"hl:UZEC","symbol":"UZEC","h":30,"t0":1794382960547,"t":1796978529902,"price0":988.78,"price":719.0,"ret":-27.28,"late":false}
 {"key":"hl:UPUMP","symbol":"UPUMP","h":7,"t0":1796426143118,"t":1797034641182,"price0":0.0021296,"price":0.0023512,"ret":10.41,"late":false}
 {"key":"hl:USOL","symbol":"USOL","h":1,"t0":1797206698482,"t":1797295476426,"price0":57.485,"price":55.671,"ret":-3.16,"late":false}
+{"key":"hl:UBTC","symbol":"UBTC","h":30,"t0":1794735251827,"t":1797329052733,"price0":65387.0,"price":45036.0,"ret":-31.12,"late":false}

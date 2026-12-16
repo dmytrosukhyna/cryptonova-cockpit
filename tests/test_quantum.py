@@ -75,3 +75,19 @@ def test_protection_stories_are_good_breaks_are_threats():
     assert QT.classify("Offchain: Post-Quantum Cryptography for Arbitrum", "", b)["cls"] == "GOOD"
     assert QT.classify("Google claims quantum computer cracked RSA-2048", "", b)["cls"] == "THREAT"
     assert QT.classify("Квантовый компьютер угрожает биткоину", "", b)["cls"] == "THREAT"
+
+
+def test_seen_cap_keeps_recent_ids_no_duplicate_pairs():
+    """16.12: with > 500 seen ids the cap must drop the OLDEST ids — a recent THREAT must not reopen a pair every pass"""
+    from cnq.agents import quantum as QT
+    b = ["ZEC", "STRK", "ALGO"]
+    px = {"ZEC": 30.0, "STRK": 0.1, "ALGO": 0.2, "BTC": 44000.0}
+    st = {"seen": [f"old{i}" for i in range(600)]}
+    news = [{"id": "thr1", "t": NOW, "cls": "THREAT", "coins": [], "title": "quantum threat"}]
+    msgs = []
+    for k in range(20):
+        st = json.loads(json.dumps(st))
+        QT.step(st, NOW + k * 15 * 60_000, news, px, lambda c: [], msgs.append, b)
+    assert len(st["pairs"]) == 1
+    assert sum("УГРОЗА" in m for m in msgs) == 1
+    assert st["seen"][-1] == "thr1" and len(st["seen"]) == 500

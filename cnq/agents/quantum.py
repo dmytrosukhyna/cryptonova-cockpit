@@ -84,11 +84,13 @@ def step(st: dict, now: int, news: list, px: dict, candles, inbox, bask: list) -
     st.setdefault("pairs", [])
     st.setdefault("closed", [])
     out = {"opened": [], "closed": []}
-    seen = set(st["seen"])
+    order = list(st["seen"])                                    # 16.12: keep arrival order — the old `list(set)[-500:]` dropped RANDOM ids once
+    seen = set(order)                                           # past 500 (from 11.12), so a 72 h-old THREAT reopened a pair every 15 min
     for n in news:
         if n["id"] in seen or now - int(n["t"]) > 72 * H:
             continue
         seen.add(n["id"])
+        order.append(n["id"])
         if n["cls"] == "GOOD":
             for c in [c for c in n["coins"] if c in bask]:
                 st.setdefault("watch", []).append({"coin": c, "t": int(n["t"]), "id": n["id"]})
@@ -97,7 +99,7 @@ def step(st: dict, now: int, news: list, px: dict, candles, inbox, bask: list) -
             st["pairs"].append(p)
             out["opened"].append(p)
             inbox(f"Квант-стол (бумага): УГРОЗА → пара лонг корзина ({', '.join(bask)}) / шорт BTC {px['BTC']:g} на 3 дня. Только бумага.")
-    st["seen"] = list(seen)[-500:]
+    st["seen"] = order[-500:]
     for w in list(st.get("watch") or []):                       # GOOD → the 4h breakout long
         if now - w["t"] > 72 * H:
             st["watch"].remove(w)

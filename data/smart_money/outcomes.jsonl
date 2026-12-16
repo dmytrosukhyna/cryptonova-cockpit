@@ -17,3 +17,4 @@
 {"key":"hl:UPUMP","symbol":"UPUMP","h":7,"t0":1796426143118,"t":1797034641182,"price0":0.0021296,"price":0.0023512,"ret":10.41,"late":false}
 {"key":"hl:USOL","symbol":"USOL","h":1,"t0":1797206698482,"t":1797295476426,"price0":57.485,"price":55.671,"ret":-3.16,"late":false}
 {"key":"hl:UBTC","symbol":"UBTC","h":30,"t0":1794735251827,"t":1797329570758,"price0":65387.0,"price":45023.0,"ret":-31.14,"late":false}
+{"key":"hl:HYPE","symbol":"HYPE","h":30,"t0":1794832367756,"t":1797427565550,"price0":65.429,"price":62.272,"ret":-4.83,"late":false}

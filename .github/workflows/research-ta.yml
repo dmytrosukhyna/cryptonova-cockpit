@@ -6,7 +6,7 @@ on:
     - cron: "47 2 * * *"          # 04:47 Kyiv — outside every posting slot
   workflow_dispatch:
     inputs:
-      data_run: { description: "research-dca-lab run id holding the lab-data artifact", required: true, default: "46863333226" }
+      data_run: { description: "optional research-dca-lab run id holding a lab-data artifact (empty = newest research-loop-data)", required: false, default: "" }
       commit: { description: "commit the catalog / web results", required: false, default: "true" }
 permissions:
   contents: write
@@ -21,8 +21,16 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install -q numpy pandas
-      - uses: actions/download-artifact@v4
-        with: { name: lab-data, run-id: "${{ inputs.data_run || '46863333226' }}", github-token: "${{ github.token }}" }
+      - name: the newest lab data (16.12 — the hard-coded lab-data run had expired; an explicit data_run wins, else research-loop-data)
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          if [ -n "${{ inputs.data_run }}" ]; then gh run download "${{ inputs.data_run }}" -n lab-data -D . || true; fi
+          if [ ! -f lab.npz ]; then
+            rid=$(gh run list -w research-loop-data.yml --status success -L 1 --json databaseId -q '.[0].databaseId')
+            [ -n "$rid" ] && gh run download "$rid" -n loop-lab-data -D . || true
+          fi
+          test -f lab.npz || { echo "::error title=lab data::no lab.npz (lab-data / loop-lab-data)"; exit 1; }
+          python -c "import numpy as n,time;T=n.load('lab.npz')['T'];a=(time.time()*1000-int(T[-1]))/864e5;print(f'::notice title=lab data::ends {a:.1f} days ago')"
       - run: python -W ignore scripts/research/ta_lab.py lab.npz ta.json
       - uses: actions/upload-artifact@v4
         if: always()

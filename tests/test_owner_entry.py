@@ -51,7 +51,7 @@ def test_copies_stay_paused_for_the_real_sleeve():
     oe = ov["owner_entries_1203"]
     assert oe["now"]["stops"] == {"BTC": 50700, "ETH": 1475, "SOL": 62.2} and oe["lev_max"] == 3 and oe["risk_pct"] == 0.005
     d_ = ov["dca_real_1202"]                    # 06.12 10:40 (owner «Да»): new DCA entries again, $100, 2 bots, long only, corridor 40 700
-    assert d_["no_new_buys"] is False and d_["long_only"] is True and d_["working_usd"] == 100 and d_["range_floor"] == 40700 and "10:40" in d_["reason_1206"]
+    assert d_["no_new_buys"] is False and d_["long_only"] is False and d_["pause_longs"] is True and d_["working_usd"] == 100 and d_["range_floor"] == 40700 and "10:40" in d_["reason_1206"]
     a = O.active(ov, 1_796_320_000_000, real=True)
     assert O.blocked(a, "ETH", "LONG", 1_796_320_000_000)
 
@@ -384,7 +384,7 @@ def test_cn_system_1204_armed_with_the_owner_yes_and_its_limits():
     m = json.load(open("config/owner_overrides.json", encoding="utf-8"))["cn_system_1204"]
     assert m["armed"] is True and m["approved"] == "owner 04.12 08:46 «Да»" and "18:57" in m["disarmed_ru"]    # 04.12: demo only
     assert "Включай уровни" in m["armed_ru"] and "0.5%" in m["armed_ru"]                                       # 08.12: levels only
-    assert [s for s, x in m["sleeves"].items() if x["armed"]] == ["levels"]
+    assert [s for s, x in m["sleeves"].items() if x["armed"]] == [] and "16.12" in m["sleeves"]["levels"]["paused_1216_ru"]   # 16.12: levels off (owner)
     assert m["sleeves"]["own"]["armed"] is False and m["sleeves"]["whales"]["armed"] is False and "−0,19R" in m["sleeves"]["levels"]["disarmed_ru"]
     assert m["global"]["max_total_risk_pct"] == 3 and m["global"]["weekly_loss_cap_usd"] == -300
     assert m["sleeves"]["levels"]["risk_pct_of_equity"] == 0.5 and m["sleeves"]["levels"]["kill_usd"] == -100 and m["sleeves"]["levels"]["max_open"] == 2 and m["sleeves"]["whales"]["max_open"] == 3 and m["sleeves"]["own"]["kill_usd"] == -100

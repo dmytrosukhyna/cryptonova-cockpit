@@ -1,0 +1,31 @@
+name: research-dca-session392
+# 16.12 backlog 392: DCA bots by session × BTC 4h state at the signal (scripts/research/dca_session392.py, pre-registered). Research only.
+on:
+  push:
+    branches: ["research/*-dca392"]
+    paths: ["scripts/research/dca_session392.py", ".github/workflows/research-dca-session392.yml"]
+  workflow_dispatch:
+    inputs:
+      data_run: { description: "research-loop-data run id (empty = newest)", required: false, default: "" }
+permissions:
+  contents: read
+  actions: read
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q numpy pandas
+      - name: lab data (newest research-loop-data)
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          rid="${{ inputs.data_run }}"
+          [ -n "$rid" ] || rid=$(gh run list -R "${{ github.repository }}" -w research-loop-data.yml --status success -L 1 --json databaseId -q '.[0].databaseId')
+          gh run download "$rid" -R "${{ github.repository }}" -n loop-lab-data -D .
+          test -f lab.npz
+      - run: python -W ignore scripts/research/dca_session392.py lab.npz session392.json
+      - uses: actions/upload-artifact@v4
+        with: { name: session392, path: session392.json }

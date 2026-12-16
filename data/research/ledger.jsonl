@@ -1114,3 +1114,6 @@
 {"id": "hl20261214_0x9c68cd05", "verdict": "не прошла"}
 {"id": "hl20261214_0xa582c011", "verdict": "дубль", "dup_of": "hl20261207_0xa582c011"}
 {"id": "hl20261214_0xbe3f79ae", "verdict": "дубль", "dup_of": "hl20261207_0xbe3f79ae"}
+{"id": "pm20261216_ETH_1997133_2", "source": "postmortem", "family": "volume", "template": "volume_spike", "params": {"coin": "ETH", "mult": 4, "dir": "down", "side": "шорт"}, "title": "15м объём ETH ≥ 4× медианы 96 свечей и свеча вниз 2% — сделка шорт, стоп за свечой ± 0,2 ATR, выход A, ≤ 24ч", "date": "2026-12-16", "verdict": "не проверено", "miss": {"coin": "ETH", "t0": 1797419700000, "pct": -4.04, "hours": 4.25, "first": "новости: velocity, сила 4, bear: BTC down btc60 -2.21 в 11:18", "did": ["long ETH-USDT-SWAP -0.02 $"]}}
+{"id": "pm20261216_ETH_1997133_2", "tested": 1797435223709, "n": 46, "avg_r": -0.065, "t": -0.35, "sd": 1.26, "windows": {"2y": {"n": 46, "avg_r": -0.065, "t": -0.35, "pf": 0.89, "sd": 1.26}, "12m": {"n": 20, "avg_r": 0.007, "t": 0.02, "pf": 1.01, "sd": 1.306}, "holdout": {"n": 9, "avg_r": -0.221, "t": -0.67, "pf": 0.57, "sd": 0.986}}, "data_end": 1797378300000}
+{"id": "pm20261216_ETH_1997133_2", "verdict": "не прошла"}

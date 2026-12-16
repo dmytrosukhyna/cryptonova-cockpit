@@ -1,46 +1,49 @@
 {
- "asof": 1797449281491,
- "updated": "2026-12-16T19:28Z",
+ "asof": 1797463977714,
+ "updated": "2026-12-16T23:32Z",
  "horizon": "24h / 72h",
- "summary_ru": "BTC ~$43.6k: днём прокол до $42.5k (новый минимум волны), затем отскок +2.7% — но это выкуп шортов (ликвидировано $0.94 млн шортов против $7 тыс. лонгов), а не спрос спота: премия Coinbase −0.15%, ETF −$778 млн за 5 дней. Акции США растут (Nasdaq +3%), крипта отстаёт — продают именно её на квантовых заголовках. Толпа снова покупает падение: L/S счетов 3.09 (сутки назад 2.43), 77% в лонге, 87-й процентиль за месяц, а крупные сокращают лонги. На сутки — вниз, но слабее (52, было 55): паника в опционах спадает (перекос путов 27.6→21, DVOL 80→78), страх 6. На 3 дня — вниз (54): Банк Японии 18.12 и крепкий доллар (DXY 106.6). Сломать картину: 4ч-закрытие выше $44 600 — сутки нейтрально; ниже $42 400 — вниз сильнее, опора $40 800.",
+ "summary_ru": "BTC ~$43.9k: отскок с $42.5k продолжился до $44.2k (+3.6% от дна) вместе с акциями США (Nasdaq +1.5%, полупроводники +6%), но рубеж $44 600 не взят, и это пока закрытие позиций, а не возврат покупателя: OI BTC −1% за 4 ч, на ETH выкупили $1.2 млн шортов, премия Coinbase −0.13%, ETF −$778 млн за 5 дней. Толпа по-прежнему в лонгах (75%, L/S 2.84 против 2.41 сутки назад), опционы дорожают в защиту (перекос путов 21→23). На сутки — вниз, но почти монетка (51): страх 6 и стакан с перевесом покупателей держат отскок. На 3 дня — вниз 53: доллар у максимума 21 месяца (DXY 106.6), Банк Японии 18.12 почти наверняка повысит ставку. Сломать картину: 4ч-закрытие выше $44 600 — сутки нейтрально, выше $45 250 — сутки лонг; ниже $43 400 — вниз 54, ниже $42 400 — вниз 57, опора $40 800.",
  "assets": [
   {
    "asset": "BTC",
-   "price": 43600,
+   "price": 43950,
    "direction": "шорт",
    "direction_72h": "шорт",
-   "confidence": 52,
-   "confidence_72h": 54,
+   "confidence": 51,
+   "confidence_72h": 53,
    "horizon": "24h",
-   "text_ru": "BTC ~$43.6k: отскок от $42.5k на выкупе шортов, спот не покупает, толпа снова в лонгах — сутки вниз (52); оттоки ETF, сильный доллар и Банк Японии 18.12 — 3 дня вниз (54)."
+   "text_ru": "BTC ~$43.9k: отскок до $44.2k вместе с акциями, но под $44.6k и без спроса спота, толпа в лонгах — сутки вниз (51, почти монетка); доллар и Банк Японии 18.12 — 3 дня вниз (53)."
   }
  ],
  "features": {
   "fng": 6,
-  "btc_dom": 52.99,
-  "funding_btc_okx": 9.43e-05,
-  "oi_btc_chg24_pct": 4.02,
-  "oi_btc_chg4_pct": 2.05,
-  "taker_buy_share_4h_btc": 0.5257,
-  "put_call_oi_deribit": 0.814,
-  "put_call_vol24_deribit": 1.21,
-  "ls_ratio_btc": 3.09,
-  "book_imb_2pct_btc": 0.0433,
-  "dvol_btc": 77.82,
-  "skew_10pct_btc": 21.05,
-  "dvol_eth": 79.42,
-  "skew_10pct_eth": 18.88,
-  "funding_eth_okx": 4.905e-05,
-  "funding_sol_okx": 3.088e-05,
-  "ls_ratio_eth": 3.67,
-  "ls_ratio_sol": 3.51,
-  "liq_4h_btc_long_usd": 563218,
-  "liq_4h_btc_short_usd": 0,
-  "coinbase_premium_pct": -0.121,
-  "note_derivs": "OKX/Deribit/Hyperliquid, снимок 15:27 UTC; Binance 451 и Bybit 403 с раннеров GitHub",
+  "btc_dom": 53.17,
+  "funding_btc_okx": 7.93e-05,
+  "oi_btc_chg24_pct": 4.43,
+  "oi_btc_chg4_pct": -1.01,
+  "taker_buy_share_4h_btc": 0.5045,
+  "put_call_oi_deribit": 0.809,
+  "put_call_vol24_deribit": 1.099,
+  "ls_ratio_btc": 2.84,
+  "book_imb_1pct_btc": 0.0926,
+  "book_imb_2pct_btc": 0.0514,
+  "dvol_btc": 74.23,
+  "skew_10pct_btc": 23.26,
+  "dvol_eth": 79.28,
+  "skew_10pct_eth": 19.88,
+  "funding_eth_okx": 1.579e-05,
+  "funding_sol_okx": 9.48e-06,
+  "ls_ratio_eth": 4.06,
+  "ls_ratio_sol": 3.88,
+  "liq_4h_btc_long_usd": 327684,
+  "liq_4h_btc_short_usd": 145318,
+  "liq_4h_eth_short_usd": 1168644,
+  "coinbase_premium_pct": -0.131,
+  "note_derivs": "OKX/Deribit/Hyperliquid, снимок 23:28 UTC; Binance 451 и Bybit 403 с раннеров GitHub",
   "etf_btc_5d_musd": -777.8,
-  "us_yields": "US10Y 4.86%, US2Y 4.67%, DXY 106.36",
-  "price_age_ru": "web/candles.json asof 15:25 UTC, возраст ~3 мин при записи"
+  "us_yields": "US10Y 4.90%, US2Y 4.71%, DXY 106.59",
+  "stocks": "S&P 500 +1.17%, Nasdaq +1.48%, VIX 23.8 (16.12)",
+  "price_age_ru": "web/candles.json asof 23:29 UTC, возраст ~3 мин при записи"
  },
  "score": {
   "resolved_24h": 112,
@@ -58,51 +61,50 @@
  },
  "news": [
   {
-   "t": "KuCoin: BTC ниже $43 000 на крайнем страхе и оттоках из ETF",
-   "u": "https://www.kucoin.com/news/flash/bitcoin-falls-below-43-000-amid-extreme-fear-and-etf-withdrawals"
+   "t": "Bitcoin.com: BTC −5% к $42.5k, ликвидировано $485 млн, из них $380 млн лонгов (16.12)",
+   "u": "https://news.bitcoin.com/market-updates/bitcoin-price-slides-toward-42k-485-million-crypto-bets-wiped-out"
   },
   {
-   "t": "Globaleye24: падение ниже $43k — на заявлении о более быстрой атаке на эллиптическую криптографию",
-   "u": "https://globaleye24.com/news/bitcoin-falls-below-43-000-on-claimed-faster-attack-on-elliptic-curve-5693"
+   "t": "CEO Economy: S&P 500 +1.17%, полупроводники +6% — ралли акций к закрытию 16.12, 10-летние 4.90%",
+   "u": "https://ceoeconomy.com/article/nyse-market-close-2026-12-16"
   },
   {
-   "t": "KuCoin: потери BTC с начала 2026 превысили 51%",
-   "u": "https://www.kucoin.com/news/flash/bitcoin-falls-below-43-000-as-2026-losses-exceed-51"
+   "t": "Investrade: доллар у максимума 21 месяца (DXY 106.35) после повышения ставки ФРС",
+   "u": "https://investrade.com/market-review-december-16-2026/"
   },
   {
-   "t": "CoinCentral: BTC ниже $43k, ETH у $1 300",
-   "u": "https://coincentral.com/bitcoin-btc-price-falls-below-43k-as-ethereum-approaches-1300/"
+   "t": "InvestingLive: все 70 экономистов ждут повышения ставки Банком Японии в декабре",
+   "u": "https://investinglive.com/central-banks/all-70-economists-expect-a-boj-hike-this-month-but-dovish-board-picks-could-slow-2027"
   },
   {
-   "t": "Yahoo Finance: биткоин продолжает сползать — рынок в крайнем страхе",
-   "u": "https://finance.yahoo.com/markets/crypto/articles/bitcoin-keeps-sliding-extreme-fear-161809331.html"
+   "t": "Decrypt: биткоин сползает — рынок в крайнем страхе",
+   "u": "https://decrypt.co/385229/bitcoin-price-sliding-extreme-fear-crypto-market"
   }
  ],
  "events_48h": [
   {
    "t": "2026-12-17",
-   "ru": "ЕЦБ, решение по ставке 13:15 UTC (~18 ч) — на биткоин на истории не влияет"
+   "ru": "ЕЦБ, решение по ставке 13:15 UTC (~14 ч) — на биткоин на истории не влияет"
   },
   {
    "t": "2026-12-18",
-   "ru": "Банк Японии ~03:00 UTC (~32 ч): после 4 из 5 повышений 2024–2026 BTC 3 дня был слабее в среднем на 2%"
+   "ru": "Банк Японии ~03:00 UTC (~28 ч): повышение до 1.5% ждут все; после 4 из 5 повышений 2024–2026 BTC 3 дня был слабее в среднем на 2%"
   },
   {
    "t": "2026-12-23",
-   "ru": "PCE и ВВП США 13:30 UTC (через ~7 дней)"
+   "ru": "PCE и ВВП США 13:30 UTC (через ~6.5 дней)"
   }
  ],
  "levels": {
   "support": [
-   43000,
+   43400,
    42466,
-   40790
+   40830
   ],
   "resistance": [
-   44000,
    44600,
    45250,
-   46200
+   46150
   ]
  },
  "history_check_post_flush": {
@@ -117,7 +119,7 @@
   "passed": 0,
   "note_ru": "Пробой последнего понижающегося максимума после просадки −15% за неделю на истории 2 лет роста не обещал: 11 случаев, за 72 ч −1.3%, в 64% — ложный пробой за сутки; ETH (38 случаев) −1.4%."
  },
- "crowd_ru": "Толпа BTC: 77% счетов в лонге (+5.8 п.п. за сутки), крупные — 67% позиций в лонге; 87-й процентиль за 30 дней; расхождение: толпа набирает лонги, крупные сокращают. Информация, не сигнал.",
+ "crowd_ru": "Толпа BTC: 75% счетов в лонге (+4.2 п.п. за сутки), крупные — 66% позиций в лонге; 74-й процентиль за 30 дней. Информация, не сигнал.",
  "triggers": {
   "neutral": "закрытие 4ч выше 44 600 → 24 ч нейтрально 50",
   "long_53": "закрытие 4ч выше 45 250 → 24 ч лонг 52, 72 ч нейтрально 50",

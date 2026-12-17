@@ -1,6 +1,9 @@
 name: research-fear-short395
 # 17.12 backlog 395: short BTC after a new 7-day low at extreme fear (scripts/research/fear_short395.py, pre-registered). Research only.
 on:
+  push:
+    branches: ["research/*-fear395"]
+    paths: ["scripts/research/fear_short395.py", ".github/workflows/research-fear-short395.yml"]
   workflow_dispatch:
 permissions:
   contents: read

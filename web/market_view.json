@@ -1,49 +1,49 @@
 {
-  "asof": 1797478137241,
-  "updated": "2026-12-17T03:29Z",
+  "asof": 1797492679902,
+  "updated": "2026-12-17T07:33Z",
   "horizon": "24h / 72h",
-  "summary_ru": "BTC ~$44.9k: отскок от $42.5k прошёл рубеж $44 600 (пик $45 369, +6.8% от дна) — и на этот раз не только выкупом шортов: тейкеры 54% покупок, OI ровный, толпа чуть вышла из лонгов (L/S 2.64 против 2.84). Но на $45.4k рост упёрся в стенку продавцов (стакан ±2% −16%), а США так и не покупают: ETF BTC −$939 млн за 5 дней, премия Coinbase −0.13%. На сутки — нейтрально (50), склон вниз снят по правилу прошлого запуска. На 3 дня — вниз 52: режим спада, перекос путов 23→24, Банк Японии 18.12 ~03:00 UTC почти наверняка повысит ставку. Сломать картину: 4ч-закрытие выше $45 400 — сутки лонг 53; под $44 300 — сутки шорт 52; под $42 400 — вниз 57, опора $40 800.",
+  "summary_ru": "BTC ~$45.1k (свечи 07:21 UTC; OKX 07:28 — $45 262): четыре часа в узком коридоре $44.9–45.26k над рубежом $44 600, но $45 400 так и не взят. Хорошая новость — толпа не верит отскоку и выходит из лонгов (L/S счетов OKX 2.40 против 2.69 сутки назад), шорты выкупаются ($0.38 млн BTC, $0.60 млн ETH), паника в опционах спадает (перекос путов 24→21.6, DVOL 72→68). Плохая — спот США продолжает продавать: ETF BTC −$282 млн за 16.12 и −$1.06 млрд за 5 дней, премия Coinbase −0.13%, USDT за сутки −$0.93 млрд, над ценой стенка продавцов (стакан ±2% −20%). На сутки — нейтрально (50). На 3 дня — вниз 51 (было 52): режим спада, Банк Японии 18.12 ~03:00 UTC и новая квантовая тема. Сломать: 4ч-закрытие выше $45 400 — сутки лонг 53; под $44 300 — шорт 52; под $42 400 — вниз 57.",
   "assets": [
     {
       "asset": "BTC",
-      "price": 44903,
+      "price": 45108,
       "direction": "нейтрально",
       "direction_72h": "шорт",
       "confidence": 50,
-      "confidence_72h": 52,
+      "confidence_72h": 51,
       "horizon": "24h",
-      "text_ru": "BTC ~$44.9k: рубеж $44.6k пробит покупками, но $45.4k отбили, спот США продаёт — сутки нейтрально (50); режим спада и Банк Японии 18.12 — 3 дня вниз (52)."
+      "text_ru": "BTC ~$45.1k: стоит под $45.4k, толпа выходит из лонгов, но спот США продаёт — сутки нейтрально (50); режим спада и Банк Японии 18.12 — 3 дня вниз (51)."
     }
   ],
   "features": {
     "fng": 8,
-    "btc_dom": 53.39,
-    "funding_btc_okx": 5.79e-05,
-    "oi_btc_chg24_pct": 2.26,
-    "oi_btc_chg4_pct": -0.2,
-    "taker_buy_share_4h_btc": 0.5382,
-    "put_call_oi_deribit": 0.813,
-    "put_call_vol24_deribit": 1.11,
-    "ls_ratio_btc": 2.64,
-    "book_imb_1pct_btc": 0.0877,
-    "book_imb_2pct_btc": -0.1621,
-    "dvol_btc": 71.64,
-    "skew_10pct_btc": 24.08,
-    "dvol_eth": 76.92,
-    "skew_10pct_eth": 17.13,
-    "funding_eth_okx": -8.84e-06,
-    "funding_sol_okx": 6.05e-05,
-    "ls_ratio_eth": 3.15,
-    "ls_ratio_sol": 3.8,
-    "liq_4h_btc_long_usd": 714686,
-    "liq_4h_btc_short_usd": 40786,
-    "liq_4h_eth_short_usd": 602870,
-    "coinbase_premium_pct": -0.132,
-    "note_derivs": "OKX/Deribit/Hyperliquid, снимок 03:26 UTC; Binance 451 и Bybit 403 с раннеров GitHub",
-    "etf_btc_5d_musd": -938.6,
-    "us_yields": "US10Y 4.90%, US2Y 4.71%, DXY 106.50",
-    "stocks": "S&P фьюч. +1.46%, Nasdaq фьюч. +2.0%, Nikkei +2.6%, VIX 23.8",
-    "price_age_ru": "web/candles.json asof 03:22 UTC, возраст ~10 мин при записи"
+    "btc_dom": 53.37,
+    "funding_btc_okx": 6.15e-05,
+    "oi_btc_chg24_pct": 1.8,
+    "oi_btc_chg4_pct": 0.44,
+    "taker_buy_share_4h_btc": 0.4964,
+    "put_call_oi_deribit": 0.81,
+    "put_call_vol24_deribit": 1.016,
+    "ls_ratio_btc": 2.4,
+    "book_imb_1pct_btc": -0.1584,
+    "book_imb_2pct_btc": -0.1992,
+    "dvol_btc": 67.96,
+    "skew_10pct_btc": 21.57,
+    "dvol_eth": 73.43,
+    "skew_10pct_eth": 19.04,
+    "funding_eth_okx": 2.36e-05,
+    "funding_sol_okx": 0.0001,
+    "ls_ratio_eth": 2.62,
+    "ls_ratio_sol": 3.75,
+    "liq_4h_btc_long_usd": 77,
+    "liq_4h_btc_short_usd": 377622,
+    "liq_4h_eth_short_usd": 604041,
+    "coinbase_premium_pct": -0.133,
+    "note_derivs": "OKX/Deribit/Hyperliquid, снимок 07:28 UTC; Binance 451 и Bybit 403 с раннеров GitHub",
+    "etf_btc_5d_musd": -1059.4,
+    "us_yields": "US10Y 4.90% (+5.6 бп), US2Y 4.71%, DXY 106.51 (−0.1%)",
+    "stocks": "S&P фьюч. +1.52%, Nasdaq фьюч. +2.24%, Nikkei +3.0%, VIX 23.8 (−6.4%)",
+    "price_age_ru": "web/candles.json asof 07:21 UTC, возраст ~12 мин"
   },
   "score": {
     "resolved_24h": 112,
@@ -61,42 +61,43 @@
   },
   "news": [
     {
-      "t": "Bloomingbit: BTC вернулся выше $45k, оттоки с бирж дают надежду на ослабление продаж",
-      "u": "https://en.bloomingbit.io/feed/news/126777"
+      "t": "Cointelegraph: Джастин Дрейк (EF) призвал пользователей Tornado Cash выйти «в ближайшие дни»; команда EF нашла «более разрушительную» атаку на эллиптические кривые, детали не раскрыты",
+      "u": "https://cointelegraph.com/news/justin-drake-urges-tornado-cash-users-to-exit-over-the-coming-days"
     },
     {
-      "t": "Proactive Investors: отскок к $45k при оттоках ETF около $1 млрд",
-      "u": "https://www.proactiveinvestors.com/companies/news/1103719/on-the-chain-bitcoin-rebounds-towards-us-45-000-as-etf-outflows-approach-us-1-billion-1103719.html"
+      "t": "CoinDesk: Zcash включил постквантовую защиту публичных кошельков (NU8)",
+      "u": "https://www.coindesk.com/tech/2026/12/17/major-privacy-coin-debuts-quantum-defenses-on-its-mainnet-with-a-catch"
     },
     {
-      "t": "Cointelegraph: SEC — часть DeFi-кредитования не требует регистрации",
-      "u": "https://cointelegraph.com/news/sec-staff-says-certain-defi-lending-activities-dont-require-registration"
+      "t": "The Block: доля BTC, уязвимая к квантовым атакам, сократилась на 919 тыс. BTC (CryptoQuant)",
+      "u": "https://www.theblock.co/newsletters/the-daily/2026-12-16-btc-holders-reducing-quantum-exposure-ai-research-impractical-break-bitcoin-cryptography-"
     },
     {
-      "t": "Cointelegraph: Robinhood подал на национальную банковскую лицензию США",
-      "u": "https://cointelegraph.com/news/robinhood-joins-crypto-firms-seeking-us-national-bank-charters"
+      "t": "The Block: Небраска подала в суд на Crypto.com и Underdog из-за спортивных контрактов",
+      "u": "https://www.theblock.co/news/regulation/2026-12-17-nebraska-sues-crypto-com-underdog-prediction-markets-455872"
     },
     {
-      "t": "The Block: Solana ждёт постквантовую защиту к I кв. 2027",
-      "u": "https://x.com/TheBlockCo/status/2133385135156580548"
+      "t": "S&P 500 +1.17% 16.12, Nasdaq +1.5% на сделке Micron–Apple",
+      "u": "https://ceoeconomy.com/article/nyse-market-close-2026-12-16"
     }
   ],
   "events_48h": [
     {
       "t": "2026-12-17",
-      "ru": "ЕЦБ, решение по ставке 13:15 UTC (~10 ч) — на биткоин на истории не влияет"
+      "ru": "ЕЦБ, решение по ставке 13:15 UTC (~6 ч) — на биткоин на истории не влияет"
     },
     {
       "t": "2026-12-18",
-      "ru": "Банк Японии ~03:00 UTC (~24 ч): повышение до 1.5% ждут все; после 4 из 5 повышений 2024–2026 BTC 3 дня был слабее в среднем на 2%"
+      "ru": "Банк Японии ~03:00 UTC (~20 ч): повышение до 1.5% ждут все; после 4 из 5 повышений 2024–2026 BTC 3 дня был слабее в среднем на 2%"
     },
     {
       "t": "2026-12-23",
-      "ru": "PCE и ВВП США 13:30 UTC (через ~6.5 дней)"
+      "ru": "PCE и ВВП США 13:30 UTC (через ~6 дней)"
     }
   ],
   "levels": {
     "support": [
+      44600,
       44300,
       43650,
       42466,
@@ -120,7 +121,7 @@
     "passed": 0,
     "note_ru": "Пробой последнего понижающегося максимума после просадки −15% за неделю на истории 2 лет роста не обещал: 11 случаев, за 72 ч −1.3%, в 64% — ложный пробой за сутки; ETH (38 случаев) −1.4%."
   },
-  "crowd_ru": "Толпа BTC: 74% счетов в лонге (+1.4 п.п. за сутки), крупные — 66% позиций в лонге; 63-й процентиль за 30 дней. Информация, не сигнал.",
+  "crowd_ru": "Толпа BTC: 73% счетов в лонге (-0.1 п.п. за сутки), крупные — 68% позиций в лонге; 51-й процентиль за 30 дней. Информация, не сигнал.",
   "triggers": {
     "long_53": "закрытие 4ч выше 45 400 → 24 ч лонг 53, цель 45 850–46 150",
     "short_52": "закрытие 4ч ниже 44 300 → 24 ч шорт 52",
@@ -144,5 +145,11 @@
     "rules_tested": 4,
     "passed": 0,
     "note_ru": "Закрытие выше максимума суток в нисходящем рынке на истории 2 лет роста не обещало: 116 случаев BTC, за 72 ч −0.85% (база спада −0.49%), в 80% — ложный пробой за сутки; ETH (122) −1.03%. p·4 = 0.053 — не прошло."
+  },
+  "history_check_crowd_unload": {
+    "date": "2026-12-17",
+    "rules_tested": 4,
+    "passed": null,
+    "note_ru": "Проверка «толпа выходит из лонгов на росте» запущена (workflow research-crowd-unload); итог — в docs/research/crowd_unload_rally_2026-12-17.md."
   }
 }

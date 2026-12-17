@@ -349,6 +349,99 @@ def zcrit(m):
     return round(NormalDist().inv_cdf(1 - 0.025 / max(1, m)), 2)
 
 
+# ── overfitting checks (backlog 372 + 391, 17.12): CSCV / PBO, the deflated Sharpe ratio, the parameter plateau ─────────
+WEEK = 7 * DAY
+
+
+def weekly_matrix(trades, t0, t1, min_n=20):
+    """(method, variant, tf, exit) → trades  ⇒  keys, M[variants × weeks] of the summed R per week (0 = no trade that week)"""
+    nw = max(1, int((t1 - t0) // WEEK) + 1)
+    keys, rows = [], []
+    for k, L in trades.items():
+        if len(L) < min_n:
+            continue
+        w = np.zeros(nw)
+        for x in L:
+            j = int((x[0] - t0) // WEEK)
+            if 0 <= j < nw:
+                w[j] += x[1]
+        keys.append(k)
+        rows.append(w)
+    return keys, (np.array(rows) if rows else np.zeros((0, nw)))
+
+
+def _sharpe(M):
+    sd = M.std(axis=-1, ddof=1)
+    return np.where(sd > 0, M.mean(axis=-1) / np.where(sd > 0, sd, 1), 0.0)
+
+
+def pbo_cscv(M, S=16, max_combos=12870, seed=7):
+    """Bailey, Borwein, López de Prado, Zhu (2015): split the weeks into S blocks; for every half/half split pick the best in-sample
+    Sharpe and read its out-of-sample rank; PBO = share of splits where it lands in the bottom half (logit ≤ 0)."""
+    from itertools import combinations
+    N, T = M.shape
+    if N < 2 or T < 2 * S:
+        return {"pbo": None, "n_var": int(N), "weeks": int(T)}
+    blocks = np.array_split(np.arange(T), S)
+    combos = list(combinations(range(S), S // 2))
+    if len(combos) > max_combos:
+        combos = random.Random(seed).sample(combos, max_combos)
+    lam, deg = [], []
+    for cmb in combos:
+        ins = np.concatenate([blocks[i] for i in cmb])
+        oos = np.concatenate([blocks[i] for i in range(S) if i not in cmb])
+        si, so = _sharpe(M[:, ins]), _sharpe(M[:, oos])
+        b = int(np.argmax(si))
+        w = (np.sum(so < so[b]) + 0.5 * (np.sum(so == so[b]) - 1) + 1) / (N + 1)
+        lam.append(math.log(w / (1 - w)))
+        deg.append(so[b])
+    lam = np.array(lam)
+    return {"pbo": round(float((lam <= 0).mean()), 3), "n_var": int(N), "weeks": int(T), "splits": len(combos),
+            "oos_sharpe_of_best_median": round(float(np.median(deg)), 3), "oos_sharpe_of_best_neg": round(float((np.array(deg) <= 0).mean()), 3)}
+
+
+def dsr(x, sr_all):
+    """Bailey & López de Prado (2014): P(true Sharpe > the best-of-N luck bar) for the weekly series x, N = len(sr_all) trials"""
+    from statistics import NormalDist
+    nd = NormalDist()
+    x = np.asarray(x, float)
+    T, N = len(x), len(sr_all)
+    if T < 10 or N < 2 or x.std(ddof=1) == 0:
+        return None
+    sr = x.mean() / x.std(ddof=1)
+    z = (x - x.mean()) / x.std(ddof=0)
+    sk, ku = float((z ** 3).mean()), float((z ** 4).mean())
+    g = 0.5772156649
+    v = float(np.var(sr_all, ddof=1))
+    sr0 = math.sqrt(max(v, 0.0)) * ((1 - g) * nd.inv_cdf(1 - 1 / N) + g * nd.inv_cdf(1 - 1 / (N * math.e)))
+    den = 1 - sk * sr + (ku - 1) / 4 * sr * sr
+    if den <= 0:
+        return None
+    return {"sr_w": round(float(sr), 3), "sr0_w": round(sr0, 3), "dsr": round(nd.cdf((sr - sr0) * math.sqrt(T - 1) / math.sqrt(den)), 3),
+            "psr0": round(nd.cdf(sr * math.sqrt(T - 1) / math.sqrt(den)), 3)}
+
+
+def overfit(trades, t0, t1):
+    """the whole batch and each method: PBO, DSR of the best cells, the plateau (cells of the method within 90 % of its best Sharpe)"""
+    keys, M = weekly_matrix(trades, t0, t1)
+    if not len(keys):
+        return {}
+    sr = _sharpe(M)
+    order = np.argsort(-sr)
+    out = {"all": pbo_cscv(M), "weeks": int(M.shape[1]), "n_var": len(keys),
+           "top": [{"key": "|".join(keys[i]), **(dsr(M[i], sr) or {})} for i in order[:8]], "methods": {}}
+    for mid in sorted({k[0] for k in keys}):
+        ix = [i for i, k in enumerate(keys) if k[0] == mid]
+        b = max(ix, key=lambda i: sr[i])
+        near = [i for i in ix if sr[b] > 0 and sr[i] >= 0.9 * sr[b]]
+        out["methods"][mid] = {"n_var": len(ix), "best": "|".join(keys[b][1:]), "sr_w": round(float(sr[b]), 3),
+                               "plateau": len(near), "median_sr_w": round(float(np.median(sr[ix])), 3),
+                               "pbo": pbo_cscv(M[ix]).get("pbo") if len(ix) >= 4 else None,
+                               "dsr_in_method": (dsr(M[b], sr[ix]) or {}).get("dsr") if len(ix) >= 2 else None,
+                               "dsr_in_batch": (dsr(M[b], sr) or {}).get("dsr")}
+    return out
+
+
 # ── the wild batch (pre-registered, seeded) ────────────────────────────────────────────────────────────────────────────
 def wild_specs(base_ids, seed, n):
     rnd = random.Random(seed)
@@ -530,6 +623,19 @@ def main(path, outp, seed=None, wild_n=60):
         for m, s in status.items()))
     top = sorted(rows, key=lambda r: -r["t"])[:12]
     note("ta lab top cells (all methods)", "\n".join(f"{r['key']}: n{r['n']} R{r['meanR']} t{r['t']} | 6m {r['m6']} | 3m {r['m3']}" for r in top))
+    ovf = {}
+    try:
+        ovf = overfit(trades, int(T[0]), t_end)
+        a = ovf.get("all", {})
+        note("ta overfit — PBO / DSR (backlog 372, 391)",
+             f"batch: {ovf.get('n_var')} cells × {ovf.get('weeks')} weeks · PBO {a.get('pbo')} ({a.get('splits')} CSCV splits, S=16) · "
+             f"best-IS cell's OOS Sharpe median {a.get('oos_sharpe_of_best_median')}, ≤ 0 in {a.get('oos_sharpe_of_best_neg')}\n" +
+             "\n".join(f"{x['key']}: SR/wk {x.get('sr_w')} bar {x.get('sr0_w')} DSR {x.get('dsr')} (PSR0 {x.get('psr0')})" for x in ovf.get("top", [])))
+        note("ta overfit — per method", "\n".join(
+            f"{m}: {v['n_var']} cells, best {v['best']} SR/wk {v['sr_w']} (median {v['median_sr_w']}), plateau {v['plateau']}, "
+            f"PBO {v['pbo']}, DSR in method {v['dsr_in_method']} / batch {v['dsr_in_batch']}" for m, v in ovf.get("methods", {}).items()))
+    except Exception as e:  # noqa: BLE001
+        note("ta overfit", f"failed: {type(e).__name__} {e}")
 
     # the wild batch
     seed = seed if seed is not None else int(dt.datetime.utcnow().strftime("%Y%m%d"))
@@ -564,7 +670,7 @@ def main(path, outp, seed=None, wild_n=60):
         note("ta today BTC", f"failed: {type(e).__name__} {e}")
     doc = {"asof": int(time.time() * 1000), "data_to": t_end, "variants": nvar, "bonferroni_t": zb, "regime_t": zr, "status": status,
            "top": top, "wyckoff": wy[:30], "wf": wf, "wild": {"seed": seed, "specs": specs, "results": wres, "survivors": surv, "t": zw},
-           "today": rep}
+           "today": rep, "overfit": ovf}
     json.dump(doc, open(outp, "w"), default=float, ensure_ascii=False)
     note("ta lab done", f"{time.time() - t_start:.0f}s")
 

@@ -51,7 +51,7 @@
    "status": "fails",
    "batch": 1,
    "result": {
-    "day": "2026-12-16",
+    "day": "2026-12-17",
     "best": "wy_spring|spring|quiet|ctx|15m|edge",
     "best_t": 0.67,
     "best_meanR": 0.162,
@@ -105,7 +105,7 @@
    "status": "fails",
    "batch": 1,
    "result": {
-    "day": "2026-12-16",
+    "day": "2026-12-17",
     "best": "wy_utad|utad|quiet|ctx|4h|edge",
     "best_t": 0.93,
     "best_meanR": 0.488,
@@ -159,10 +159,10 @@
    "status": "fails",
    "batch": 1,
    "result": {
-    "day": "2026-12-16",
+    "day": "2026-12-17",
     "best": "wy_sos_lps|lps|any|4h|24b",
-    "best_t": -0.15,
-    "best_meanR": -0.011,
+    "best_t": -0.17,
+    "best_meanR": -0.013,
     "wf_oos": {
      "n": 250,
      "n_t": 156,
@@ -192,9 +192,9 @@
      ],
      "highvol": [
       "wy_sos_lps|sos|ctx|15m|24b",
-      0.458,
-      1.1,
-      48
+      0.424,
+      0.98,
+      49
      ]
     }
    }
@@ -213,7 +213,7 @@
    "status": "tested",
    "batch": 1,
    "result": {
-    "day": "2026-12-16",
+    "day": "2026-12-17",
     "best": "wy_sow_lpsy|lpsy|ctx|1h|24b",
     "best_t": 0.7,
     "best_meanR": 0.099,
@@ -245,10 +245,10 @@
       33
      ],
      "highvol": [
-      "wy_sow_lpsy|sow|ctx|1h|2R",
-      0.233,
-      0.24,
-      34
+      "wy_sow_lpsy|sow|any|4h|2R",
+      -0.191,
+      0.45,
+      157
      ]
     }
    }
@@ -267,7 +267,7 @@
    "status": "fails",
    "batch": 1,
    "result": {
-    "day": "2026-12-16",
+    "day": "2026-12-17",
     "best": "wy_effort|effort|1h|24b",
     "best_t": 0.34,
     "best_meanR": 0.164,
@@ -300,9 +300,9 @@
      ],
      "highvol": [
       "wy_effort|effort|15m|24b",
-      -0.014,
-      -0.43,
-      54
+      -0.04,
+      -0.52,
+      55
      ]
     }
    }
@@ -336,10 +336,10 @@
    "status": "fails",
    "batch": 1,
    "result": {
-    "day": "2026-12-16",
+    "day": "2026-12-17",
     "best": "smc_bos|bos|4h|24b",
-    "best_t": -1.81,
-    "best_meanR": -0.068,
+    "best_t": -1.75,
+    "best_meanR": -0.067,
     "wf_oos": {
      "n": 4284,
      "n_t": 1884,
@@ -369,9 +369,9 @@
      ],
      "highvol": [
       "smc_bos|bos|4h|2R",
-      -0.131,
-      -0.44,
-      378
+      -0.123,
+      -0.32,
+      383
      ]
     }
    }
@@ -390,10 +390,10 @@
    "status": "fails",
    "batch": 1,
    "result": {
-    "day": "2026-12-16",
+    "day": "2026-12-17",
     "best": "smc_choch|choch|4h|2R",
-    "best_t": 0.5,
-    "best_meanR": 0.049,
+    "best_t": 0.58,
+    "best_meanR": 0.05,
     "wf_oos": {
      "n": 2644,
      "n_t": 1237,
@@ -423,9 +423,9 @@
      ],
      "highvol": [
       "smc_choch|choch|4h|2R",
-      -0.019,
-      -1.09,
-      326
+      -0.011,
+      -0.84,
+      346
      ]
     }
    }
@@ -444,9 +444,9 @@
    "status": "fails",
    "batch": 1,
    "result": {
-    "day": "2026-12-16",
+    "day": "2026-12-17",
     "best": "smc_sweep|sweep|4h|24b",
-    "best_t": -2.52,
+    "best_t": -2.55,
     "best_meanR": -0.144,
     "wf_oos": {
      "n": 7136,
@@ -477,9 +477,9 @@
      ],
      "highvol": [
       "smc_sweep|sweep|4h|24b",
-      -0.186,
-      -1.21,
-      1493
+      -0.184,
+      -1.29,
+      1543
      ]
     }
    }
@@ -526,10 +526,10 @@
    "status": "tested",
    "batch": 1,
    "result": {
-    "day": "2026-12-16",
+    "day": "2026-12-17",
     "best": "pat_desc_tri|desc|4h|edge",
-    "best_t": 0.66,
-    "best_meanR": 0.064,
+    "best_t": 0.77,
+    "best_meanR": 0.078,
     "wf_oos": {
      "n": 233,
      "n_t": 187,
@@ -559,9 +559,9 @@
      ],
      "highvol": [
       "pat_desc_tri|desc|4h|2R",
-      -0.028,
-      -0.4,
-      80
+      0.003,
+      -0.13,
+      83
      ]
     }
    }
@@ -578,10 +578,10 @@
    "status": "fails",
    "batch": 1,
    "result": {
-    "day": "2026-12-16",
+    "day": "2026-12-17",
     "best": "pat_asc_tri|asc|4h|2R",
-    "best_t": -0.97,
-    "best_meanR": 0.006,
+    "best_t": -0.87,
+    "best_meanR": 0.011,
     "wf_oos": {
      "n": 545,
      "n_t": 423,
@@ -611,9 +611,9 @@
      ],
      "highvol": [
       "pat_asc_tri|asc|4h|24b",
-      0.06,
-      -0.57,
-      157
+      0.069,
+      -0.5,
+      161
      ]
     }
    }
@@ -630,14 +630,14 @@
    "status": "tested",
    "batch": 1,
    "result": {
-    "day": "2026-12-16",
+    "day": "2026-12-17",
     "best": "pat_weak_sup|weak|4h|2R",
-    "best_t": 2.46,
-    "best_meanR": 0.101,
+    "best_t": 2.52,
+    "best_meanR": 0.105,
     "wf_oos": {
      "n": 1557,
      "n_t": 918,
-     "meanR": 0.092,
+     "meanR": 0.093,
      "win": 0.45,
      "t": 2.12
     },
@@ -663,9 +663,9 @@
      ],
      "highvol": [
       "pat_weak_sup|weak|4h|24b",
-      -0.072,
-      -0.84,
-      271
+      -0.036,
+      -0.7,
+      295
      ]
     }
    }
@@ -744,10 +744,10 @@
    "status": "fails",
    "batch": 1,
    "result": {
-    "day": "2026-12-16",
+    "day": "2026-12-17",
     "best": "ind_donchian|donchian20|4h|24b",
-    "best_t": -0.96,
-    "best_meanR": -0.042,
+    "best_t": -0.81,
+    "best_meanR": -0.04,
     "wf_oos": {
      "n": 13774,
      "n_t": 3393,
@@ -777,9 +777,9 @@
      ],
      "highvol": [
       "ind_donchian|donchian20|4h|2R",
-      -0.311,
-      -3.32,
-      1212
+      -0.285,
+      -2.53,
+      1248
      ]
     }
    }
@@ -798,9 +798,9 @@
    "status": "fails",
    "batch": 1,
    "result": {
-    "day": "2026-12-16",
+    "day": "2026-12-17",
     "best": "ind_supertrend|st10x3|4h|24b",
-    "best_t": 0.19,
+    "best_t": 0.22,
     "best_meanR": 0.002,
     "wf_oos": {
      "n": 2445,
@@ -831,9 +831,9 @@
      ],
      "highvol": [
       "ind_supertrend|st10x3|1h|2R",
-      -0.047,
-      -0.71,
-      2010
+      -0.048,
+      -0.74,
+      2070
      ]
     }
    }
@@ -852,10 +852,10 @@
    "status": "fails",
    "batch": 1,
    "result": {
-    "day": "2026-12-16",
+    "day": "2026-12-17",
     "best": "ind_ema_cross|ema20x50|4h|24b",
-    "best_t": 0.01,
-    "best_meanR": -0.005,
+    "best_t": 0.04,
+    "best_meanR": -0.004,
     "wf_oos": {
      "n": 1895,
      "n_t": 1152,
@@ -885,9 +885,9 @@
      ],
      "highvol": [
       "ind_ema_cross|ema20x50|4h|2R",
-      -0.2,
-      -1.4,
-      253
+      -0.192,
+      -1.31,
+      257
      ]
     }
    }

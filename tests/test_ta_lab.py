@@ -35,3 +35,27 @@ def test_spring_and_utad_in_a_trading_range():
     assert any(i == 140 and s == -1 for i, s, _, _ in ut)
     r = L.simulate(b, sp, False)
     assert set(r) == {"2R", "24b", "edge"}
+
+
+def test_overfit_pbo_and_dsr():
+    """17.12 (backlog 372 + 391): noise variants → PBO near 0.5 and a low DSR; one real edge among them → PBO low, DSR high"""
+    try:
+        import pandas  # noqa: F401
+    except ImportError:
+        return
+    import ta_lab as L
+    rng = np.random.default_rng(3)
+    M = rng.normal(0, 1, (40, 96))
+    a = L.pbo_cscv(M, S=8)
+    assert 0.25 <= a["pbo"] <= 0.75
+    sr = L._sharpe(M)
+    assert L.dsr(M[int(np.argmax(sr))], sr)["dsr"] < 0.9
+    M[0] += 0.8
+    b = L.pbo_cscv(M, S=8)
+    assert b["pbo"] < 0.1
+    sr = L._sharpe(M)
+    assert L.dsr(M[0], sr)["dsr"] > 0.95
+    W = L.DAY * 7
+    tr = {("m", "v", "1h", "2R"): [(i * W, 1.0 if i % 2 else -0.5) for i in range(30)], ("m", "w", "1h", "2R"): [(0, 1.0)]}
+    keys, X = L.weekly_matrix(tr, 0, 29 * W)
+    assert keys == [("m", "v", "1h", "2R")] and X.shape == (1, 30) and X[0, 1] == 1.0

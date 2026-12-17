@@ -567,7 +567,7 @@ def main(path, outp, seed=None, wild_n=60):
                         L = trades.setdefault((mid, vn, tf, ex), [])
                         L += [(tt, r, net, coin, regime_at(rt, rl, tt)) for (tt, r, net) in rows]
             cache[("crowd", coin, tf)] = baseline(b, "crowd")
-        note(f"ta lab {tf}", f"{len(trades)} variant cells so far · {time.time() - t_start:.0f}s")
+        print(f"ta lab {tf}: {len(trades)} variant cells so far · {time.time() - t_start:.0f}s", flush=True)   # a log line, not a notice: GitHub keeps 10 notices a step
     # stats
     rows, nvar = [], len(trades)
     zb, zr = zcrit(nvar), zcrit(nvar * 4)
@@ -632,10 +632,10 @@ def main(path, outp, seed=None, wild_n=60):
         note("ta overfit — PBO / DSR (backlog 372, 391)",
              f"batch: {ovf.get('n_var')} cells × {ovf.get('weeks')} weeks · PBO {a.get('pbo')} ({a.get('splits')} CSCV splits, S=16) · "
              f"best-IS cell's OOS Sharpe median {a.get('oos_sharpe_of_best_median')}, ≤ 0 in {a.get('oos_sharpe_of_best_neg')}\n" +
-             "\n".join(f"{x['key']}: SR/wk {x.get('sr_w')} bar {x.get('sr0_w')} DSR {x.get('dsr')} (cross-trial var {x.get('dsr_xvar')}; PSR0 {x.get('psr0')})" for x in ovf.get("top", [])))
-        note("ta overfit — per method", "\n".join(
+             "\n".join(f"{x['key']}: SR/wk {x.get('sr_w')} bar {x.get('sr0_w')} DSR {x.get('dsr')} (cross-trial var {x.get('dsr_xvar')}; PSR0 {x.get('psr0')})" for x in ovf.get("top", [])[:5])
+             + "\nper method:\n" + "\n".join(
             f"{m}: {v['n_var']} cells, best {v['best']} SR/wk {v['sr_w']} (median {v['median_sr_w']}), plateau {v['plateau']}, "
-            f"PBO {v['pbo']}, DSR in method {v['dsr_in_method']} / batch {v['dsr_in_batch']}" for m, v in ovf.get("methods", {}).items()))
+            f"PBO {v['pbo']}, DSR {v['dsr_in_method']} / {v['dsr_in_batch']}" for m, v in ovf.get("methods", {}).items()))
     except Exception as e:  # noqa: BLE001
         note("ta overfit", f"failed: {type(e).__name__} {e}")
 

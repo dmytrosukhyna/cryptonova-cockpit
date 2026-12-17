@@ -1,0 +1,26 @@
+name: research-fear-short395
+# 17.12 backlog 395: short BTC after a new 7-day low at extreme fear (scripts/research/fear_short395.py, pre-registered). Research only.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/cache@v4
+        with:
+          path: /tmp/mvcache
+          key: fear395-${{ github.run_id }}
+          restore-keys: |
+            fear395-
+            crowdunl-
+            rangebrk-
+            mvhist-
+      - run: python scripts/research/fear_short395.py fear395.md fear395.json
+      - run: cat fear395.md >> "$GITHUB_STEP_SUMMARY"
+        if: always()

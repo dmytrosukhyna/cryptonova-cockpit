@@ -400,8 +400,10 @@ def pbo_cscv(M, S=16, max_combos=12870, seed=7):
             "oos_sharpe_of_best_median": round(float(np.median(deg)), 3), "oos_sharpe_of_best_neg": round(float((np.array(deg) <= 0).mean()), 3)}
 
 
-def dsr(x, sr_all):
-    """Bailey & López de Prado (2014): P(true Sharpe > the best-of-N luck bar) for the weekly series x, N = len(sr_all) trials"""
+def dsr(x, sr_all, null_var=True):
+    """Bailey & López de Prado (2014): P(true Sharpe > the best-of-N luck bar) for the weekly series x, N = len(sr_all) trials.
+    null_var: the bar uses the null variance of a Sharpe estimate, 1/(T-1) (the trial cells are very uneven — sparse cells and
+    plainly losing ones — so their cross-section variance would put the bar far too high); False = the cross-trial variance."""
     from statistics import NormalDist
     nd = NormalDist()
     x = np.asarray(x, float)
@@ -412,7 +414,7 @@ def dsr(x, sr_all):
     z = (x - x.mean()) / x.std(ddof=0)
     sk, ku = float((z ** 3).mean()), float((z ** 4).mean())
     g = 0.5772156649
-    v = float(np.var(sr_all, ddof=1))
+    v = 1.0 / (T - 1) if null_var else float(np.var(sr_all, ddof=1))
     sr0 = math.sqrt(max(v, 0.0)) * ((1 - g) * nd.inv_cdf(1 - 1 / N) + g * nd.inv_cdf(1 - 1 / (N * math.e)))
     den = 1 - sk * sr + (ku - 1) / 4 * sr * sr
     if den <= 0:
@@ -429,7 +431,7 @@ def overfit(trades, t0, t1):
     sr = _sharpe(M)
     order = np.argsort(-sr)
     out = {"all": pbo_cscv(M), "weeks": int(M.shape[1]), "n_var": len(keys),
-           "top": [{"key": "|".join(keys[i]), **(dsr(M[i], sr) or {})} for i in order[:8]], "methods": {}}
+           "top": [{"key": "|".join(keys[i]), **(dsr(M[i], sr) or {}), "dsr_xvar": (dsr(M[i], sr, False) or {}).get("dsr")} for i in order[:8]], "methods": {}}
     for mid in sorted({k[0] for k in keys}):
         ix = [i for i, k in enumerate(keys) if k[0] == mid]
         b = max(ix, key=lambda i: sr[i])
@@ -630,7 +632,7 @@ def main(path, outp, seed=None, wild_n=60):
         note("ta overfit — PBO / DSR (backlog 372, 391)",
              f"batch: {ovf.get('n_var')} cells × {ovf.get('weeks')} weeks · PBO {a.get('pbo')} ({a.get('splits')} CSCV splits, S=16) · "
              f"best-IS cell's OOS Sharpe median {a.get('oos_sharpe_of_best_median')}, ≤ 0 in {a.get('oos_sharpe_of_best_neg')}\n" +
-             "\n".join(f"{x['key']}: SR/wk {x.get('sr_w')} bar {x.get('sr0_w')} DSR {x.get('dsr')} (PSR0 {x.get('psr0')})" for x in ovf.get("top", [])))
+             "\n".join(f"{x['key']}: SR/wk {x.get('sr_w')} bar {x.get('sr0_w')} DSR {x.get('dsr')} (cross-trial var {x.get('dsr_xvar')}; PSR0 {x.get('psr0')})" for x in ovf.get("top", [])))
         note("ta overfit — per method", "\n".join(
             f"{m}: {v['n_var']} cells, best {v['best']} SR/wk {v['sr_w']} (median {v['median_sr_w']}), plateau {v['plateau']}, "
             f"PBO {v['pbo']}, DSR in method {v['dsr_in_method']} / batch {v['dsr_in_batch']}" for m, v in ovf.get("methods", {}).items()))

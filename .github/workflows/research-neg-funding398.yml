@@ -1,0 +1,27 @@
+name: research-neg-funding398
+# 18.12 backlog 398: negative 30-day BTC funding streak -> forward returns (scripts/research/neg_funding398.py, pre-registered). Research only.
+on:
+  push:
+    branches: ["research/*-neg398"]
+    paths: ["scripts/research/neg_funding398.py", ".github/workflows/research-neg-funding398.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/cache@v4
+        with:
+          path: /tmp/mvcache
+          key: neg398-${{ github.run_id }}
+          restore-keys: |
+            neg398-
+            mvhist-
+      - run: python scripts/research/neg_funding398.py neg398.md neg398.json
+      - run: cat neg398.md >> "$GITHUB_STEP_SUMMARY"
+        if: always()

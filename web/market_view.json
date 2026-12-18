@@ -1,42 +1,42 @@
 {
- "asof": 1797607817505,
- "updated": "2026-12-18T15:35Z",
+ "asof": 1797622319989,
+ "updated": "2026-12-18T19:37Z",
  "horizon": "24h / 72h",
- "summary_ru": "BTC ~$45.1k (снимок OKX 15:28 UTC; свечи asof 15:17 UTC, возраст ~18 мин): пробой вниз не удался — прокол до $43 806 на открытии Уолл-стрит выкуплен рывком до $45 550, за 4 ч +1.2%, за сутки −1.9%. Рост оплатила толпа (L/S счетов 2.23→2.60, фандинг вверх), а не вынос шортов; у $45.5k в стакане встали продавцы. За — акции США +1%, ETH сильнее. Против — спад на дневке, ширина 1 к 2, тонкие выходные. Сутки — нейтрально 50, 3 дня — шорт 51.",
+ "summary_ru": "BTC ~$45.7k (снимок OKX 19:27 UTC; свечи asof 19:18 UTC, возраст ~19 мин): после выкупа прокола $43 806 BTC дошёл до $46 000 и держится выше $45.6k — заранее заданный триггер лонга сработал. За — акции США +2.3%, VIX −12%, DVOL упал до 65, ширина 71 из 150. Против — рост без новых денег (OI −0.9% за 4 ч), фандинг втрое выше нормы, у $46k продавцы, путы дорожают, впереди тонкие выходные. Сутки — лонг 52, 3 дня — шорт 51.",
  "assets": [
   {
    "asset": "BTC",
-   "price": 45136,
-   "direction": "нейтрально",
+   "price": 45743,
+   "direction": "лонг",
    "direction_72h": "шорт",
-   "confidence": 50,
+   "confidence": 52,
    "confidence_72h": 51,
    "horizon": "24h",
-   "text_ru": "BTC ~$45.1k: ложный пробой 44.1k вниз выкуплен на открытии США, но рост купила толпа — сутки нейтрально (50); спад, слабая ширина и толпа в лонгах перед выходными — 3 дня шорт (51). Лонг — 1ч выше 45 600, шорт — 4ч ниже 44 100."
+   "text_ru": "BTC ~$45.7k: 1ч закрылся выше 45 600 — сутки лонг (52), но рост без притока плеча и под продажами у 46k; спад на дневке, дорогие путы и толпа 71% в лонге — 3 дня шорт (51). Сильнее — 1ч выше 46 500; отмена — 4ч ниже 45 000."
   }
  ],
  "features": {
   "fng": 10,
-  "btc_dom": 52.97,
-  "funding_btc_okx": 5.21e-05,
-  "oi_btc_chg24_pct": 0.05,
-  "oi_btc_chg4_pct": 0.87,
-  "taker_buy_share_4h_btc": 0.5017,
-  "put_call_oi_deribit": 0.795,
-  "put_call_vol24_deribit": 0.988,
-  "ls_ratio_btc": 2.6,
-  "book_imb_1pct_btc": -0.0194,
-  "book_imb_2pct_btc": -0.1219,
-  "dvol_btc": 67.34,
-  "skew_10pct_btc": 17.41,
-  "dvol_eth": 72.56,
-  "skew_10pct_eth": 15.64,
-  "funding_eth_okx": 1.44e-05,
-  "funding_sol_okx": 6.63e-05,
-  "ls_ratio_eth": 2.45,
-  "ls_ratio_sol": 3.66,
-  "liq_4h_btc_long_usd": 45,
-  "liq_4h_btc_short_usd": 855830,
+  "btc_dom": 53.19,
+  "funding_btc_okx": 4.99e-05,
+  "oi_btc_chg24_pct": -0.97,
+  "oi_btc_chg4_pct": -0.89,
+  "taker_buy_share_4h_btc": 0.5139,
+  "put_call_oi_deribit": 0.79,
+  "put_call_vol24_deribit": 1.089,
+  "ls_ratio_btc": 2.41,
+  "book_imb_1pct_btc": -0.0543,
+  "book_imb_2pct_btc": -0.133,
+  "dvol_btc": 64.91,
+  "skew_10pct_btc": 19.61,
+  "dvol_eth": 70.46,
+  "skew_10pct_eth": 14.0,
+  "funding_eth_okx": 5.62e-05,
+  "funding_sol_okx": 1.57e-05,
+  "ls_ratio_eth": 1.93,
+  "ls_ratio_sol": 3.58,
+  "liq_4h_btc_long_usd": 5027,
+  "liq_4h_btc_short_usd": 589247,
   "coinbase_premium_pct": -0.12,
   "note_derivs": "OKX/Deribit/Hyperliquid, снимок 11:27 UTC; Binance 451 и Bybit 403 с раннеров GitHub",
   "etf_btc_5d_musd": -1112.2,
@@ -47,11 +47,11 @@
   "breadth_ru": "69 из 147 монет топа в плюсе за сутки (выше +5% — 7, ниже −5% — 4); рынок $1.66 трлн"
  },
  "score": {
-  "resolved_24h": 120,
-  "hits_24h": 57,
+  "resolved_24h": 121,
+  "hits_24h": 58,
   "resolved_72h": 112,
   "hits_72h": 73,
-  "note_ru": "На сутки: 57 из 120 верно (48%); 59 направленных оценок дали в среднем +1.50% по направлению. На 3 дня: 73 из 112 верно (65%); 62 направленных — в среднем +4.91%. Новый исход: 17.12 15:27 «нейтрально 50» на сутки — ✓ (BTC −1.23%). Оценки соседних запусков перекрываются — до ~30 независимых дней."
+  "note_ru": "На сутки: 58 из 121 верно (48%); 59 направленных оценок дали в среднем +1.50% по направлению. На 3 дня: 73 из 112 верно (65%); 62 направленных — в среднем +4.91%. Новый исход: 17.12 19:27 «нейтрально 50» на сутки — ✓ (BTC −0.49%). Оценки соседних запусков перекрываются — до ~30 независимых дней."
  },
  "disclaimer_ru": "Оценка вероятности, не торговый сигнал. Направление на 1–3 дня на истории угадывается немногим лучше монетки.",
  "history_check": {
@@ -62,20 +62,20 @@
  },
  "news": [
   {
-   "t": "Почему ETH растёт, пока BTC падает: шорты потеряли $102 млн",
-   "u": "https://www.cryptotimes.io/2026/12/18/why-is-ethereum-price-up-while-bitcoin-falls-short-sellers-just-lost-102m/"
+   "t": "BTC вернул $46k, ETH ведёт, альты позеленели",
+   "u": "https://www.analyticsinsight.net/price-analysis/crypto-prices-today-bitcoin-reclaims-us46k-ethereum-leads-rally-as-altcoins-turn-green"
   },
   {
-   "t": "BTC до $44 500, ETH сильнее",
-   "u": "https://www.analyticsinsight.net/news/crypto-news-today-bitcoin-falls-to-us44500-as-ethereum-outperforms-btc"
+   "t": "ETH +12% за неделю: пробьёт ли $1 540?",
+   "u": "https://crypto.news/ethereum-price-weekly-rebound-1540-resistance"
   },
   {
-   "t": "Восстановление BTC буксует, техсектор держит рост",
-   "u": "https://crypto-economy.com/bitcoin-recovery-stalls-technology-stocks-hold/"
+   "t": "BTC выше $44.5k, у отскока ключевые риски",
+   "u": "https://eurasiabusinessnews.com/2026/12/18/crypto-market-today-december-18-2026-bitcoin-holds-above-44500-as-ethereum-leads-the-rebound/"
   },
   {
-   "t": "ETF BTC: −$1.29 млрд за 12 дней",
-   "u": "https://cryptoslate.com/bitcoin-etfs-failed-a-critical-holiday-stress-test-as-1-29-billion-vanished-in-just-12-days/"
+   "t": "Сектор RWA +7% на росте рынка",
+   "u": "https://www.kucoin.com/news/flash/rwa-sector-surges-over-7-as-crypto-market-rises-on-dec-18"
   }
  ],
  "events_48h": [
@@ -94,13 +94,13 @@
  ],
  "levels": {
   "support": [
+   45000,
    44100,
    43806,
-   42466,
-   40790
+   42466
   ],
   "resistance": [
-   45550,
+   46000,
    46485,
    47000
   ]
@@ -117,12 +117,11 @@
   "passed": 0,
   "note_ru": "Пробой последнего понижающегося максимума после просадки −15% за неделю на истории 2 лет роста не обещал: 11 случаев, за 72 ч −1.3%, в 64% — ложный пробой за сутки; ETH (38 случаев) −1.4%."
  },
- "crowd_ru": "Толпа BTC: 73% счетов в лонге (+3.3 п.п. за сутки), крупные — 68% позиций в лонге; 60-й процентиль за 30 дней. Информация, не сигнал.",
+ "crowd_ru": "Толпа BTC: 71% счетов в лонге (+2.1 п.п. за сутки), крупные — 66% позиций в лонге; 40-й процентиль за 30 дней. Информация, не сигнал.",
  "triggers": {
-  "long24": 45600,
   "long24b": 46500,
+  "neutral24": 45000,
   "short24": 44100,
-  "short24b": 43800,
   "short_deep": 42400
  },
  "history_check_capit_rebound": {

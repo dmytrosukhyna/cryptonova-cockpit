@@ -1,56 +1,57 @@
 {
- "asof": 1797550217578,
- "updated": "2026-12-17T23:29Z",
+ "asof": 1797564701791,
+ "updated": "2026-12-18T03:35Z",
  "horizon": "24h / 72h",
- "summary_ru": "BTC ~$45.3k (снимок OKX 23:26 UTC; свечи 23:16 UTC — $45 443): третий подход к $46.5k снова отбит, за 4 ч −1%, за сутки ещё +4%. Плечо выходит без паники — OI −2.5%, ликвидировано лонгов $1.9 млн, но стакан снизу снова плотный и $45k цел. За рост — Nasdaq фьюч. +4.9%, страх 8, JPMorgan видит «крайне медвежье» позиционирование. Против — спот США продаёт (ETF −$1.02 млрд за 5 дн.), фандинг в 5 раз выше нормы, режим спада, через ~3.5 ч Банк Японии. Сутки — нейтрально 50, 3 дня — шорт 51.",
+ "summary_ru": "BTC ~$44.5k (снимок OKX 03:28 UTC; свечи — последний бар 03:15 UTC, возраст ~20 мин): Банк Японии поднял ставку до 1.5% (7–2, обещает ещё), и BTC пролил ещё за час до решения — $45.25k → $44.32k, −1.8% за 4 ч. На падении растёт плечо (OI +3.2%), толпа сокращает лонги (L/S 2.19 против 2.61). За отскок — страх 8, плотный стакан снизу, ликвидаций почти нет. Против — спад, отток из ETF (−$1.08 млрд за 5 дн.) и история BoJ (4 из 5 повышений — 3 дня слабее). Сутки — шорт 52, 3 дня — шорт 53.",
  "assets": [
   {
    "asset": "BTC",
-   "price": 45296,
-   "direction": "нейтрально",
+   "price": 44479,
+   "direction": "шорт",
    "direction_72h": "шорт",
-   "confidence": 50,
-   "confidence_72h": 51,
+   "confidence": 52,
+   "confidence_72h": 53,
    "horizon": "24h",
-   "text_ru": "BTC ~$45.3k: третий отказ у $46.5k и выход плеча, но стакан держит $45k — сутки нейтрально (50); спад, отток из ETF и Банк Японии через 3.5 ч — 3 дня шорт (51)."
+   "text_ru": "BTC ~$44.5k: BoJ повысил до 1.5%, $45k сдан, на падении растёт OI — сутки шорт (52); спад, отток из ETF и история повышений BoJ — 3 дня шорт (53). Отмена — 1ч выше 45 500."
   }
  ],
  "features": {
   "fng": 8,
-  "btc_dom": 53.24,
-  "funding_btc_okx": 6.09e-05,
-  "oi_btc_chg24_pct": -2.44,
-  "oi_btc_chg4_pct": -2.49,
-  "taker_buy_share_4h_btc": 0.4718,
-  "put_call_oi_deribit": 0.797,
-  "put_call_vol24_deribit": 0.782,
-  "ls_ratio_btc": 2.07,
-  "book_imb_1pct_btc": 0.0734,
-  "book_imb_2pct_btc": 0.1987,
-  "dvol_btc": 67.62,
-  "skew_10pct_btc": 18.91,
-  "dvol_eth": 71.84,
-  "skew_10pct_eth": 19.87,
-  "funding_eth_okx": 5.41e-05,
-  "funding_sol_okx": 8.81e-05,
-  "ls_ratio_eth": 1.76,
-  "ls_ratio_sol": 3.25,
-  "liq_4h_btc_long_usd": 1935428,
-  "liq_4h_btc_short_usd": 104,
-  "coinbase_premium_pct": -0.155,
-  "note_derivs": "OKX/Deribit/Hyperliquid, снимок 23:26 UTC; Binance 451 и Bybit 403 с раннеров GitHub",
-  "etf_btc_5d_musd": -1022.8,
-  "us_yields": "US10Y 4.97% (+8 бп), US2Y 4.81% (+10 бп), DXY 106.06 (−0.53%)",
-  "stocks": "S&P фьюч. +4.0%, Nasdaq фьюч. +4.9%, Nikkei +2.7%, VIX 20.4 (−14%)",
-  "price_age_ru": "web/candles.json asof 23:16 UTC, возраст ~16 мин",
-  "breadth_top150_up": 120
+  "btc_dom": 52.99,
+  "funding_btc_okx": 3.22e-05,
+  "oi_btc_chg24_pct": -1.56,
+  "oi_btc_chg4_pct": 3.17,
+  "taker_buy_share_4h_btc": 0.5022,
+  "put_call_oi_deribit": 0.798,
+  "put_call_vol24_deribit": 0.754,
+  "ls_ratio_btc": 2.19,
+  "book_imb_1pct_btc": 0.1353,
+  "book_imb_2pct_btc": 0.1273,
+  "dvol_btc": 66.92,
+  "skew_10pct_btc": 19.88,
+  "dvol_eth": 74.67,
+  "skew_10pct_eth": 16.41,
+  "funding_eth_okx": 1.37e-05,
+  "funding_sol_okx": 2.49e-05,
+  "ls_ratio_eth": 2.09,
+  "ls_ratio_sol": 3.28,
+  "liq_4h_btc_long_usd": 467871,
+  "liq_4h_btc_short_usd": 337003,
+  "coinbase_premium_pct": -0.172,
+  "note_derivs": "OKX/Deribit/Hyperliquid, снимок 03:28 UTC; Binance 451 и Bybit 403 с раннеров GitHub",
+  "etf_btc_5d_musd": -1075.8,
+  "us_yields": "US10Y 4.97% (+8 бп), US2Y 4.81% (+10 бп) на 17.12; DXY 105.94 (−0.1%), USDJPY 161.16 (−0.6%)",
+  "stocks": "S&P фьюч. +0.4%, Nasdaq фьюч. +0.1%, Nikkei +1.0%, VIX 20.4",
+  "price_age_ru": "web/candles.json: последний закрытый 15м-бар 03:00–03:15 UTC (возраст ~20 мин), BTC 44 500; снимок OKX 03:28 UTC — 44 478.6",
+  "breadth_top150_up": 120,
+  "breadth_ru": "87 из 136 монет топа в плюсе за сутки (было 120 из 149); рынок $1.68 трлн (−2.9%)"
  },
  "score": {
-  "resolved_24h": 116,
-  "hits_24h": 54,
+  "resolved_24h": 117,
+  "hits_24h": 55,
   "resolved_72h": 112,
   "hits_72h": 73,
-  "note_ru": "На сутки: 54 из 116 верно (47%); 58 направленных оценок дали в среднем +1.56% по направлению. На 3 дня: 73 из 112 верно (65%); 62 направленных — в среднем +4.91%. Новый исход: 16.12 23:32 «шорт 51» на сутки — ✗ (BTC +4.1%). Оценки соседних запусков перекрываются — до ~30 независимых дней."
+  "note_ru": "На сутки: 55 из 117 верно (47%); 58 направленных оценок дали в среднем +1.56% по направлению. На 3 дня: 73 из 112 верно (65%); 62 направленных — в среднем +4.91%. Новый исход: 17.12 03:29 «нейтрально 50» на сутки — ✓ (BTC −1.3%, в полосе ±1.5%). Оценки соседних запусков перекрываются — до ~30 независимых дней."
  },
  "disclaimer_ru": "Оценка вероятности, не торговый сигнал. Направление на 1–3 дня на истории угадывается немногим лучше монетки.",
  "history_check": {
@@ -61,49 +62,49 @@
  },
  "news": [
   {
-   "t": "The Block: JPMorgan — позиционирование по BTC «крайне медвежье» на квантовых страхах",
-   "u": "https://www.theblock.co/news/markets/2026-12-17-jpmorgan-says-bitcoin-positioning-turns-extremely-bearish-amid-quantum-f"
+   "t": "Nikkei Asia: Банк Японии поднял ставку до 1.5% — больше всего повышений за год с 1989",
+   "u": "https://asia.nikkei.com/economy/bank-of-japan/boj-raises-rates-to-1.5-most-hikes-in-a-single-year-since-1989"
   },
   {
-   "t": "CoinDesk: Block (Cash App) заплатит ~$1 млрд по делу об отмывании",
-   "u": "https://www.coindesk.com/policy/2026/12/17/cash-app-builder-block-to-pay-usd1-billion-to-settle-bank-secrecy-act-violations"
+   "t": "MLQ: решение 7–2, BoJ сигналит новые повышения",
+   "u": "https://mlq.ai/news/bank-of-japan-raises-rates-to-15-in-7-2-vote-and-signals-more-hikes/"
   },
   {
-   "t": "Cointelegraph: мегабанки Японии близки к торговле стейблкоинами",
-   "u": "https://cointelegraph.com/news/japans-megabanks-stablecoin-trading-approval-report"
+   "t": "Cointelegraph: Coinbase вслед за OKX запускает бессрочные фьючерсы для розницы в Австралии",
+   "u": "https://cointelegraph.com/news/coinbase-joins-okx-in-offering-retail-perpetual-futures-in-australia"
   },
   {
-   "t": "CoinDesk: UBS — фонд под резервы стейблкоинов",
-   "u": "https://www.coindesk.com/business/2026/12/17/ubs-joins-stablecoin-reserve-race-with-new-fund-plans-tokenized-shares-for-"
+   "t": "The Block: Армстронг — Coinbase делает ставку на «агентные финансы»",
+   "u": "https://www.theblock.co/news/business/2026-12-17-coinbase-ceo-brian-armstrong-declares-agentic-finance-456043"
   },
   {
-   "t": "Bitcoin Magazine: BTC выше $46 000, Strategy и Strive +10%",
-   "u": "https://bitcoinmagazine.com/markets/bitcoin-price-soars-above-46000"
+   "t": "Decrypt: снова утечка данных клиентов Ledger — через подрядчика отзывов",
+   "u": "https://decrypt.co/385337/ledger-customer-data-exposed-bitcoin-wallet-yotpo-breach"
   }
  ],
  "events_48h": [
   {
    "t": "2026-12-18",
-   "ru": "Банк Японии ~03:00 UTC (~3.5 ч): повышение до 1.5% ждут все; после 4 из 5 повышений 2024–2026 BTC 3 дня был слабее в среднем на 2% (случаев мало)"
+   "ru": "Банк Японии — решение уже вышло (~03:00 UTC): +25 бп до 1.5%, 7–2, сигнал новых повышений; пресс-конференция Уэды ~06:30 UTC. После 4 из 5 повышений 2024–2026 BTC 3 дня был слабее в среднем на 2% (случаев мало)"
   },
   {
    "t": "2026-12-23",
-   "ru": "PCE и ВВП США 13:30 UTC (через ~5.5 дня)"
+   "ru": "PCE и ВВП США 13:30 UTC (через ~5.5 дня); экспирация Deribit (квартальная) 25.12"
   }
  ],
  "levels": {
   "support": [
-   45000,
    44300,
    43850,
+   43700,
    42466,
    40790
   ],
   "resistance": [
-   46350,
+   45000,
+   45500,
    46500,
-   46870,
-   47300
+   46900
   ]
  },
  "history_check_post_flush": {
@@ -118,12 +119,11 @@
   "passed": 0,
   "note_ru": "Пробой последнего понижающегося максимума после просадки −15% за неделю на истории 2 лет роста не обещал: 11 случаев, за 72 ч −1.3%, в 64% — ложный пробой за сутки; ETH (38 случаев) −1.4%."
  },
- "crowd_ru": "Толпа BTC: 68% счетов в лонге (-7.0 п.п. за сутки), крупные — 66% позиций в лонге; 22-й процентиль за 30 дней. Информация, не сигнал.",
+ "crowd_ru": "Толпа BTC: 70% счетов в лонге (-3.8 п.п. за сутки), крупные — 68% позиций в лонге; 36-й процентиль за 30 дней. Информация, не сигнал.",
  "triggers": {
-  "long_53": "закрытие 1ч выше 46 500 (над тройным потолком) → 24 ч лонг 53",
-  "long_54": "закрытие 1ч выше 46 900 → 24 ч лонг 54, цель 47 300–47 800",
-  "short_52": "закрытие 4ч ниже 45 000 → 24 ч шорт 52",
-  "short_54": "закрытие 4ч ниже 44 300 → 24 ч шорт 54",
+  "neutral": "1ч-закрытие выше 45 500 → 24 ч нейтрально 50 (шорт отменён)",
+  "long_53": "1ч-закрытие выше 46 500 → 24 ч лонг 53",
+  "short_54": "закрытие 4ч ниже 44 300 → 24 ч шорт 54 (цель 43 700–43 850)",
   "short_57": "закрытие 4ч ниже 42 400 → 24 ч шорт 57 (опора 40 800)"
  },
  "history_check_capit_rebound": {

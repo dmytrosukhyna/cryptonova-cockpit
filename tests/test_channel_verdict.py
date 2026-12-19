@@ -13,7 +13,8 @@ SUMMARY = ("Крайний страх (индекс 12). Биткоин окол
 def _web():
     d = tempfile.mkdtemp()
     json.dump({"asof": time.time() * 1000, "updated": "2026-12-02T11:30Z", "summary_ru": SUMMARY, "events_48h": ["ADP 02.12 13:15 UTC", "ФРС 09.12"],
-               "assets": [{"asset": "BTC", "direction": "нейтрально", "direction_72h": "шорт", "confidence": 50, "confidence_72h": 52}]},
+               "assets": [{"asset": "BTC", "direction": "нейтрально", "direction_72h": "шорт", "confidence": 50, "confidence_72h": 52}],
+               "score": {"resolved_24h": 126, "hits_24h": 59, "resolved_72h": 114, "hits_72h": 73}},
               open(os.path.join(d, "market_view.json"), "w"), ensure_ascii=False)
     return d
 
@@ -22,7 +23,8 @@ def test_market_view_facts_words_levels_no_probabilities():
     from cnq.agents import channel as C
     mv = C.market_view_facts(_web())
     assert mv["lean_24h"] == "нейтрально" and mv["lean_72h"] == "слабо к снижению"
-    assert mv["levels"][0] == "Ниже $58.9k — к снижению на оба срока" and all("(" not in x for x in mv["levels"]) and len(mv["levels"]) == 3
+    assert mv["levels"] == ["$58.9k", "$60.6k", "$62.2k"]                     # 19.12: prices only, never what they «mean» for the day
+    assert mv["hits"]["24h"]["pct"] == 47 and mv["hits"]["72h"]["pct"] == 64
     assert mv["against"].startswith("Но мелкие") and mv["pro"].startswith("Продавцы не давят")
     assert "(52)" not in json.dumps(mv, ensure_ascii=False) and mv["events"][0] == "ADP 02.12 13:15 UTC"
     old = _web()
@@ -36,7 +38,7 @@ def test_verdict_variety_and_lint():
     from cnq.agents import channel as C
     mv = C.market_view_facts(_web())
     v1 = C.mv_verdict(mv, [])
-    assert "слабо к снижению" in v1 and "$58.9k" in v1 and "(" not in v1
+    assert "слабо к снижению" in v1 and "64% случаев (73 из 114)" in v1 and "$58.9k" in v1 and "на сутки" not in v1
     v2 = C.mv_verdict(mv, [v1])
     assert not C.near_dup(v1, v2)
     v3 = C.mv_verdict(mv, [v1, v2])
@@ -68,4 +70,26 @@ def test_evening_template_uses_the_analyst():
     mv = C.market_view_facts(ch.out)
     f = {"date": "2 декабря", "prices": {}, "market_view": mv, "recent_verdicts": [], "events": []}
     t = ch.template("evening", f)
-    assert "Склон рынка" in C.verdict_of(t) and "вдогонку" not in t
+    assert "сбывались в 64%" in C.verdict_of(t) and "вдогонку" not in t
+
+
+def test_honest_channel_0912_forecasts_only_with_measured_hit_rates():
+    """19.12 (owner via the coordinator, web/scorecard.json): no up / down call for the day; the «2 из 3» corridor printed with its
+    measured share; a news post carries the news score's hit rate; the pre-publish check blocks a daily call written by the LLM"""
+    from cnq.agents import channel as C
+    d = _web()
+    json.dump({"horizons": {"day": {"range": {"lo": 46066.51, "hi": 48343.35}}}}, open(os.path.join(d, "outlook.json"), "w"))
+    json.dump({"sources": [{"key": "band", "stats": {"n": 216, "hit_rate": 0.597}}, {"key": "news", "stats": {"n": 3322, "hit_rate": 0.476}}]},
+              open(os.path.join(d, "scorecard.json"), "w"))
+    ch = C.Channel(sqlite3.connect(":memory:"), d)
+    post = ("<b>Утренний обзор</b>\n\n<b>Уровни на день</b>\n— Сопротивление: <b>48 152</b>\n— Поддержка: <b>45 957</b>\n\n"
+            "<b>Вывод CRYPTO NOVA AI</b>\nСклон: на сутки к росту, на три дня вниз.")
+    h = ch.honest(post, "morning")
+    v = C.verdict_of(h)
+    assert "на сутки" not in v and "сбывались в 64% случаев (73 из 114)" in v
+    assert "— Коридор на сутки: $46 067–$48 343 (держится в ~60% случаев)" in h and h.index("Коридор") < h.index("Вывод")
+    assert ch.honest(h, "morning") == h                                                 # idempotent
+    assert not any("прогноз направления" in p for p in ch.lint(h, {}))
+    assert any("прогноз направления на сутки" in p for p in ch.lint("<b>Аналитика</b>\nНа сутки биткоин скорее вырастет.", {}))
+    n = ch.honest("<b>Новость</b>\n\nЧто-то случилось.\n\nИсточник: <a href=\"https://x\">X</a>", "news1")
+    assert "угадывает направление в 48% случаев (3322 проверок)" in n and n.index("угадывает") < n.index("Источник")

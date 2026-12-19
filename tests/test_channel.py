@@ -387,8 +387,8 @@ def test_quiet_slot_fallback_stays_silent_below_2_percent_and_without_a_referenc
 def test_long_template_line_is_split_not_blocked_0812():
     """08.12: the LLM hit its daily token limit → the template went out with a 354-character «Вывод» line → «слишком длинный абзац»
     blocked the morning slot on every pass. The splitter keeps every word and number, only breaks lines ≤ 320."""
-    v = ("Склон рынка: на сутки нейтрально, на три дня слабо к снижению. Ключевые уровни биткоина: Сломать картину: 4ч-закрытие выше "
-         "$47 700 — сутки вверх, ниже $46 500 — сутки вниз. Дальше в календаре: 09.12 — Решение ФРС 19:00 UTC (~35 ч, ждут повышения), "
+    v = ("Рынок спокоен, крупных новостей нет, биткоин торгуется у середины недельного диапазона. Ключевые уровни биткоина: 4ч-закрытие выше "
+         "$47 700 и ниже $46 500 — их отмечаем на графике. Дальше в календаре: 09.12 — Решение ФРС 19:00 UTC (~35 ч, ждут повышения), "
          "10.12 — Инфляция США (CPI) 13:30 UTC — через ~54 ч, внутри окна 72 ч, 11.12 — Экспирация опционов Deribit.")
     assert len(v) > 320
     t = "<b>Вывод CRYPTO NOVA AI</b>\n" + v

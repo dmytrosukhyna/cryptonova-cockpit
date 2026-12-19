@@ -108,7 +108,7 @@ def copies(out: str, now_ms: float | None = None, hours: int = 24) -> dict:
         w = whale_of(sig) if is_whale else None
         addr = (((memo.get(sig) or {}).get("whale") or {}).get("addr")) if is_whale else None
         opn.append({"coin": _coin(o.get("inst")), "side": str(o.get("side") or "long").lower(), "upnl": o.get("upnl_usd"),
-                    "whale": w, "copy": is_whale, "in_top": bool(addr and addr in names)})
+                    "whale": w, "copy": is_whale, "in_top": bool(addr and addr in names), "dca": not sig})
     keys = []
     for sig, v in memo.items():
         if str(sig).startswith("whales:") and isinstance(v, dict):
@@ -200,7 +200,12 @@ def block(out: str, now_ms: float | None = None, slot: str = "evening", with_tra
         else:
             lines.append(f"— {period_ru} закрытых сделок не было.")
     if opn:
-        lines.append(f"— В работе {len(opn)}: {pos}; у каждой позиции стоп на бирже.")
+        # 19.12 (honest channel): DCA bots (no signal id) run a grid without a per-trade stop — only the sleeve stop
+        n_dca = sum(1 for o in opn if o.get("dca"))
+        tail = ("у каждой позиции стоп на бирже" if not n_dca else
+                "это DCA-боты: сетка без стопа на сделку, общий стоп всего рукава" if n_dca == len(opn) else
+                "у сделок системы стоп на бирже, DCA-боты работают сеткой без стопа на сделку (общий стоп рукава)")
+        lines.append(f"— В работе {len(opn)}: {pos}; {tail}.")
     else:
         lines.append("— Открытых позиций сейчас нет: система ждёт свой следующий сигнал.")
     hl = [ln for ln in (onchain_line(out), funds_line(out, now_ms)) if ln]

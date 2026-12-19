@@ -154,14 +154,44 @@ def market_view_facts(out: str, now_ms: float | None = None) -> dict | None:
     for sn in sents:
         for cl in re.split(r";\s*", sn):
             if re.search(r"(ниже|выше)\s+\$\d", cl, re.I) and not re.search(r"склон", cl, re.I):
-                levels.append(_no_prob(cl.rstrip(".")))
+                # 19.12 (honest channel): the level only — «выше $60.6k», never what it «means» for the day (no skill, web/scorecard.json)
+                m_ = re.search(r"(ниже|выше)\s+(\$[\d.,\s]*\d[kк]?)", cl, re.I)
+                levels.append(m_.group(2).strip())
     against = next((sn for sn in sents if sn.startswith("Но ")), None)
     pro = sents[sents.index(against) - 1] if against and sents.index(against) > 0 else None
     keep = [sn for sn in sents if not re.search(r"склон|проверка на истории|ниже \$|выше \$|^дальше", sn, re.I)]
     return {"lean_24h": _lean(a.get("direction"), a.get("confidence")), "lean_72h": _lean(a.get("direction_72h"), a.get("confidence_72h")),
             "levels": levels[:3], "pro": _no_prob(pro) if pro else None, "against": _no_prob(against) if against else None,
             "events": [_event_ru(e) for e in (mv.get("events_48h") or [])][:3], "summary": _no_prob(" ".join(keep))[:700],
-            "updated": mv.get("updated")}
+            "updated": mv.get("updated"), "hits": hit_rates(out)}
+
+
+def hit_rates(out: str) -> dict:
+    """19.12 (owner, via the coordinator): every forecast that stays in the channel carries its MEASURED hit rate.
+    The analyst's lean (web/market_view.json «score»), the «2 из 3» corridor and the LLM news score (web/scorecard.json)."""
+    r = {}
+    sc = (_load(out, "market_view.json") or {}).get("score") or {}
+    for h in ("24h", "72h"):
+        n, k = int(sc.get(f"resolved_{h}") or 0), int(sc.get(f"hits_{h}") or 0)
+        if n >= 20:
+            r[h] = {"n": n, "hits": k, "pct": round(100 * k / n)}
+    for s_ in (_load(out, "scorecard.json") or {}).get("sources") or []:
+        st = s_.get("stats") or {}
+        if s_.get("key") in ("band", "news") and st.get("n") and st.get("hit_rate") is not None:
+            r[s_["key"]] = {"n": int(st["n"]), "pct": round(100 * float(st["hit_rate"]))}
+    return r
+
+
+def corridor_line(out: str) -> str | None:
+    """«— Коридор на сутки: $46 067–$48 343 (держится в ~60% случаев)» from web/outlook.json; the share is the measured one"""
+    o = (_load(out, "outlook.json") or {}).get("horizons") or {}
+    rg = (o.get("day") or {}).get("range") or {}
+    if not rg.get("lo") or not rg.get("hi"):
+        return None
+    b = hit_rates(out).get("band")
+    held = f"держится в ~{b['pct']}% случаев" if b else "доля попаданий ещё считается"
+    f = lambda x: f"${float(x):,.0f}".replace(",", " ")  # noqa: E731
+    return f"— Коридор на сутки: {f(rg['lo'])}–{f(rg['hi'])} ({held})"
 
 
 def _event_ru(e) -> str:
@@ -187,21 +217,26 @@ def near_dup(a: str, b: str, ratio: float = 0.8) -> bool:
 
 
 def mv_verdict(mv: dict, recent: list | None = None) -> str:
-    """2–3 sentences from the analyst's view; the first phrasing that does not repeat the last posts' verdicts"""
-    lv = "; ".join(mv.get("levels") or [])
+    """2–3 sentences from the analyst's view; the first phrasing that does not repeat the last posts' verdicts.
+    19.12 (honest channel): no up / down call for the day (the 24 h lean hits ~47 %, no better than a coin); the 3-day lean only WITH
+    its measured hit rate; levels as plain prices."""
+    lv = ", ".join(mv.get("levels") or [])
     ev = ", ".join(mv.get("events") or [])
-    lean = (f"на сутки {mv['lean_24h']}, на три дня {mv['lean_72h']}" if mv["lean_24h"] != mv["lean_72h"]
-            else f"и на сутки, и на три дня — {mv['lean_24h']}")
+    h72 = (mv.get("hits") or {}).get("72h")
+    lean = (f"на три дня аналитик склоняется: {mv['lean_72h']} — такие оценки сбывались в {h72['pct']}% случаев ({h72['hits']} из {h72['n']})"
+            if h72 and mv.get("lean_72h") else "")
     pc = " ".join(x for x in (mv.get("pro"), mv.get("against")) if x)
+    cap = lambda x: x[:1].upper() + x[1:] if x else x  # noqa: E731
     variants = [
-        f"Склон рынка: {lean}. " + (f"Ключевые уровни биткоина: {lv}. " if lv else "") + (f"Дальше в календаре: {ev}." if ev else ""),
-        (f"{pc} " if pc else "") + f"Итог аналитика CRYPTO NOVA AI: {lean}" + (f"; {lv}." if lv else "."),
-        (f"Решат уровни: {lv}. " if lv else "") + f"Пока {lean}" + (f" — ждём {ev}." if ev else "."),
+        (f"{cap(lean)}. " if lean else "") + (f"Ключевые уровни биткоина: {lv}. " if lv else "") + (f"Дальше в календаре: {ev}." if ev else ""),
+        (f"{pc} " if pc else "") + (f"Итог аналитика CRYPTO NOVA AI: {lean}" if lean else "") + (f"; уровни: {lv}." if lv and lean else f"Уровни: {lv}." if lv else "."),
+        (f"Решат уровни: {lv}. " if lv else "") + (f"{cap(lean)}" if lean else "") + (f" — ждём {ev}." if ev else "."),
     ]
+    variants = [re.sub(r"\s+\.", ".", re.sub(r"^\.\s*", "", v)).strip() for v in variants]
     for v in variants:
-        if not any(near_dup(v, r) for r in recent or []):
-            return v.strip()
-    return variants[-1].strip()
+        if v and not any(near_dup(v, r) for r in recent or []):
+            return v
+    return variants[-1] or "Данных аналитика сейчас нет."
 
 
 LINE_MAX = 320   # lint: a visible line longer than this is «слишком длинный абзац»
@@ -862,9 +897,9 @@ class Channel:
              "демо-счета и названия стратегий.")
 
     PROMPTS = {
-        "morning": "Напиши утренний пост. Структура строго:\n<b>Доброе утро, дорогие подписчики!</b>\n<b>Утренний обзор рынка · {date}</b>\n\n<b>Рынок:</b> три строки через «— »: «— <b>Биткоин</b> $… (±…%)», то же для ETH и SOL; без индекса страха и жадности.\n\n<b>Аналитика:</b> один-два абзаца: что сейчас двигает рынок (новости из news с их механизмом, если они есть; если нет — режим и потоки), как ведёт себя биткоин относительно альтов.\n\n<b>Ключевые факторы:</b> 2–3 коротких пункта, каждый с новой строки через «— ».\n\n<b>Уровни на день:</b> две строки из btc_levels: «— Сопротивление: …» и «— Поддержка: …» (числа <b>жирным</b>); без вероятностей, без слов «сценарий», «основной», «запасной»; одной фразой — что будет значить пробой каждого уровня.\n\n<b>Вывод CRYPTO NOVA AI:</b> 2–3 предложения из market_view (если его нет — из system_line по смыслу): склон на сутки и на три дня словами (lean_24h, lean_72h — без чисел-вероятностей), ключевые уровни из market_view.levels в виде «выше … — …, ниже … — …», что за и что против (pro, against), ближайшие события (events). Не повторяй формулировки из recent_verdicts — каждый вывод новый. Пиши как аналитик: что произошло на рынке, что мы сделали, чего ждём. Не упоминай «автопилот», правила и условия входа, не пиши, что новых сделок не будет; спот — частями. Не пиши «входим от сильных уровней» — система так не работает. Если в данных есть events — добавь блок <b>Календарь</b> с этими строками как есть. Пост идёт подписью к картинке, поэтому строго до 800 символов (картинка уже показывает цены, зоны и сценарии с вероятностями — в тексте только уровни, не дублируй всё подряд).",
-        "news": "Напиши пост об одной новости. Влияние новости на цену — это возможность, а не факт: пиши «может», «если», а не «фиксирует», «происходит», «массовые продажи». Что сейчас на самом деле с ценой — только из market_now; что ждёт система — только из system_view (сценарии A и B). Если новость негативная, а цена не падает и system_view за рост — так и скажи честно: «на цене это пока не видно». Если новость мелкая для рынка (арест, частное мошенничество, небольшая сумма) — прямо напиши, что на биткоин она почти не влияет. Структура строго:\nПервая строка — твой заголовок: короткий и сильный, до 8 слов, по сути новости, в <b>…</b>; никаких слов «шапка», «заголовок» и т.п. Если в новости есть малоизвестная монета, проект, компания или человек — поясни одной фразой в скобках, что это (например, «HEX (токен проекта Ричарда Харта)»), чтобы понял новичок.\n\n<b>Что случилось:</b> 2–3 предложения по summary.\n\n<b>Почему это важно для рынка:</b> 2–4 предложения — механизм: кто вынужден покупать или продавать, на какие монеты влияет, что это меняет в настроении; упомяни текущую цену биткоина из данных.\n\n<b>Вывод CRYPTO NOVA AI:</b> 2 предложения: главный риск или шанс от новости и что сейчас говорит аналитик CRYPTO NOVA AI (market_view: склон на сутки и на три дня словами, один ключевой уровень) — если market_view нет, возьми фразу из system_line по смыслу. Фразу «не торгуем вдогонку» не пиши, если chase_used = true. Не повторяй формулировки из recent_verdicts. Пиши как аналитик: что произошло на рынке, что мы сделали, чего ждём. Не упоминай «автопилот», правила и условия входа, не пиши, что новых сделок не будет. Длина до 1200 символов. Ссылку НЕ вставляй — её добавят после.",
-        "evening": "Напиши вечерний пост. Структура строго:\n<b>Итоги дня · {date}</b>\n\n<b>Главные события:</b> 2–3 пункта с новой строки «1.», «2.», «3.» — из news (с механизмом одной фразой); если новостей нет — главные движения рынка.\n\n<b>Как вёл себя рынок:</b> пункты через «— »: биткоин, эфир, солана с ценой и изменением за сутки (цены <b>жирным</b>), одна строка — кто вырос и кто упал сильнее всех.\n\n<b>Итог дня по счетам:</b> три строки из day_result: «— Фьючерсы: …» (строку futures_line целиком: итог, закрытые сделки и открытые позиции), «— Спот: …», «— Всего за день: …» (суммы со знаком, <b>жирным</b>) — это реальный счёт CRYPTO NOVA AI на OKX; если day_result нет — раздел пропусти.\n\n<b>Что дальше:</b> одна строка «— Уровни на завтра: сопротивление …, поддержка …» из btc_levels (числа <b>жирным</b>), без вероятностей и без слов «сценарий». Затем строки через «— »: «— Краткосрочно:» (по стрессу рынка и импульсу), «Среднесрочно:» (по тренду и зонам), «Долгосрочно:» (по режиму 200-дневной) — без новых чисел, только из данных.\n\n<b>Вывод CRYPTO NOVA AI:</b> 2–3 предложения из market_view (если его нет — из system_line по смыслу): склон на сутки и на три дня словами (lean_24h, lean_72h — без чисел-вероятностей), ключевые уровни из market_view.levels («выше … — …, ниже … — …»), что за и что против (pro, against), ближайшие события (events); не пиши о несбывшихся прогнозах. Не повторяй формулировки из recent_verdicts. Пиши как аналитик: что произошло на рынке, что мы сделали, чего ждём. Не упоминай «автопилот», правила и условия входа, не пиши, что новых сделок не будет. Уровни на завтра называй только из btc_levels; зоны из btc_zones — это дальние ориентиры, упоминай их только как «если пробьём …, следующая зона …», не как ожидание на завтра. Пост идёт подписью к картинке, поэтому строго до 800 символов: каждый раздел — 1–2 коротких предложения, «Главные события» — максимум 2 пункта."
+        "morning": "Напиши утренний пост. Структура строго:\n<b>Доброе утро, дорогие подписчики!</b>\n<b>Утренний обзор рынка · {date}</b>\n\n<b>Рынок:</b> три строки через «— »: «— <b>Биткоин</b> $… (±…%)», то же для ETH и SOL; без индекса страха и жадности.\n\n<b>Аналитика:</b> один-два абзаца: что сейчас двигает рынок (новости из news с их механизмом, если они есть; если нет — режим и потоки), как ведёт себя биткоин относительно альтов.\n\n<b>Ключевые факторы:</b> 2–3 коротких пункта, каждый с новой строки через «— ».\n\n<b>Уровни на день:</b> две строки из btc_levels: «— Сопротивление: …» и «— Поддержка: …» (числа <b>жирным</b>); без вероятностей, без слов «сценарий», «основной», «запасной»; одной фразой — что будет значить пробой каждого уровня.\n\n<b>Вывод CRYPTO NOVA AI:</b> 2–3 предложения из market_view (если его нет — из system_line по смыслу): без прогноза направления на сутки (он не лучше монетки; раздел система допишет сама по market_view с долей сбывшихся оценок), ключевые уровни из market_view.levels в виде «выше … — …, ниже … — …», что за и что против (pro, against), ближайшие события (events). Не повторяй формулировки из recent_verdicts — каждый вывод новый. Пиши как аналитик: что произошло на рынке, что мы сделали, чего ждём. Не упоминай «автопилот», правила и условия входа, не пиши, что новых сделок не будет; спот — частями. Не пиши «входим от сильных уровней» — система так не работает. Если в данных есть events — добавь блок <b>Календарь</b> с этими строками как есть. Пост идёт подписью к картинке, поэтому строго до 800 символов (картинка уже показывает цены, зоны и сценарии с вероятностями — в тексте только уровни, не дублируй всё подряд).",
+        "news": "Напиши пост об одной новости. Влияние новости на цену — это возможность, а не факт: пиши «может», «если», а не «фиксирует», «происходит», «массовые продажи». Что сейчас на самом деле с ценой — только из market_now; что ждёт система — только из system_view (сценарии A и B). Если новость негативная, а цена не падает и system_view за рост — так и скажи честно: «на цене это пока не видно». Если новость мелкая для рынка (арест, частное мошенничество, небольшая сумма) — прямо напиши, что на биткоин она почти не влияет. Структура строго:\nПервая строка — твой заголовок: короткий и сильный, до 8 слов, по сути новости, в <b>…</b>; никаких слов «шапка», «заголовок» и т.п. Если в новости есть малоизвестная монета, проект, компания или человек — поясни одной фразой в скобках, что это (например, «HEX (токен проекта Ричарда Харта)»), чтобы понял новичок.\n\n<b>Что случилось:</b> 2–3 предложения по summary.\n\n<b>Почему это важно для рынка:</b> 2–4 предложения — механизм: кто вынужден покупать или продавать, на какие монеты влияет, что это меняет в настроении; упомяни текущую цену биткоина из данных.\n\n<b>Вывод CRYPTO NOVA AI:</b> 2 предложения: главный риск или шанс от новости и что сейчас говорит аналитик CRYPTO NOVA AI (market_view: один ключевой уровень, без прогноза направления) — если market_view нет, возьми фразу из system_line по смыслу. Фразу «не торгуем вдогонку» не пиши, если chase_used = true. Не повторяй формулировки из recent_verdicts. Пиши как аналитик: что произошло на рынке, что мы сделали, чего ждём. Не упоминай «автопилот», правила и условия входа, не пиши, что новых сделок не будет. Длина до 1200 символов. Ссылку НЕ вставляй — её добавят после.",
+        "evening": "Напиши вечерний пост. Структура строго:\n<b>Итоги дня · {date}</b>\n\n<b>Главные события:</b> 2–3 пункта с новой строки «1.», «2.», «3.» — из news (с механизмом одной фразой); если новостей нет — главные движения рынка.\n\n<b>Как вёл себя рынок:</b> пункты через «— »: биткоин, эфир, солана с ценой и изменением за сутки (цены <b>жирным</b>), одна строка — кто вырос и кто упал сильнее всех.\n\n<b>Итог дня по счетам:</b> три строки из day_result: «— Фьючерсы: …» (строку futures_line целиком: итог, закрытые сделки и открытые позиции), «— Спот: …», «— Всего за день: …» (суммы со знаком, <b>жирным</b>) — это реальный счёт CRYPTO NOVA AI на OKX; если day_result нет — раздел пропусти.\n\n<b>Что дальше:</b> одна строка «— Уровни на завтра: сопротивление …, поддержка …» из btc_levels (числа <b>жирным</b>), без вероятностей и без слов «сценарий». Затем строки через «— »: «— Краткосрочно:» (по стрессу рынка и импульсу), «Среднесрочно:» (по тренду и зонам), «Долгосрочно:» (по режиму 200-дневной) — без новых чисел, только из данных.\n\n<b>Вывод CRYPTO NOVA AI:</b> 2–3 предложения из market_view (если его нет — из system_line по смыслу): без прогноза направления на сутки (он не лучше монетки; раздел система допишет сама по market_view с долей сбывшихся оценок), ключевые уровни из market_view.levels («выше … — …, ниже … — …»), что за и что против (pro, against), ближайшие события (events); не пиши о несбывшихся прогнозах. Не повторяй формулировки из recent_verdicts. Пиши как аналитик: что произошло на рынке, что мы сделали, чего ждём. Не упоминай «автопилот», правила и условия входа, не пиши, что новых сделок не будет. Уровни на завтра называй только из btc_levels; зоны из btc_zones — это дальние ориентиры, упоминай их только как «если пробьём …, следующая зона …», не как ожидание на завтра. Пост идёт подписью к картинке, поэтому строго до 800 символов: каждый раздел — 1–2 коротких предложения, «Главные события» — максимум 2 пункта."
     }
 
     # ------------------------------------------------------------------ posts
@@ -889,9 +924,44 @@ class Channel:
               "5) неверное направление: позитив/негатив новости или сценария перепутаны.\n"
               'Верни JSON: {"ok": true|false, "problems": ["коротко, что не так и как исправить", ...]}. Мелкие стилистические замечания не считаются ошибками.')
 
+    FORECAST_DAY = re.compile(r"(на сутки|на день|сегодня|завтра)[^.\n]{0,30}(вверх|вниз|к росту|к снижению|к падению|вырастет|упад[её]т|снизится|нейтральн)"
+                              r"|(склон|прогноз)[^.\n]{0,25}на сутки", re.I)
+
+    def honest(self, text: str, slot: str) -> str:
+        """19.12 (owner via the coordinator, web/scorecard.json): the day's up / down call and the LLM news score have no skill, so they
+        are never stated as predictions. Deterministic, after the writer: the «Вывод» paragraph comes from mv_verdict (3-day lean only
+        with its hit rate, levels as prices), the «2 из 3» corridor line carries its measured share, a news post ends with the news
+        score's measured hit rate. Idempotent."""
+        if not text:
+            return text
+        mv = market_view_facts(self.out)
+        if mv and slot in ("morning", "evening"):
+            v = mv_verdict(mv, self.recent_verdicts() if hasattr(self, "recent_verdicts") else [])
+            text = re.sub(r"(<b>Вывод CRYPTO NOVA AI:?</b>:?\s*\n?)(.*?)(?=\n\n|$)", lambda m: m.group(1) + v, text, count=1, flags=re.S)
+        if slot in ("morning", "evening") and "Коридор на сутки" not in text:
+            cl = corridor_line(self.out)
+            if cl:
+                for mark in ("<b>Уровни на день", "<b>Что дальше"):
+                    i = text.find(mark)
+                    if i >= 0:
+                        j = text.find("\n\n", i)
+                        j = len(text) if j < 0 else j
+                        text = text[:j] + "\n" + cl + text[j:]
+                        break
+        if slot.startswith("news") and "оценка влияния новостей" not in text:
+            h = hit_rates(self.out).get("news")
+            if h:
+                note = (f"Наша оценка влияния новостей на цену угадывает направление в {h['pct']}% случаев ({h['n']} проверок) — "
+                        "это информация, не прогноз.")
+                k = text.find("\n\nИсточник: <a")
+                text = (text[:k] + "\n\n" + note + text[k:]) if k >= 0 else (text + "\n\n" + note)
+        return text
+
     def lint(self, out: str, facts: dict) -> list[str]:
         """Deterministic pre-publish checks (no LLM)."""
         probs = []
+        if self.FORECAST_DAY.search(re.sub(r"<[^>]+>", "", out or "")):
+            probs.append("прогноз направления на сутки не публикуем (на истории он не лучше монетки) — только факты: цена, уровни, коридор с долей попаданий, результаты системы")
         if re.search(r"шапка|заголовок:", out, re.I):
             probs.append("в тексте служебное слово «шапка/заголовок»")
         bad = [ln for ln in out.splitlines() if latin_heavy(ln)]
@@ -958,7 +1028,7 @@ class Channel:
             except Exception as e:  # noqa: BLE001
                 self.last_review.append({"attempt": attempt + 1, "error": str(e)[:200]})
                 return None
-            out = split_long(re.sub(r"<b>\s*Шапка\s*</b>\s*\n?", "", (out or "").strip()))
+            out = split_long(self.honest(re.sub(r"<b>\s*Шапка\s*</b>\s*\n?", "", (out or "").strip()), slot))
             probs = [] if self.guard(out, facts) else ["в тексте есть числа, которых нет в данных — используй только числа из JSON"]
             probs += self.lint(out, facts)
             if not probs:
@@ -1355,7 +1425,7 @@ class Channel:
         t = self.post(slot, now, llm)
         if not t:
             return {"slot": slot, "sent": bool(sent), "n": sent, "why": "nothing worth posting"}
-        t = split_long(t)                          # 08.12: a long line (template verdict) must never block a whole slot
+        t = split_long(self.honest(t, slot))       # 08.12: a long line never blocks a slot; 19.12: forecasts only with their hit rate
         final = self.lint(re.sub(r"Источник: <a [^>]*>.*?</a>", "", t), {})
         if final:
             self._log(day, slot, {"blocked": final, "review": self.last_review})

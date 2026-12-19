@@ -230,6 +230,16 @@ def main(md, js):
               "WF picks (last 8): " + ", ".join(f"{p['test']}:{p['pick']}" for p in X["wf_picks"][-8:]), ""]
     open(md, "w").write("\n".join(L))
     print("\n".join(L))
+    if os.environ.get("GITHUB_ACTIONS"):  # annotations: the session reads these (artifact downloads are blocked there)
+        print(f"::notice title=ts405 gate::{out['gate']} paper LS12 pre/post {out['paper_claim']}")
+        for sym, X in out["coins"].items():
+            for k in ("BH", "BHV", "WF", "LF1", "LF3", "LF6", "LF12", "LS1", "LS3", "LS6", "LS12"):
+                row = X["table"][k]
+                txt = " ; ".join(f"{p} " + (f"S{v['sharpe']} {v['ret']}% dd{v['mdd']} cagr{v['cagr']}" if v else "-") for p, v in row.items())
+                print(f"::notice title=ts405 {sym} {k}::{txt}")
+            print(f"::notice title=ts405 {sym} now::boot p {X['wf_boot_p_L2Y']} ; first {X['first']} last {X['last']} {X['last_close']} ; "
+                  + ", ".join(f"{k} {v}" for k, v in X["signal_now"].items())
+                  + " ; picks " + ", ".join(f"{p['test']}:{p['pick']}" for p in X["wf_picks"][-10:]))
 
 
 if __name__ == "__main__":

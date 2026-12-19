@@ -66,11 +66,16 @@ def round_at(o, h, l, c, i, S, hor):
     e = c[i]
     for j in range(i + 1, end + 1):
         if l[j] <= S:
-            x = min(S, o[j])
+            x = min(S, o[j]) if o[j] == o[j] else S
             return j, x / e * (1 - FEE) ** 2 - 1, True
     if i + hor > n - 1:
         return None
-    return end, c[end] / e * (1 - FEE) ** 2 - 1, False
+    k = end
+    while k > i and c[k] != c[k]:   # a data gap at the mark bar → the last valid close (fix after run 1: nan in H2)
+        k -= 1
+    if k == i:
+        return None
+    return end, c[k] / e * (1 - FEE) ** 2 - 1, False
 
 
 def stats(rows):

@@ -1,0 +1,37 @@
+name: research-bear-rally408
+# 19.12 (market-view daily study, backlog 408): strong up day (≥ +3 %) in a falling market — new leverage vs short covering, 24/72 h.
+# scripts/research/bear_rally408.py — public data.binance.vision files only, no keys, no trading. Manual only.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: bear-rally408, cancel-in-progress: false }
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/cache@v4
+        with:
+          path: /tmp/mvcache
+          key: bearr408-${{ github.run_id }}
+          restore-keys: |
+            crowdunl-
+            bearr408-
+            fflip-
+            rangebrk-
+            deepsma-
+            capitreb-
+            lowerhigh-
+            postflush-
+            mvhist-
+      - name: Study
+        run: python scripts/research/bear_rally408.py docs/research/bear_rally408_2026-12-19.md docs/research/bear_rally408_2026-12-19.json
+      - name: Commit
+        run: |
+          git config user.name "cnq-bot"; git config user.email "cnq-bot@users.noreply.github.com"
+          git add docs/research/bear_rally408_2026-12-19.md docs/research/bear_rally408_2026-12-19.json && git commit -q -m "market-view: 24h bear-rally408 study [skip ci]" || exit 0
+          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep $((i*7)); done

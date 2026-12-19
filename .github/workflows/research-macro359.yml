@@ -1,0 +1,23 @@
+name: research-macro359
+# 19.12 backlog 359: US macro releases (CPI/NFP/FOMC) — first 30-min move continues or reverts over 4h/24h, BTC/ETH/SOL 15m, 2 years, placebo (scripts/research/macro30m359.py, pre-registered). Research only.
+on:
+  push:
+    branches: ["research/*-m359"]
+    paths: ["scripts/research/macro30m359.py", ".github/workflows/research-macro359.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python scripts/research/macro30m359.py m359.md m359.json
+      - run: cat m359.md >> "$GITHUB_STEP_SUMMARY"
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: m359, path: "m359.*" }

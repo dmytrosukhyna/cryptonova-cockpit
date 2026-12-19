@@ -1,0 +1,31 @@
+name: research-spot-stop409
+# 19.12 backlog 409: a core spot buy within 0–1 / 1–3 / 3–5 % over a fixed spot stop (7-day low − 0.5 % and a random-walk baseline), BTC/ETH/SOL 15m, 2 years, pre-registered (scripts/research/spot_stop409.py). Research only.
+on:
+  push:
+    branches: ["research/*-ss409"]
+    paths: ["scripts/research/spot_stop409.py", ".github/workflows/research-spot-stop409.yml"]
+  workflow_dispatch:
+    inputs:
+      data_run: { description: "research-loop-data run id (empty = newest)", required: false, default: "" }
+permissions:
+  contents: read
+  actions: read
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q numpy pandas
+      - name: lab data (newest research-loop-data)
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          rid="${{ inputs.data_run }}"
+          [ -n "$rid" ] || rid=$(gh run list -R "${{ github.repository }}" -w research-loop-data.yml --status success -L 1 --json databaseId -q '.[0].databaseId')
+          gh run download "$rid" -R "${{ github.repository }}" -n loop-lab-data -D .
+          test -f lab.npz
+      - run: python -W ignore scripts/research/spot_stop409.py lab.npz ss409.json
+      - uses: actions/upload-artifact@v4
+        with: { name: ss409, path: ss409.json }

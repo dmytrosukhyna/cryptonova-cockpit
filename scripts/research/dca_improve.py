@@ -5,7 +5,8 @@ The base is the real pilot as it runs today: d1 rules (entry: closed 15m bar RSI
 > upper → short; base order + 5 safety orders 1.5 % apart, volume ×1.5; take profit 0.6 % from the average; no stop), $50 isolated
 margin ×5 per bot, ≤ 10 bots at a time, both sides, one bot per coin and side, the real pilot's coin list (okx_dca.COINS), the
 sleeve kill at −$200 (sleeve P/L since the last kill / start ≤ −200 → everything closed at the next bar's open with 0.3 %
-slippage, no new bots for 24 h, then it starts again — the count is reported). Costs as the paper desks: 0.05 % a side, funding
+slippage, no new bots for 24 h, then it starts again from a fresh $500 as if the owner re-armed it — the refill is NOT profit: the
+equity curve subtracts it, so every loss stays counted; the number of kills and the refilled $ are reported). Costs as the paper desks: 0.05 % a side, funding
 0.01 % / 8 h. Liquidation: OKX isolated, tier-1 maintenance margin rate by coin (BTC / ETH 0.4 %, the other majors 0.5 %, the
 small ones 1 % — at ≤ $2 500 notional every coin is in tier 1), recomputed after every safety fill from the new average and margin
 (dca_desk.step_bot: liquidated when the open loss ≥ margin − MMR × notional; the adverse extreme of the bar is checked first).
@@ -169,7 +170,7 @@ def sim(D, coins, F, sig, i0, i1, var, kill=True):
     st = {"cash": BUDGET, "open": [], "closed": [], "liq": 0}
     eq = np.full(i1 - i0, np.nan)
     pend_kill, pause_until, base_eq = False, 0, BUDGET
-    kills, liq_early = 0, 0
+    kills, liq_early, injected = 0, 0, 0.0
     stuck3 = botbars = 0
     btc = "BTC" in ci
     for i in range(i0, i1):
@@ -183,7 +184,10 @@ def sim(D, coins, F, sig, i0, i1, var, kill=True):
                     DD.close_bot(st, b, t, DD.upnl(b, o * (1 - s * SLIP)) - b["fees"] - b["cost"] * DD.FEE - fund, "стоп рукава")
             pend_kill = False
             pause_until = t + DAY
-            base_eq = st["cash"]
+            # 19.12: after a kill the owner re-arms a fresh $500 (the loss stays counted): «injected» is subtracted from the equity
+            injected += BUDGET - st["cash"]
+            st["cash"] = BUDGET
+            base_eq = BUDGET
         for b in list(st["open"]):
             k = ci[b["coin"]]
             bar = (P[k, 0, i], P[k, 1, i], P[k, 2, i], P[k, 3, i])
@@ -243,8 +247,9 @@ def sim(D, coins, F, sig, i0, i1, var, kill=True):
                     b["step"] = cc["step"]
                 st["open"].append(b)
                 n_side[side] += 1
-        eq[i - i0] = st["cash"] + sum(DD.upnl(b, P[ci[b["coin"]], 3, i]) - b["fees"] for b in st["open"] if P[ci[b["coin"]], 3, i] == P[ci[b["coin"]], 3, i])
-    return st, eq, {"kills": kills, "liq": st["liq"], "liq_early": liq_early, "stuck3": stuck3 / botbars if botbars else 0.0}
+        eq[i - i0] = st["cash"] - injected + sum(DD.upnl(b, P[ci[b["coin"]], 3, i]) - b["fees"] for b in st["open"] if P[ci[b["coin"]], 3, i] == P[ci[b["coin"]], 3, i])
+    return st, eq, {"kills": kills, "liq": st["liq"], "liq_early": liq_early, "stuck3": stuck3 / botbars if botbars else 0.0,
+                    "refilled_usd": round(injected, 2)}
 
 
 def window_metrics(D, st, eq, i0, a, b):
@@ -403,7 +408,7 @@ def main(path, only=None):
 def report(res, vs, vmap, crashes, worst3, nokill, coins, d2y, d12, dh, dend, tagday):
     g = lambda s, k: "—" if s.get(k) is None else s.get(k)  # noqa: E731
     head = ("| Вариант | Сделок | % в плюсе | $ на $100 | в месяц на $100 | Худший бот, $ | Макс. просадка рукава, $ | Держит: медиана / p90 / макс, ч | "
-            "≥3 страховок, доля времени | Ликвидаций (до последней страховки) | Стопов рукава | 12 мес., $ на $100 | Отложенные, $ на $100 | t к отсчёту | Вердикт |")
+            "≥3 страховок, доля времени | Ликвидаций (до последней страховки) | Стопов рукава (долив за всё окно) | 12 мес., $ на $100 | Отложенные, $ на $100 | t к отсчёту | Вердикт |")
     sep = "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"
 
     def line(v):
@@ -411,11 +416,12 @@ def report(res, vs, vmap, crashes, worst3, nokill, coins, d2y, d12, dh, dend, ta
         te = res[v].get("test") or {}
         return (f"| {v} — {TITLES[v]} | {a.get('n', 0)} | {g(a, 'win_pct')} | {g(a, 'net_per_100')} | {g(a, 'per_100_month')} | {g(a, 'worst_bot')} | "
                 f"{g(a, 'max_dd_usd')} | {g(a, 'hold_med_h')} / {g(a, 'hold_p90_h')} / {g(a, 'hold_max_h')} | {res[v]['ex']['stuck3']:.1%} | "
-                f"{g(a, 'liq')} ({g(a, 'liq_early')}) | {res[v]['ex']['kills']} | {g(b, 'net_per_100')} | {g(h, 'net_per_100')} | {te.get('t', '—')} | "
+                f"{g(a, 'liq')} ({g(a, 'liq_early')}) | {res[v]['ex']['kills']} (долив ${res[v]['ex'].get('refilled_usd', 0):.0f}) | {g(b, 'net_per_100')} | {g(h, 'net_per_100')} | {te.get('t', '—')} | "
                 f"{vmap.get(v, 'отсчёт')} |")
     md = [f"# Улучшение реального DCA · {tagday}", "",
           f"Только история, реальный счёт не трогается. База — реальный пилот как сейчас: правила d1, 10 ботов × $50 изолированной маржи ×5, "
-          f"обе стороны, монеты пилота ({len(coins)}: {', '.join(coins)}), стоп рукава −$200 (всё закрыть, сутки без новых ботов, потом снова). "
+          f"обе стороны, монеты пилота ({len(coins)}: {', '.join(coins)}), стоп рукава −$200 (всё закрыть, сутки без новых ботов, потом снова с новыми $500, "
+          "как если бы владелец перезапустил; долив не считается прибылью — все убытки остаются в итоге). "
           f"Данные Binance 15м (lab.npz). Окна: 2 года {d2y}–{dh}, 12 месяцев {d12}–{dh}, отложенные 90 дней {dh}–{dend}. Ликвидация — изолированная "
           "маржа OKX, ставка поддержания первого уровня по монете (BTC/ETH 0,4 %, крупные 0,5 %, малые 1 %), пересчёт цены ликвидации после каждой "
           f"страховки. Семейство «{FAMILY}», BH по всем вариантам; проверка — разница дневного P/L вариант − отсчёт за 2 года (t), плюс разница > 0 "

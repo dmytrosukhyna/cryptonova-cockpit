@@ -945,21 +945,21 @@
   "lev20_d1": {
    "w": {
     "2y": {
-     "n": 15110,
-     "net_per_100": -1203.49,
-     "net_usd": -6017.43,
+     "n": 15109,
+     "net_per_100": -1203.95,
+     "net_usd": -6019.74,
      "days": 730,
-     "per_100_month": -50.12,
+     "per_100_month": -50.14,
      "win_pct": 97.6,
      "worst_bot": -54.28,
-     "max_dd_usd": 6056.86,
+     "max_dd_usd": 6059.17,
      "hold_med_h": 1.2,
      "hold_p90_h": 12.2,
      "hold_max_h": 306.2,
      "liq": 224,
      "liq_early": 0,
      "tail": 0,
-     "kill_closes": 134
+     "kill_closes": 133
     },
     "12m": {
      "n": 6821,
@@ -1000,11 +1000,11 @@
     "kills": 28,
     "liq": 254,
     "liq_early": 0,
-    "stuck3": 0.14668015632129183,
-    "refilled_usd": 6795.82
+    "stuck3": 0.14680141932412058,
+    "refilled_usd": 6798.12
    },
    "test": {
-    "diff_day_2y": -6.0282,
+    "diff_day_2y": -6.0314,
     "t": -3.81,
     "diff_day_12m": -5.4976,
     "diff_day_holdout": -6.0981
@@ -1013,21 +1013,21 @@
   "lev30_d1": {
    "w": {
     "2y": {
-     "n": 14999,
-     "net_per_100": -1879.9,
-     "net_usd": -9399.49,
+     "n": 14994,
+     "net_per_100": -1887.19,
+     "net_usd": -9435.97,
      "days": 730,
-     "per_100_month": -78.29,
+     "per_100_month": -78.59,
      "win_pct": 94.8,
      "worst_bot": -52.34,
-     "max_dd_usd": 9403.03,
+     "max_dd_usd": 9439.5,
      "hold_med_h": 1.2,
      "hold_p90_h": 11.5,
      "hold_max_h": 306.2,
      "liq": 609,
      "liq_early": 487,
      "tail": 0,
-     "kill_closes": 170
+     "kill_closes": 168
     },
     "12m": {
      "n": 6816,
@@ -1068,12 +1068,12 @@
     "kills": 48,
     "liq": 704,
     "liq_early": 558,
-    "stuck3": 0.07713416732898187,
-    "refilled_usd": 11512.94
+    "stuck3": 0.07713511551650772,
+    "refilled_usd": 11549.42
    },
    "test": {
-    "diff_day_2y": -10.6689,
-    "t": -6.27,
+    "diff_day_2y": -10.719,
+    "t": -6.32,
     "diff_day_12m": -10.0573,
     "diff_day_holdout": -20.7256
    }
@@ -1081,69 +1081,69 @@
   "lev50_d1": {
    "w": {
     "2y": {
-     "n": 2113,
-     "net_per_100": -482.15,
-     "net_usd": -2410.77,
+     "n": 16812,
+     "net_per_100": -2842.3,
+     "net_usd": -14211.5,
      "days": 730,
-     "per_100_month": -20.08,
-     "win_pct": 76.5,
-     "worst_bot": -51.33,
-     "max_dd_usd": 2410.77,
-     "hold_med_h": 0.5,
-     "hold_p90_h": 4.8,
-     "hold_max_h": 77.2,
-     "liq": 475,
-     "liq_early": 468,
+     "per_100_month": -118.37,
+     "win_pct": 77.7,
+     "worst_bot": -51.59,
+     "max_dd_usd": 14214.3,
+     "hold_med_h": 0.8,
+     "hold_p90_h": 7.5,
+     "hold_max_h": 163.0,
+     "liq": 3574,
+     "liq_early": 3552,
      "tail": 0,
-     "kill_closes": 23
+     "kill_closes": 184
     },
     "12m": {
-     "n": 0,
-     "net_per_100": 0.0,
-     "net_usd": 0.0,
+     "n": 7696,
+     "net_per_100": -1250.39,
+     "net_usd": -6251.95,
      "days": 365,
-     "per_100_month": 0.0,
-     "win_pct": null,
-     "worst_bot": 0.0,
-     "max_dd_usd": 0.0,
-     "hold_med_h": null,
-     "hold_p90_h": null,
-     "hold_max_h": null,
-     "liq": 0,
-     "liq_early": 0,
+     "per_100_month": -104.15,
+     "win_pct": 77.6,
+     "worst_bot": -51.28,
+     "max_dd_usd": 6261.2,
+     "hold_med_h": 1.0,
+     "hold_p90_h": 10.0,
+     "hold_max_h": 163.0,
+     "liq": 1636,
+     "liq_early": 1628,
      "tail": 0,
-     "kill_closes": 0
+     "kill_closes": 90
     },
     "holdout": {
-     "n": 0,
-     "net_per_100": 0.0,
-     "net_usd": 0.0,
+     "n": 1900,
+     "net_per_100": -447.67,
+     "net_usd": -2238.36,
      "days": 90,
-     "per_100_month": 0.0,
-     "win_pct": null,
-     "worst_bot": 0.0,
-     "max_dd_usd": 0.0,
-     "hold_med_h": null,
-     "hold_p90_h": null,
-     "hold_max_h": null,
-     "liq": 0,
-     "liq_early": 0,
+     "per_100_month": -151.21,
+     "win_pct": 75.7,
+     "worst_bot": -51.26,
+     "max_dd_usd": 2254.9,
+     "hold_med_h": 1.0,
+     "hold_p90_h": 7.8,
+     "hold_max_h": 161.2,
+     "liq": 431,
+     "liq_early": 422,
      "tail": 0,
-     "kill_closes": 0
+     "kill_closes": 31
     }
    },
    "ex": {
-    "kills": 9,
-    "liq": 475,
-    "liq_early": 468,
-    "stuck3": 0.0020623153670363973,
-    "refilled_usd": 1935.25
+    "kills": 72,
+    "liq": 4005,
+    "liq_early": 3974,
+    "stuck3": 0.0007824560661492588,
+    "refilled_usd": 16270.94
    },
    "test": {
-    "diff_day_2y": -1.0794,
-    "t": -0.92,
-    "diff_day_12m": 3.0951,
-    "diff_day_holdout": 2.4763
+    "diff_day_2y": -17.2699,
+    "t": -12.0,
+    "diff_day_12m": -14.1505,
+    "diff_day_holdout": -22.0969
    }
   },
   "lev10_d3": {
@@ -1217,21 +1217,21 @@
   "lev20_d3": {
    "w": {
     "2y": {
-     "n": 9889,
-     "net_per_100": -853.18,
-     "net_usd": -4265.89,
+     "n": 9913,
+     "net_per_100": -844.83,
+     "net_usd": -4224.15,
      "days": 730,
-     "per_100_month": -35.53,
+     "per_100_month": -35.18,
      "win_pct": 94.9,
      "worst_bot": -51.34,
-     "max_dd_usd": 4323.05,
+     "max_dd_usd": 4281.3,
      "hold_med_h": 3.0,
      "hold_p90_h": 27.8,
      "hold_max_h": 1228.8,
-     "liq": 417,
-     "liq_early": 386,
+     "liq": 419,
+     "liq_early": 388,
      "tail": 0,
-     "kill_closes": 89
+     "kill_closes": 85
     },
     "12m": {
      "n": 4401,
@@ -1270,14 +1270,14 @@
    },
    "ex": {
     "kills": 22,
-    "liq": 476,
-    "liq_early": 441,
-    "stuck3": 0.13436809675626546,
-    "refilled_usd": 5147.48
+    "liq": 478,
+    "liq_early": 443,
+    "stuck3": 0.13474002895352818,
+    "refilled_usd": 5105.73
    },
    "test": {
-    "diff_day_2y": -3.6519,
-    "t": -3.43,
+    "diff_day_2y": -3.5946,
+    "t": -3.42,
     "diff_day_12m": -1.5839,
     "diff_day_holdout": -7.4028
    }
@@ -1286,20 +1286,20 @@
    "w": {
     "2y": {
      "n": 11041,
-     "net_per_100": -1083.15,
-     "net_usd": -5415.75,
+     "net_per_100": -1086.33,
+     "net_usd": -5431.63,
      "days": 730,
-     "per_100_month": -45.11,
+     "per_100_month": -45.24,
      "win_pct": 86.8,
      "worst_bot": -50.76,
-     "max_dd_usd": 5440.8,
+     "max_dd_usd": 5456.68,
      "hold_med_h": 2.8,
      "hold_p90_h": 22.0,
      "hold_max_h": 540.8,
-     "liq": 1372,
-     "liq_early": 1360,
+     "liq": 1374,
+     "liq_early": 1362,
      "tail": 0,
-     "kill_closes": 92
+     "kill_closes": 89
     },
     "12m": {
      "n": 4738,
@@ -1338,14 +1338,14 @@
    },
    "ex": {
     "kills": 28,
-    "liq": 1572,
-    "liq_early": 1557,
-    "stuck3": 0.005497773979878478,
-    "refilled_usd": 6366.95
+    "liq": 1574,
+    "liq_early": 1559,
+    "stuck3": 0.005499929155055968,
+    "refilled_usd": 6382.83
    },
    "test": {
-    "diff_day_2y": -5.2355,
-    "t": -4.74,
+    "diff_day_2y": -5.2573,
+    "t": -4.79,
     "diff_day_12m": -3.1247,
     "diff_day_holdout": -9.9197
    }
@@ -1353,69 +1353,69 @@
   "lev50_d3": {
    "w": {
     "2y": {
-     "n": 16110,
-     "net_per_100": -2049.59,
-     "net_usd": -10247.94,
+     "n": 16151,
+     "net_per_100": -2019.94,
+     "net_usd": -10099.7,
      "days": 730,
-     "per_100_month": -85.35,
-     "win_pct": 58.8,
+     "per_100_month": -84.12,
+     "win_pct": 58.9,
      "worst_bot": -51.27,
-     "max_dd_usd": 10252.72,
+     "max_dd_usd": 10104.48,
      "hold_med_h": 1.5,
      "hold_p90_h": 10.2,
      "hold_max_h": 168.8,
-     "liq": 6488,
-     "liq_early": 6480,
+     "liq": 6497,
+     "liq_early": 6490,
      "tail": 0,
-     "kill_closes": 158
+     "kill_closes": 142
     },
     "12m": {
-     "n": 7342,
-     "net_per_100": -922.43,
-     "net_usd": -4612.15,
+     "n": 7349,
+     "net_per_100": -894.65,
+     "net_usd": -4473.27,
      "days": 365,
-     "per_100_month": -76.83,
-     "win_pct": 58.5,
-     "worst_bot": -51.26,
-     "max_dd_usd": 4620.76,
+     "per_100_month": -74.52,
+     "win_pct": 58.7,
+     "worst_bot": -37.78,
+     "max_dd_usd": 4481.88,
      "hold_med_h": 1.8,
      "hold_p90_h": 12.8,
      "hold_max_h": 168.8,
      "liq": 2972,
-     "liq_early": 2971,
+     "liq_early": 2972,
      "tail": 0,
-     "kill_closes": 78
+     "kill_closes": 64
     },
     "holdout": {
-     "n": 1806,
-     "net_per_100": -307.77,
-     "net_usd": -1538.85,
+     "n": 1784,
+     "net_per_100": -285.13,
+     "net_usd": -1425.64,
      "days": 90,
-     "per_100_month": -103.96,
-     "win_pct": 55.9,
+     "per_100_month": -96.31,
+     "win_pct": 56.8,
      "worst_bot": -51.26,
-     "max_dd_usd": 1543.01,
+     "max_dd_usd": 1430.18,
      "hold_med_h": 1.5,
      "hold_p90_h": 11.0,
      "hold_max_h": 240.0,
-     "liq": 776,
-     "liq_early": 775,
+     "liq": 749,
+     "liq_early": 748,
      "tail": 0,
-     "kill_closes": 22
+     "kill_closes": 24
     }
    },
    "ex": {
     "kills": 54,
-    "liq": 7264,
-    "liq_early": 7255,
-    "stuck3": 0.00024347391209933735,
-    "refilled_usd": 11712.01
+    "liq": 7246,
+    "liq_early": 7238,
+    "stuck3": 0.00022033313053915847,
+    "refilled_usd": 11518.65
    },
    "test": {
-    "diff_day_2y": -11.8396,
-    "t": -10.43,
-    "diff_day_12m": -10.3391,
-    "diff_day_holdout": -15.2805
+    "diff_day_2y": -11.6362,
+    "t": -10.06,
+    "diff_day_12m": -9.9587,
+    "diff_day_holdout": -14.0364
    }
   }
  },
@@ -1430,7 +1430,7 @@
   "step_atr10": "не прошла",
   "step_atr20": "не прошла",
   "quality": "не прошла",
-  "side6": "не прошла",
+  "side6": "прошла",
   "lev10_d1": "не прошла",
   "lev20_d1": "не прошла",
   "lev30_d1": "не прошла",
@@ -1444,10 +1444,10 @@
   {
    "day": "2024-08-05",
    "in_data": true,
-   "sleeve_drop_usd": 0.0,
+   "sleeve_drop_usd": -187.34,
    "btc_drop_pct": -15.9,
-   "worst_bot": 0.0,
-   "liq": 0,
+   "worst_bot": -50.25,
+   "liq": 1,
    "kill_fires": false
   },
   {
@@ -1455,94 +1455,94 @@
    "in_data": true,
    "sleeve_drop_usd": 0.0,
    "btc_drop_pct": -13.8,
-   "worst_bot": 0.0,
-   "liq": 0,
+   "worst_bot": -50.13,
+   "liq": 1,
    "kill_fires": false
   },
   {
    "day": "2025-04-07",
    "in_data": true,
-   "sleeve_drop_usd": 0.0,
+   "sleeve_drop_usd": -45.06,
    "btc_drop_pct": -5.0,
-   "worst_bot": 0.0,
-   "liq": 0,
+   "worst_bot": -50.84,
+   "liq": 3,
    "kill_fires": false
   },
   {
    "day": "2025-10-10",
    "in_data": true,
-   "sleeve_drop_usd": 0.0,
+   "sleeve_drop_usd": -386.14,
    "btc_drop_pct": -16.5,
-   "worst_bot": 0.0,
-   "liq": 0,
-   "kill_fires": false
+   "worst_bot": -51.33,
+   "liq": 8,
+   "kill_fires": true
   },
   {
    "day": "2026-01-31",
    "in_data": true,
-   "sleeve_drop_usd": 0.0,
+   "sleeve_drop_usd": -166.98,
    "btc_drop_pct": -11.5,
-   "worst_bot": 0.0,
-   "liq": 0,
+   "worst_bot": -51.15,
+   "liq": 4,
    "kill_fires": false
   },
   {
    "day": "2026-02-05",
    "in_data": true,
-   "sleeve_drop_usd": 0.0,
+   "sleeve_drop_usd": -64.69,
    "btc_drop_pct": -18.2,
-   "worst_bot": 0.0,
-   "liq": 0,
+   "worst_bot": -50.54,
+   "liq": 2,
    "kill_fires": false
   },
   {
    "day": "2026-11-20",
    "in_data": true,
-   "sleeve_drop_usd": 0.0,
+   "sleeve_drop_usd": -59.82,
    "btc_drop_pct": -11.0,
-   "worst_bot": 0.0,
+   "worst_bot": 0.06,
    "liq": 0,
    "kill_fires": false
   },
   {
    "day": "2026-12-05",
    "in_data": true,
-   "sleeve_drop_usd": 0.0,
+   "sleeve_drop_usd": -33.17,
    "btc_drop_pct": -10.3,
-   "worst_bot": 0.0,
-   "liq": 0,
+   "worst_bot": -51.7,
+   "liq": 3,
    "kill_fires": false
   }
  ],
  "worst3": [
   {
-   "day": "2023-01-11",
-   "sleeve_drop_usd": -245.02
+   "day": "2024-04-11",
+   "sleeve_drop_usd": -415.96
+  },
+  {
+   "day": "2025-10-09",
+   "sleeve_drop_usd": -384.4
+  },
+  {
+   "day": "2026-08-19",
+   "sleeve_drop_usd": -296.68
+  },
+  {
+   "day": "2025-02-01",
+   "sleeve_drop_usd": -280.54
+  },
+  {
+   "day": "2025-05-08",
+   "sleeve_drop_usd": -264.08
   },
   {
    "day": "2023-06-07",
-   "sleeve_drop_usd": -216.97
-  },
-  {
-   "day": "2023-03-13",
-   "sleeve_drop_usd": -123.22
-  },
-  {
-   "day": "2023-04-12",
-   "sleeve_drop_usd": -108.24
-  },
-  {
-   "day": "2023-03-21",
-   "sleeve_drop_usd": -63.79
-  },
-  {
-   "day": "2023-05-07",
-   "sleeve_drop_usd": -61.69
+   "sleeve_drop_usd": -250.47
   }
  ],
  "nokill": {
-  "no_kill_total_usd": -457.53,
-  "liq_total": 19,
+  "no_kill_total_usd": -3037.4,
+  "liq_total": 141,
   "worst_bot_ever": -52.75,
   "from": "2022-11-20"
  }

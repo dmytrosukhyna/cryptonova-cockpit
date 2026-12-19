@@ -299,12 +299,12 @@ def test_gate_reads_the_conveyor_contract(tmp_path=None):
     p = os.path.join(e.data, L.CONVEYOR_FILE)
     G.write_json(p, {"desks": {"bal": {"stage": "paper", "paused": True, "reason_ru": "5 убыточных сделок подряд"},
                                "lab": {"stage": "retired", "paused": False, "reason_ru": "не прошла проверку"},
-                               "own": {"stage": "ready", "paused": False}, "brk": {"stage": "lab", "paused": False}}})
+                               "own": {"stage": "ready", "paused": False}, "swp": {"stage": "lab", "paused": False}}})
     ok, why = e.allow("bal", "BTC", "LONG", 10, now)
     assert not ok and "пауз" in why and "5 убыточных" in why
     ok, why = e.allow("lab", "BTC", "LONG", 10, now)
     assert not ok and "снята" in why
-    assert e.allow("own", "BTC", "LONG", 10, now)[0] and e.allow("brk", "BTC", "LONG", 10, now)[0]
+    assert e.allow("own", "BTC", "LONG", 10, now)[0] and e.allow("swp", "BTC", "LONG", 10, now)[0]
     assert e.allow("aggr", "BTC", "LONG", 10, now)[0]                                    # not in the file → allowed
     st = e.step({"a": (10_000.0, [], 1)}, now + MIN)
     assert set(st["conveyor"]) == {"bal", "lab"} and e.public()["conveyor_paused"] == ["bal", "lab"]
@@ -420,8 +420,9 @@ def test_own_desk_records_the_skip():
         assert any("риск-слой" in ev for ev in r["events"])
 
 
-def test_neutral_basket_postpones_the_whole_rebalance(tmp_path):
+def test_neutral_basket_postpones_the_whole_rebalance(tmp_path, monkeypatch):
     from cnq.agents import ls_desk as LS
+    monkeypatch.setattr(G, "paper_pause", lambda desk: None)             # 19.12: «lsn» is paused in config/paper_pauses.json
     d = tempfile.mkdtemp()
     with risk_dir(d):
         now = _wall()

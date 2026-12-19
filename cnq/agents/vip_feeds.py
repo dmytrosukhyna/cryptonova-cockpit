@@ -621,6 +621,15 @@ def strategies(paper: dict, conv: dict, sel: dict, pf: dict, app_sig: dict, whal
         out.append(_st(f"lab_{x['id']}", name, typ, status, why, source=x.get("doc") or "autolab.json", group="lab",
                        backtest_ru=x.get("metric_ru"), next_step_ru=x.get("running_ru"),
                        sample_note_ru="Только проверка на истории — живых сделок нет."))
+    try:                                              # 19.12: paper desks paused by the owner's decision (config/paper_pauses.json)
+        from ..risk.gate import paper_pause
+        for d in out:
+            pp = paper_pause(d["key"])
+            if pp and d["status"] != "Active":
+                d.update({"status": "Paused", "status_ru": STATUS_RU["Paused"], "category": CATEGORY["Paused"],
+                          "status_why_ru": pp.get("reason_ru") or "пауза по решению владельца", "paused_since": pp.get("since")})
+    except Exception:  # noqa: BLE001
+        pass
     out.sort(key=lambda d: (_C_ORDER[d["category"]], _S_ORDER[d["status"]], 1 if d.get("group") == "lab" else 0,
                             _T_ORDER[d["type"]], -(d["updated"] or 0) if d.get("group") != "lab" else 0, d["name_ru"], d["key"]))
     al = (real or {}).get("alloc") or {}

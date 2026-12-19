@@ -112,7 +112,24 @@ def set_kill(on: bool, reason: str = "", by: str = "cli", base: str | None = Non
 
 
 # ───────────────────────────────────────────────────────────────────────────────────────────── conveyor
+def paper_pause(desk: str) -> dict | None:
+    """19.12: a paper desk paused by the owner's decision (config/paper_pauses.json «desks») → {since, reason_ru}, else None"""
+    import os as _os
+    p = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "..", "..", "config", "paper_pauses.json")
+    try:
+        import json as _json
+        d = ((_json.load(open(p, encoding="utf-8")) or {}).get("desks") or {}).get(desk)
+    except (OSError, ValueError, AttributeError):
+        return None
+    return d if isinstance(d, dict) else None
+
+
 def conveyor_block(desk: str, base: str | None = None) -> str | None:
+    """the conveyor's verdict, then the owner's paper pause (config/paper_pauses.json, 19.12)"""
+    return _conveyor_only(desk, base) or _owner_pause(desk)
+
+
+def _conveyor_only(desk: str, base: str | None = None) -> str | None:
     """the conveyor's verdict for a desk: None = allowed (no file, no desk, a malformed file), else the reason (Russian)"""
     doc, _err = read_json(L.path(L.CONVEYOR_FILE, base))
     try:
@@ -127,6 +144,11 @@ def conveyor_block(desk: str, base: str | None = None) -> str | None:
     if str(d.get("stage") or "").lower() == "retired":
         return "конвейер: стратегия снята" + (f" — {why}" if why else "")
     return None
+
+
+def _owner_pause(desk: str) -> str | None:
+    pp = paper_pause(desk)
+    return ("пауза по решению владельца" + (f" — {pp.get('reason_ru')}" if pp.get("reason_ru") else "")) if pp else None
 
 
 # ───────────────────────────────────────────────────────────────────────────────────────────── skips (the desk's record)

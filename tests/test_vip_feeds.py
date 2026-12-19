@@ -115,7 +115,7 @@ def test_strategies_one_status_set_and_real_money_only_for_active():
     assert S["aggr"]["status"] == "Active" and S["aggr"]["real_money"] and S["aggr"]["category"] == "used"
     assert S["imp"]["status"] == "Active" and S["imp"]["win_rate"] is None and S["imp"]["avg_trade_pct"] is None
     assert S["bal"]["status"] == "Validation" and not S["bal"]["real_money"]
-    assert S["brk"]["status"] == "Testing" and any("НЕ проходит" in i for i in S["brk"]["issues_ru"])
+    assert S["brk"]["status"] == "Paused" and "19.12" in S["brk"]["status_why_ru"] and any("НЕ проходит" in i for i in S["brk"]["issues_ru"])
     assert S["lst"]["status"] == "Testing" and S["lst"]["sample_note_ru"].startswith("Закрытых сделок ещё нет")
     assert S["spot_ideas"]["status"] == "Active" and S["spot_ideas"]["max_dd_pct"] is None      # no full ledger → no drawdown
     # final QA 28.10: the spot portfolio + the extra core; the 10 % active spot sleeve has a name of its own; the split has the core

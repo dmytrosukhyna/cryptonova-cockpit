@@ -1666,9 +1666,20 @@ def run_account(rows, key: str, name_ru: str, rules_ru: str, policy: str, use_fi
     """Demo account: $10 000, margin 5 % of the (realized) equity at entry, leverage = the signal's capped at 20×, the sim's fees;
     trades opened at the fill and closed when the policy closes, compounded in time order."""
     trades, skipped = [], 0
+    pause_t = None
+    try:                                              # 19.12: paused by the owner's decision (config/paper_pauses.json) — no new trades
+        from ..risk.gate import paper_pause
+        pp = paper_pause(f"app_{key}")
+        if pp and pp.get("since"):
+            pause_t = int(datetime.fromisoformat(str(pp["since"])).timestamp() * 1000)
+    except Exception:  # noqa: BLE001
+        pause_t = None
     for r in rows:
         sim = r["sim"]
         if not r["t"] or r["t"] < start_t or sim.get("fill") is None or sim.get("state") not in ("open", "closed"):
+            continue
+        if pause_t and r["t"] >= pause_t:
+            skipped += 1
             continue
         if use_filter and (flags.get(r["id"]) or {}).get("skip"):
             skipped += 1

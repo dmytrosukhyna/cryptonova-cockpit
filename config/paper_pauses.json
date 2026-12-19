@@ -1,0 +1,12 @@
+{
+  "_about": "19.12 (owner 19:02 «Да, сделай все улучшения… Принимаю твои решения», via the coordinator): paper desks negative for 2+ months with n ≥ 20 are paused — no NEW paper trades (open ones finish, the history stays). Paper only; read by cnq/risk/gate.conveyor_block, cnq/agents/app_signals.run_account and the strategies feed (status «Приостановлена» with the reason). Remove a key to resume.",
+  "desks": {
+    "app_as_is": {"since": "2026-12-19T19:10:00+02:00", "reason_ru": "в минусе 2+ месяца при n ≥ 20 — пауза по решению 19.12 (шум, а не сигнал)"},
+    "app_as_last": {"since": "2026-12-19T19:10:00+02:00", "reason_ru": "в минусе 2+ месяца при n ≥ 20 — пауза по решению 19.12 (шум, а не сигнал)"},
+    "app_improved": {"since": "2026-12-19T19:10:00+02:00", "reason_ru": "в минусе 2+ месяца при n ≥ 20 — пауза по решению 19.12 (шум, а не сигнал)"},
+    "app_both": {"since": "2026-12-19T19:10:00+02:00", "reason_ru": "«Вилка» в минусе 2+ месяца при n ≥ 20 — пауза по решению 19.12"},
+    "lsn": {"since": "2026-12-19T19:10:00+02:00", "reason_ru": "«Нейтральная корзина» в минусе 2+ месяца при n ≥ 20 — пауза по решению 19.12"},
+    "brk": {"since": "2026-12-19T19:10:00+02:00", "reason_ru": "«Пробой» в минусе 2+ месяца при n ≥ 20 (и не проходит проверку лаборатории) — пауза по решению 19.12"},
+    "lab": {"since": "2026-12-19T19:10:00+02:00", "reason_ru": "«Тест новых идей» в минусе 2+ месяца при n ≥ 20 — пауза по решению 19.12"}
+  }
+}

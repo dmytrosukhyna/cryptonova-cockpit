@@ -43,7 +43,7 @@ def test_owner_override_and_dca_pause_are_set():
     assert sp["on"] and sp["stops"] == {"BTC": 40400, "ETH": 1385, "SOL": 55.0} and sp["buyback"] == {}      # 14:18: no auto buy-backs; 05.12 07:03: BTC 40 400 (the manual buy-back; moved under the 05.12 low 40 762)
     assert "07:03" in sp["btc_1205_ru"]
     assert sp["reentry"]["btc_reclaim_4h"] == 52200
-    assert ov["dca_real_1202"]["pause"] is False and ov["dca_real_1202"]["long_only"] is False and ov["dca_real_1202"]["pause_longs"] is False and ov["dca_real_1202"]["close_longs"]
+    assert ov["dca_real_1202"]["pause"] is False and ov["dca_real_1202"]["long_only"] is False and ov["dca_real_1202"]["pause_longs"] is True and ov["dca_real_1202"]["close_longs"]
     assert ov["fut_pause_1203"]["on"] is True
     assert ov["nospotsell_1123"]["stops_keep"] is True and ov["news_guard_1203"]["armed"] is False
 

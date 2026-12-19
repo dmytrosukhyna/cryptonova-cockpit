@@ -1,0 +1,33 @@
+name: research-dca-improve
+# 19.12 (owner via the coordinator): improvements for the REAL DCA pilot (dca_real_1202) on history — tail stop, trend filter,
+# adaptive TP, ATR step, coin quality, side cap, leverage ×5…×50 (d1 / d3), the crash windows. Family «dca_improve», BH.
+# Research and paper only (scripts/research/dca_improve.py). On demand.
+on:
+  workflow_dispatch:
+    inputs:
+      variants: { description: "space-separated variants (empty = all)", default: "" }
+permissions:
+  contents: write
+  actions: read
+concurrency: { group: research-dca-improve, cancel-in-progress: false }
+jobs:
+  dca:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q numpy
+      - name: the newest lab data (research-loop-data)
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          rid=$(gh run list -w research-loop-data.yml --status success -L 1 --json databaseId -q '.[0].databaseId')
+          gh run download "$rid" -n loop-lab-data -D .
+          python -c "import numpy as n,time;T=n.load('lab.npz')['T'];print(f'::notice title=lab data::ends {(time.time()*1000-int(T[-1]))/864e5:.1f} days ago')"
+      - name: DCA improvements (2y / 12m / holdout 90d, BH)
+        run: |
+          PYTHONPATH=scripts:. python -W ignore scripts/research/dca_improve.py lab.npz ${{ inputs.variants }}
+      - name: commit (outside the posting slots; the ledger rows are never lost on a race)
+        run: |
+          bash scripts/research/ledger_commit.sh "research: DCA improvements $(date -u +%F)" "docs/research/dca_improve.md" "data/research/dca_improve.json"

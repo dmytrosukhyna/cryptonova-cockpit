@@ -1356,6 +1356,11 @@ def step(env=None, opener=None, desks: list | None = None, now: int | None = Non
             RSN.step(ctx, ova_, st, now, env, DCA_.load_state(env))
         except Exception as e:  # noqa: BLE001
             log({"ev": "real_snapshot_error", "error": str(e)[:200]}, log_path)
+        try:                                            # 19.12: one instant owner alert per real close (bots, TP / SL, liquidation, by hand)
+            from . import close_alerts as CA
+            res["close_alerts"] = CA.step(ctx, now, env)
+        except Exception as e:  # noqa: BLE001
+            log({"ev": "close_alerts_error", "error": str(e)[:200]}, log_path)
         from . import cn_system as CN                   # 04.12 (owner 08:42): «система CRYPTO NOVA AI» — OFF unless cn_system_1204 armed
         kcn = CN.armed(ova_)
         if kcn:

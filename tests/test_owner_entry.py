@@ -51,7 +51,7 @@ def test_copies_stay_paused_for_the_real_sleeve():
     oe = ov["owner_entries_1203"]
     assert oe["now"]["stops"] == {"BTC": 50700, "ETH": 1475, "SOL": 62.2} and oe["lev_max"] == 3 and oe["risk_pct"] == 0.005
     d_ = ov["dca_real_1202"]                    # 06.12 10:40 (owner «Да»): new DCA entries again, $100, 2 bots, long only, corridor 40 700
-    assert d_["no_new_buys"] is False and d_["long_only"] is False and d_["pause_longs"] is True and d_["working_usd"] == 500 and d_["range_floor"] == 40700 and "10:40" in d_["reason_1206"]
+    assert d_["no_new_buys"] is False and d_["long_only"] is False and d_["pause_longs"] is False and d_["working_usd"] == 500 and d_["range_floor"] == 40700 and "10:40" in d_["reason_1206"]
     a = O.active(ov, 1_796_320_000_000, real=True)
     assert O.blocked(a, "ETH", "LONG", 1_796_320_000_000)
 

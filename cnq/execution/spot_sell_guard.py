@@ -89,6 +89,19 @@ def apply(sells: list, buys: list, total_usd: float, c: dict, rate: dict, trend_
         budget[b["ccy"]] = budget.get(b["ccy"], 0.0) + float(b["usd"])
     for o in sells:
         x = o["ccy"]
+        if c.get("free_sells"):                              # 19.12 13:55 (owner): «снял бы все запреты» — every system sell is
+            allow = min(float(o["usd"]), room)               # allowed, only the day cap (day_cap_pct of the account) limits it
+            if allow < 10.0:
+                notes.append(f"{x}: продажа ждёт — дневной предел продаж {float(c.get('day_cap_pct') or 0.03) * 100:g}% счёта исчерпан")
+                continue
+            o2 = dict(o)
+            if allow / float(o["usd"]) < 0.999:
+                o2["_scale"] = allow / float(o["usd"])
+                o2["usd"] = round(allow, 2)
+            room -= allow
+            kept.append(o2)
+            notes.append(f"{x}: продажа системы {o.get('act', 'sell')} ${allow:.2f} (запрет снят владельцем 19.12) — {str(o.get('why') or '')[:120]}")
+            continue
         if c.get("problem_sells") and o.get("act") == "sell" and x not in CORE and PROBLEM_MARK in str(o.get("why") or ""):
             kept.append(o)                                   # 26.11 (owner): the model left the coin because of a problem
             notes.append(f"{x}: продажа при проблеме (решение владельца 26.11) — {str(o.get('why') or '')[:160]}")

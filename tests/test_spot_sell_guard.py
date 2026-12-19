@@ -36,7 +36,7 @@ def test_live_config_and_hooks():
     from cnq.execution import okx_autopilot as ap
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     c = json.load(open(os.path.join(root, "config", "owner_overrides.json")))[SG.KEY]
-    assert c["on"] and c["tp_off"] and c["stops_keep"] and c["rating_gap"] == 15 and c["day_cap_pct"] == 0.03
+    assert c["on"] and c["tp_off"] and c["stops_keep"] and c["rating_gap"] == 15 and c["day_cap_pct"] == 0.10 and c["free_sells"] is True
     assert "SG.apply(" in inspect.getsource(ap.build) and "SG.cfg(" in inspect.getsource(ap.spot_stops)
 
 
@@ -121,3 +121,14 @@ def test_problem_sells_let_a_non_core_problem_exit_through_and_keep_the_rest_blo
     assert [o["ccy"] for o in kept] == ["UNI"] and "продажа при проблеме" in notes[0]
     kept2, _ = G.apply(sells[:1], [], 11000.0, {"on": True}, {}, lambda y: False, 0.0, False)
     assert kept2 == []                                                     # without the flag: blocked as before
+
+
+def test_free_sells_1219_allows_any_sell_within_the_day_cap():
+    from cnq.execution import spot_sell_guard as SG
+    c = {"on": True, "free_sells": True, "day_cap_pct": 0.10}
+    sells = [{"ccy": "PEPE", "usd": 300.0, "act": "trim", "why": "рейтинг упал"}, {"ccy": "BTC", "usd": 600.0, "act": "trim"}]
+    kept, notes = SG.apply(sells, [], 7000.0, c, {}, lambda y: False, 100.0, False)
+    assert kept[0]["ccy"] == "PEPE" and kept[0]["usd"] == 300.0                       # room 700 − 100 sold today = 600
+    assert kept[1]["ccy"] == "BTC" and kept[1]["usd"] == 300.0 and abs(kept[1]["_scale"] - 0.5) < 1e-9
+    kept2, _ = SG.apply([{"ccy": "SHIB", "usd": 50.0, "act": "sell"}], [], 7000.0, c, {}, lambda y: False, 700.0, False)
+    assert kept2 == []                                                                 # day cap used up

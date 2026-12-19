@@ -28,7 +28,7 @@ loss, max sleeve drawdown ($, from the sleeve's high), time stuck (median / p90 
 with ≥ 3 safety orders filled), liquidations (and how many came before the last safety order filled), kills. The test per variant:
 the daily P/L difference variant − its reference over the 2-year window (t), BH over the family; «прошла» also needs a positive
 difference in the 12 months and in the holdout.
-Crash windows: the base WITHOUT the kill over named crash days (the prior day's close → the lowest sleeve equity within 3 days):
+Crash windows: the base WITHOUT the kill and without a cash limit (so the depth is measured, not cut by ruin) over named crash days (the prior day's close → the lowest sleeve equity within 3 days):
 how deep the sleeve went, the worst bot, liquidations, and whether −$200 would have fired; plus the worst 3-day drops anywhere.
 Usage: dca_improve.py LAB.npz [VARIANT…]"""
 from __future__ import annotations
@@ -214,8 +214,12 @@ def sim(D, coins, F, sig, i0, i1, var, kill=True):
                 if u <= -int(var[4:]) / 100 * b["margin"]:
                     DD.close_bot(st, b, t, u, "хвостовой стоп")
         e = st["cash"] + sum(DD.upnl(b, P[ci[b["coin"]], 3, i]) - b["fees"] for b in st["open"] if P[ci[b["coin"]], 3, i] == P[ci[b["coin"]], 3, i])
-        if kill and st["open"] and e - base_eq <= -KILL:
-            pend_kill = True
+        if kill and e - base_eq <= -KILL:
+            if st["open"]:
+                pend_kill = True
+            else:                                   # the loss came from closed bots (liquidations): re-armed at once
+                injected += BUDGET - st["cash"]
+                st["cash"], base_eq, pause_until = BUDGET, BUDGET, t + DAY
             kills += 1
         if t >= pause_until and not pend_kill and sig.get(i):
             n_side = {"L": sum(1 for b in st["open"] if b["side"] == "L"), "S": sum(1 for b in st["open"] if b["side"] == "S")}
@@ -225,8 +229,8 @@ def sim(D, coins, F, sig, i0, i1, var, kill=True):
                     break
                 if any(x["coin"] == coin and x["side"] == side for x in st["open"]):
                     continue
-                if st["cash"] - MARGIN * len(st["open"]) < MARGIN:
-                    continue
+                if kill and st["cash"] - MARGIN * len(st["open"]) < MARGIN:
+                    continue                        # without the kill (the crash table) the sleeve is never short of cash: depth is measured
                 if var == "side6" and n_side[side] >= 6:
                     continue
                 if var in ("trend_btc", "trend_coin") and btc:

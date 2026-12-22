@@ -1,1 +1,1 @@
-{"asof": 1797912656626, "next_event": {"type": "PCE", "t": 1798032600000}, "hours_to": 33.3, "flag": false, "why_ru": null}
+{"asof": 1797941015172, "next_event": {"type": "PCE", "t": 1798032600000}, "hours_to": 25.4, "flag": true, "why_ru": "перед PCE: признаки разворота вниз — 4ч закрытие BTC 45255 ниже EMA20 45678, максимум ниже предыдущего; фандинг +0.0053%, OI за сутки 0.5%", "btc_4h_close": 45254.9, "ema20_4h": 45677.7, "lower_high": true, "funding": 5.28836284544e-05, "oi_24h_pct": 0.5}

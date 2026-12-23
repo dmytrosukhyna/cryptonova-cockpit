@@ -1,0 +1,23 @@
+name: research-fomc412
+# 23.12 backlog 412: «BTC weakens 48 h after FOMC» vs placebo, BTC/ETH/SOL 1h 2021–2026 (scripts/research/fomc48h412.py, pre-registered). Research only.
+on:
+  push:
+    branches: ["research/*-f412"]
+    paths: ["scripts/research/fomc48h412.py", ".github/workflows/research-fomc412.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python scripts/research/fomc48h412.py f412.md f412.json
+      - run: cat f412.md >> "$GITHUB_STEP_SUMMARY"
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: f412, path: "f412.*" }

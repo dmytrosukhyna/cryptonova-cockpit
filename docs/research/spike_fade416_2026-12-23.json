@@ -1,0 +1,108 @@
+{
+ "study": "spike_fade416",
+ "date": "2026-12-23",
+ "range": {
+  "BTC": [
+   "2024-12-01",
+   "2026-11-30"
+  ],
+  "ETH": [
+   "2024-12-01",
+   "2026-11-30"
+  ],
+  "SOL": [
+   "2024-12-01",
+   "2026-11-30"
+  ]
+ },
+ "events_per_coin": {
+  "BTC": 3,
+  "ETH": 11,
+  "SOL": 21
+ },
+ "tests": [
+  {
+   "regime": "ALL",
+   "h": 24,
+   "n": 35,
+   "net_long": 0.885,
+   "edge": 0.956,
+   "t": 1.32,
+   "p4": 0.752,
+   "half_A": 0.365,
+   "half_B": 1.744,
+   "btc_n": 3,
+   "btc_edge": 1.716,
+   "win_long": 54,
+   "pass": false
+  },
+  {
+   "regime": "ALL",
+   "h": 72,
+   "n": 35,
+   "net_long": 1.428,
+   "edge": 1.645,
+   "t": 1.5,
+   "p4": 0.534,
+   "half_A": 0.398,
+   "half_B": 3.307,
+   "btc_n": 3,
+   "btc_edge": 3.892,
+   "win_long": 63,
+   "pass": false
+  },
+  {
+   "regime": "DOWN",
+   "h": 24,
+   "n": 19,
+   "net_long": 0.056,
+   "edge": 0.272,
+   "t": 0.32,
+   "p4": 1,
+   "half_A": -0.061,
+   "half_B": 0.73,
+   "btc_n": 2,
+   "btc_edge": 1.1,
+   "win_long": 47,
+   "pass": false
+  },
+  {
+   "regime": "DOWN",
+   "h": 72,
+   "n": 19,
+   "net_long": 2.229,
+   "edge": 2.852,
+   "t": 2.46,
+   "p4": 0.056,
+   "half_A": 2.699,
+   "half_B": 3.062,
+   "btc_n": 2,
+   "btc_edge": 4.584,
+   "win_long": 74,
+   "pass": false
+  }
+ ],
+ "desc": {
+  "held_24": {
+   "n": 76,
+   "net_long": 0.287,
+   "t": 0.64
+  },
+  "held_72": {
+   "n": 76,
+   "net_long": -0.816,
+   "t": -1.22
+  },
+  "mirror_24": {
+   "n": 50,
+   "net_long": -1.394,
+   "t": -1.93
+  },
+  "mirror_72": {
+   "n": 50,
+   "net_long": 0.407,
+   "t": 0.41
+  }
+ },
+ "passed": 0
+}

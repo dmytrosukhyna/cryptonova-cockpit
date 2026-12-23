@@ -1,0 +1,23 @@
+name: research-whale-btc410
+# 23.12 (backlog 410): «Киты» paper desk — shorts vs longs when BTC moved ≥ ±4 % in 24 h at entry.
+# scripts/research/whale_btc410.py — public data.binance.vision files + repo files only, no keys, no trading. Manual only.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: whale-btc410, cancel-in-progress: false }
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Study
+        run: python scripts/research/whale_btc410.py docs/research/whale_btc410.md docs/research/whale_btc410.json
+      - name: Commit
+        run: |
+          git config user.name "cnq-bot"; git config user.email "cnq-bot@users.noreply.github.com"
+          git add docs/research/whale_btc410.md docs/research/whale_btc410.json && git commit -q -m "research: whale-btc410 study [skip ci]" || exit 0
+          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep $((i*7)); done

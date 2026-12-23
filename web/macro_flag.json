@@ -1,1 +1,1 @@
-{"asof": 1797983831150, "next_event": {"type": "PCE", "t": 1798032600000}, "hours_to": 13.5, "flag": false, "why_ru": null, "btc_4h_close": 45425.7, "ema20_4h": 45642.6, "lower_high": false, "funding": 0.0001, "oi_24h_pct": 3.5}
+{"asof": 1798007461690, "next_event": {"type": "PCE", "t": 1798032600000}, "hours_to": 7.0, "flag": false, "why_ru": null, "btc_4h_close": 47024.5, "ema20_4h": 45978.5, "lower_high": true, "funding": 0.0001, "oi_24h_pct": 3.8}

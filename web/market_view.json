@@ -1,57 +1,53 @@
 {
- "asof": 1797708489664,
- "updated": "2026-12-19T19:29Z",
+ "asof": 1797996595105,
+ "updated": "2026-12-23T03:29Z",
  "horizon": "24h / 72h",
- "summary_ru": "BTC ~$46.9k (свечи asof 19:21 UTC, возраст ~5 мин): четвёртый отказ у 47.45k — пролив до 46.55k и отскок к 47.0k. На отскоке горят шорты ($813 тыс.), толпа выходит из лонгов, страх 12 — но путы на 25.12 снова дорожают, стакан тяжёлый сверху (−9% в ±2%), USDT сжался на $1.5 млрд. Сутки — нейтрально 50; 3 дня — шорт 52. Лонг — час выше 47 500; шорт усилится под 46 500.",
+ "summary_ru": "BTC ~$47.2k (свечи asof 03:24 UTC, возраст ~5 мин): ночной рывок на квантовой новости 45.4k → 49.6k (+9%) уже наполовину откатан. Лонги догоняли на пике — фандинг 0.01%, путы дорожают (перекос 14 п.), ETF и Coinbase в минусе; снизу держит плотный стакан и страх 10. Сутки — нейтрально 50 (PCE/ВВП в 13:30 UTC); 3 дня — шорт 53. Лонг — 4ч выше 48 100; шорт усилится под 46 500, пробой 46 000 — шорт 55.",
  "assets": [
   {
    "asset": "BTC",
-   "price": 46918,
+   "price": 47238,
    "direction": "нейтрально",
    "direction_72h": "шорт",
    "confidence": 50,
-   "confidence_72h": 52,
+   "confidence_72h": 53,
    "horizon": "24h",
-   "text_ru": "BTC ~$46.9k: четвёртый отказ у 47.45k, путы дорожают. Сутки нейтрально (50), 3 дня шорт (52). Лонг — 1ч выше 47 500; шорт сильнее — 4ч ниже 46 500."
+   "text_ru": "BTC ~$47.2k: рывок до 49.6k наполовину откатан. Сутки нейтрально (50), 3 дня шорт (53). Лонг — 4ч выше 48 100; шорт сильнее — 4ч ниже 46 500, пробой 46 000 — шорт 55."
   }
  ],
  "features": {
-  "fng": 12,
-  "btc_dom": 53.42,
-  "funding_btc_okx": 7.07772086512e-05,
-  "oi_btc_chg24_pct": 4.11,
-  "oi_btc_chg4_pct": -1.14,
-  "taker_buy_share_4h_btc": 0.468,
-  "put_call_oi_deribit": 0.783,
-  "put_call_vol24_deribit": 0.592,
-  "ls_ratio_btc": 1.81,
-  "book_imb_1pct_btc": -0.0387,
-  "book_imb_2pct_btc": -0.0902,
-  "dvol_btc": 67.06,
-  "skew_10pct_btc": 10.94,
-  "dvol_eth": 72.81,
-  "skew_10pct_eth": 6.29,
-  "funding_eth_okx": 3.57838752055e-05,
-  "funding_sol_okx": 6.15825732812e-05,
-  "ls_ratio_eth": 1.63,
-  "ls_ratio_sol": 2.52,
-  "liq_4h_btc_long_usd": 47953,
-  "liq_4h_btc_short_usd": 812986,
-  "coinbase_premium_pct": -0.076,
-  "note_derivs": "OKX + Deribit + Hyperliquid, снимок 19:26 UTC; Binance 451 / Bybit 403 с раннеров",
-  "etf_btc_5d_musd": -902,
-  "us_yields": "US10Y 4.98%, US2Y 4.81%",
-  "stocks": "закрытие пятницы 18.12: S&P фьюч. +2.5%, Nasdaq фьюч. +2.7%; Банк Японии ~1.5%",
-  "price_age_ru": "web/candles.json asof 19:21 UTC, возраст ~5 мин",
-  "breadth_top150_up": 94,
-  "breadth_ru": "94 из 131 в плюсе за 24 ч, выше +5% — 14, ниже −5% — 3"
+  "fng": 10,
+  "btc_dom": 53.91,
+  "funding_btc_okx": 0.0001,
+  "funding_btc_okx_7d": 4.01e-05,
+  "oi_btc_chg24_pct": 1.96,
+  "oi_btc_chg4_pct": -0.96,
+  "taker_buy_share_4h_btc": 0.493,
+  "put_call_oi_deribit": 0.717,
+  "put_call_vol24_deribit": 0.733,
+  "ls_ratio_btc": 2.27,
+  "book_imb_1pct_btc": 0.111,
+  "book_imb_2pct_btc": 0.289,
+  "dvol_btc": 68.28,
+  "skew_10pct_btc": 14.2,
+  "dvol_eth": 71.84,
+  "skew_10pct_eth": 13.08,
+  "funding_eth_okx": 9.2e-05,
+  "funding_sol_okx": 0.0001,
+  "ls_ratio_eth": 2.6,
+  "ls_ratio_sol": 3.53,
+  "liq_4h_btc_long_usd": 194102,
+  "liq_4h_btc_short_usd": 287284,
+  "coinbase_premium_pct": -0.149,
+  "etf_btc_5d_musd": -660.6,
+  "note_derivs": "OKX + Deribit + Hyperliquid, снимок 03:26 UTC; Binance 451 / Bybit 403 с раннеров"
  },
  "score": {
-  "resolved_24h": 127,
-  "hits_24h": 60,
-  "resolved_72h": 115,
-  "hits_72h": 73,
-  "note_ru": "На сутки: 60 из 127 верно (47%); 61 направленная оценка дала в среднем +1.40% по направлению. На 3 дня: 73 из 115 верно (63%); 65 направленных — в среднем +4.31%. Новые исходы: 18.12 19:37 «лонг 52» на сутки — ✓ (BTC +2.45%); 16.12 19:28 «шорт 54» на 3 дня — ✗ (BTC +7.5%). Оценки соседних запусков перекрываются — до ~30 независимых дней."
+  "resolved_24h": 133,
+  "hits_24h": 62,
+  "resolved_72h": 133,
+  "hits_72h": 79,
+  "note_ru": "На сутки: 62 из 133 верно (47%), 64 направленные — в среднем +1.36% по направлению. На 3 дня: 79 из 133 (59%, было 63%), 78 направленных — +3.35%. Новые исходы: 19.12 — 4 «нейтрально» на 3 дня ✗ (BTC −3…−5%), «шорт 52» 19:29 ✓ (−3.4%); лонги 19.12 утром на сутки ✗. С 19.12 19:29 до 23.12 03:29 оценок не было (пропуск 4 суток). Оценки соседних запусков перекрываются."
  },
  "disclaimer_ru": "Оценка вероятности, не торговый сигнал. Направление на 1–3 дня на истории угадывается немногим лучше монетки.",
  "history_check": {
@@ -62,47 +58,52 @@
  },
  "news": [
   {
-   "t": "Ралли выходных выше $47k маскирует давление продаж перед Рождеством",
-   "u": "https://news.bitcoin.com/market-updates/bitcoins-weekend-price-rally-above-47k-masks-mounting-christmas-selling-pressure/"
+   "t": "CNBC: биткоин растёт — исследование Anthropic смягчило квантовые страхи",
+   "u": "https://www.cnbc.com/2026/12/22/bitcoin-rallies-after-as-anthropic-research-tempers-quantum-jitters.html"
   },
   {
-   "t": "USDT идёт к крупнейшему месячному сжатию с 2022",
-   "u": "https://news.bloomberglaw.com/crypto/tethers-usdt-set-for-biggest-monthly-retreat-since-2022-1"
+   "t": "The Block: Zcash +25%, биткоин подрос после квантовых заметок Anthropic",
+   "u": "https://www.theblock.co/news/ecosystems/2026-12-22-zcash-surges-25-bitcoin-edges-higher-after-anthropic-publishes-post-quantum-research-notes-456611"
   },
   {
-   "t": "Tether готов добавить капитал под USDT после вопросов к ставкам на BTC и золото",
-   "u": "https://www.coindesk.com/business/2026/12/19/tether-says-it-can-put-more-money-behind-usdt-after-risky-bitcoin-gold-bets-revive-scrutiny"
+   "t": "Cointelegraph: конгрессмены призывают криптоиндустрию и банки перейти на постквантовую защиту",
+   "u": "https://cointelegraph.com/news/us-lawmakers-urge-crypto-banks-to-go-post-quantum-in-no-fail-mission"
   },
   {
-   "t": "BTC выше $47k: вынос шортов на $313 млн",
-   "u": "https://www.coindesk.com/markets/2026/12/19/bitcoin-tops-usd47-000-in-6-jump-as-crypto-rally-wipes-out-usd313m-in-btc-eth-shorts"
+   "t": "Zcash: предложен софт-форк — пауза выводов из пула Sapling с 12.01",
+   "u": "https://forum.zcashcommunity.com/t/60414"
+  },
+  {
+   "t": "Bloomberg Law: биткоин взлетел после исследования о квантовой угрозе",
+   "u": "https://news.bloomberglaw.com/crypto/bitcoin-surges-after-anthropic-research-on-quantum-threat"
   }
  ],
  "events_48h": [
   {
-   "t": "2026-12-19",
-   "ru": "Выходные — тонкая ликвидность"
-  },
-  {
-   "t": "2026-12-20",
-   "ru": "Разлоки ZRO (3.9%) и BR (13.7%)"
-  },
-  {
    "t": "2026-12-23",
-   "ru": "Далее: ВВП и PCE США 13:30 UTC (~90 ч); квартальная экспирация Deribit 25.12 08:00 UTC"
+   "ru": "ВВП и PCE США 13:30 UTC (15:30 Киев) — всплеск колебаний в первый час, направления нет"
+  },
+  {
+   "t": "2026-12-24",
+   "ru": "Сочельник — укороченные торги в США, тонкая ликвидность"
+  },
+  {
+   "t": "2026-12-25",
+   "ru": "Экспирация Deribit 08:00 UTC; Рождество — рынки США закрыты"
   }
  ],
  "levels": {
   "support": [
-   46555,
-   46000,
+   46655,
+   46082,
    45400,
-   44100
+   44609
   ],
   "resistance": [
-   47450,
-   48000,
-   48734
+   47640,
+   48140,
+   48780,
+   49578
   ]
  },
  "history_check_post_flush": {
@@ -117,12 +118,11 @@
   "passed": 0,
   "note_ru": "Пробой последнего понижающегося максимума после просадки −15% за неделю на истории 2 лет роста не обещал: 11 случаев, за 72 ч −1.3%, в 64% — ложный пробой за сутки; ETH (38 случаев) −1.4%."
  },
- "crowd_ru": "Толпа BTC: 65% счетов в лонге (-6.3 п.п. за сутки), крупные — 67% позиций в лонге; 4-й процентиль за 30 дней. Информация, не сигнал.",
+ "crowd_ru": "Толпа BTC: 68% счетов в лонге (-7.5 п.п. за сутки), крупные — 70% позиций в лонге; 23-й процентиль за 30 дней. Информация, не сигнал.",
  "triggers": {
-  "long24": 47500,
+  "long24": 48100,
   "short24": 46500,
-  "short_mid": 46000,
-  "short_deep": 45400
+  "short_mid": 46000
  },
  "history_check_capit_rebound": {
   "date": "2026-12-07",
@@ -154,7 +154,7 @@
   "passed": 0,
   "note_ru": "«Фандинг перевернулся в минус после плюсовой недели» на истории 2 лет отскока не обещал: BTC 30 случаев, за 72 ч −0.49% нетто (база −0.23%), в плюсе 47%; в спаде 22 случая −0.54%; ETH 44 случая −0.22%. Отрицательный фандинг сам по себе — не довод за вынос шортов."
  },
- "triggers_ru": "1ч > 47 500 → сутки лонг 53, 3 дня нейтрально; 4ч < 46 500 → сутки шорт 52; < 46 000 → шорт 54; < 45 400 → шорт 55.",
+ "triggers_ru": "4ч > 48 100 → сутки лонг 52; 4ч < 46 500 → сутки шорт 52; < 46 000 (пробой фигуры) → сутки шорт 55, 3 дня шорт 56.",
  "history_check_bear_rally": {
   "date": "2026-12-19",
   "rules_tested": 4,

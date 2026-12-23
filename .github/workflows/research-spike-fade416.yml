@@ -1,0 +1,23 @@
+name: research-spike-fade416
+# 23.12 (market-view daily study, backlog 416): a fast spike ≥ +5 % in 6 h that is half given back within 12 h — what next 24/72 h?
+# scripts/research/spike_fade416.py — public data.binance.vision files only, no keys, no trading. Manual only.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: spike-fade416, cancel-in-progress: false }
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Study
+        run: PYTHONPATH=scripts python -W ignore scripts/research/spike_fade416.py docs/research/spike_fade416_2026-12-23.md docs/research/spike_fade416_2026-12-23.json
+      - name: Commit
+        run: |
+          git config user.name "cnq-bot"; git config user.email "cnq-bot@users.noreply.github.com"
+          git add docs/research/spike_fade416_2026-12-23.md docs/research/spike_fade416_2026-12-23.json && git commit -q -m "market-view: spike-fade study 416 [skip ci]" || exit 0
+          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep $((i*7)); done

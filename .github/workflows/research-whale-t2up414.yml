@@ -1,0 +1,23 @@
+name: research-whale-t2up414
+# 24.12 (backlog 414): «Киты» paper desk — short copies within 60 min after a T2 «up» velocity alarm vs other shorts.
+# scripts/research/whale_t2up414.py — public data.binance.vision files + repo files only, no keys, no trading. Manual only.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: whale-t2up414, cancel-in-progress: false }
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Study
+        run: python scripts/research/whale_t2up414.py docs/research/whale_t2up414.md docs/research/whale_t2up414.json
+      - name: Commit
+        run: |
+          git config user.name "cnq-bot"; git config user.email "cnq-bot@users.noreply.github.com"
+          git add docs/research/whale_t2up414.md docs/research/whale_t2up414.json && git commit -q -m "research: whale-t2up414 study [skip ci]" || exit 0
+          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep $((i*7)); done

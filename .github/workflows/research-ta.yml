@@ -15,7 +15,7 @@ concurrency: { group: research-ta, cancel-in-progress: false }
 jobs:
   batch:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -39,9 +39,15 @@ jobs:
         if: ${{ github.event_name == 'schedule' || inputs.commit == 'true' }}
         run: |
           python scripts/research/ta_update.py ta.json
-          h=$(TZ=Europe/Kyiv date +%H%M)
-          if { [ $h -ge 0800 ] && [ $h -lt 1000 ]; } || { [ $h -ge 1100 ] && [ $h -lt 1300 ]; } || { [ $h -ge 1500 ] && [ $h -lt 1700 ]; } || { [ $h -ge 2130 ] && [ $h -lt 2300 ]; }; then
-            echo "::notice title=ta commit::inside a posting slot (Kyiv $h) — not committed; the artifact holds the batch"; exit 0; fi
+          # 24.12: GitHub starts this cron 6–7 h late (08:40–09:45 UTC = 10:40–11:45 Kyiv), so since 21.12 every batch landed in the
+          # 11–13 slot and was dropped — the owner-report block froze on 20.12. Now: wait for the slot to end (≤ 2 h), then commit.
+          inslot() { h=$(TZ=Europe/Kyiv date +%H%M); { [ $h -ge 0800 ] && [ $h -lt 1000 ]; } || { [ $h -ge 1100 ] && [ $h -lt 1300 ]; } || { [ $h -ge 1500 ] && [ $h -lt 1700 ]; } || { [ $h -ge 2130 ] && [ $h -lt 2300 ]; }; }
+          waited=0
+          while inslot; do
+            [ $waited -ge 130 ] && { echo "::warning title=ta commit::still inside a posting slot after ${waited} min — not committed; the artifact holds the batch"; exit 0; }
+            [ $waited -eq 0 ] && echo "::notice title=ta commit::inside a posting slot (Kyiv $(TZ=Europe/Kyiv date +%H%M)) — waiting for it to end"
+            sleep 300; waited=$((waited+5))
+          done
           git config user.name "cnq-research"; git config user.email "research@users.noreply.github.com"
           git add config/ta_catalog.json web/research_ta.json web/research_ta_history.json
           git commit -q -m "research: TA batch $(date -u +%F) (statuses, report block)" || exit 0

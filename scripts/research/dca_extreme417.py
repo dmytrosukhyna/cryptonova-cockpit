@@ -1,0 +1,171 @@
+"""Backlog 417 (watch 24.12 08:39 Kyiv: the real DCA pilot opened a BTC short ×5 at 47 803 right as BTC broke above its 4h corridor top
+47 400 — a fresh multi-day high): do REAL-pilot DCA entries taken AT A FRESH 72 h EXTREME of their own coin (a short when the 15m close is
+at/above the highest high of the previous 72 h, a long at/below the lowest low) go deep (many safety orders, liquidation) much more often
+than entries inside the range? Research / paper only — money is not touched, nothing in the engine changes.
+
+PRE-REGISTERED (written into this file 24.12.2026 ~07:25 UTC, before the first run; nothing changed after seeing results):
+Pilot as it trades now (config/owner_overrides.json dca_real_1202: rules d3, 10 bots × $50, both sides, kill_equity 300 / kill_loss 200):
+  d3 = TP 1 %, 7 safety orders 2 % ×1.3, isolated ×5, no stop; entries RSI(14) 25/75 + Bollinger(20, 2) on the closed 15m bar
+  (dca_backtest.signals), coins = okx_dca.COINS present in the data. Engine dca_safety_lab.sim (= cnq/agents/dca_desk.py, fees 0.05 %,
+  funding 0.01 %/8h, adverse extreme first), its own safety layers off. Sleeve kill: first bar with marked equity ≤ $300 → trades after it
+  dropped, fresh sleeve next window. (Same harness as 415, only the class rule differs.)
+Class per closed bot, from the signal bar k of the bot's own coin (k−1 and k checked, entry-time mapping slack as in 415):
+  EXTREME (AGAINST) = short with close[k] ≥ max(high[k−288 … k−1]) (fresh 72 h high), long with close[k] ≤ min(low[k−288 … k−1]);
+  OUT = every other closed bot. Side note (description only, not gated): BTC-EXTREME = the same test on BTC's bars for any coin's bot.
+Windows: consecutive non-overlapping 3-month sleeves from 2024-12-01 to the end (the last 2 years), H1 = start < 2025-12-01, H2 = later;
+  OLD = 2022-12 … 2024-11 for description. Nothing is fitted.
+Metrics per class: n, share with ≥ 4 safety orders (filled ≥ 5) — PRIMARY, share ≥ 3 SO, share held > 4 h, share liquidated,
+  mean worst %, mean P/L $ per bot.
+GATE: MAIN n(EXTREME) ≥ 30 AND share≥4SO(EXTREME) ≥ 2 × share≥4SO(OUT) AND the ratio > 1 in both H1 and H2.
+  One-sided hypergeometric p reported. PASS → only a CANDIDATE DEMO filter «no DCA entry at a fresh 72 h extreme against it» on a paper
+  DCA desk (real pilot — owner's yes only); FAIL → no rule.
+Usage: dca_extreme417.py lab.npz OUT.json"""
+from __future__ import annotations
+
+import json
+import math
+import os
+import sys
+import time
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", ".."))
+sys.path.insert(0, HERE)
+from cnq.agents import dca_desk as DD  # noqa: E402
+from cnq.execution import okx_dca as OD  # noqa: E402
+import dca_safety_lab as L1  # noqa: E402
+
+DAY = 86_400_000
+BAR = 900_000
+DD.VARIANTS["p10"] = dict(DD.VARIANTS["d3"], n=10, budget=50.0, name="pilot now d3 10 × $50")
+KILL_EQ = 300.0
+
+
+def ext_flags(P, w=288):
+    """→ (hi, lo) bool arrays: close at/above the max high (at/below the min low) of the previous w bars"""
+    h, l, c = P[1].astype(np.float64), P[2].astype(np.float64), P[3].astype(np.float64)
+    n = len(c)
+    hi, lo = np.zeros(n, bool), np.zeros(n, bool)
+    if n > w:
+        from numpy.lib.stride_tricks import sliding_window_view as sw
+        mh = np.nanmax(sw(h[:-1], w), axis=1)   # mh[j] = max h[j … j+w−1] → for bar k = j + w
+        ml = np.nanmin(sw(l[:-1], w), axis=1)
+        hi[w:] = c[w:] >= mh
+        lo[w:] = c[w:] <= ml
+    return hi, lo
+
+
+def hyper_p(a_hit, a_n, o_hit, o_n):
+    """one-sided P(X ≥ a_hit), X ~ hypergeometric (AGAINST drawn from the pool)"""
+    N, K, n = a_n + o_n, a_hit + o_hit, a_n
+    if not n or not K:
+        return None
+    lg = lambda x, y: math.lgamma(x + 1) - math.lgamma(y + 1) - math.lgamma(x - y + 1)
+    tot = lg(N, n)
+    p = sum(math.exp(lg(K, k) + lg(N - K, n - k) - tot) for k in range(a_hit, min(K, n) + 1) if n - k <= N - K)
+    return round(min(1.0, p), 5)
+
+
+def run(path, outp):
+    t0 = time.time()
+    D = dict(np.load(path, allow_pickle=True))
+    T = D["T"]
+    coins = list(D["coins"])
+    n, K = len(T), D["P"].shape[0]
+    end_day = time.strftime("%Y-%m-%d", time.gmtime(int(T[-1]) / 1000))
+    EX = {j: ext_flags(D["P"][j]) for j in range(K)}
+    bj = coins.index("BTC")
+    ev = {1: int(EX[bj][0].sum()), -1: int(EX[bj][1].sum())}
+    print(f"data {len(coins)} coins, {n} bars, end {end_day}; BTC bars at 72h high {ev[1]} low {ev[-1]}", flush=True)
+    f = L1.features(D)
+    use = [c for c in OD.COINS if c in coins]
+    keep = {coins.index(c) for c in use}
+    import dca_backtest as BT
+    S = np.stack([BT.signals(D["P"][j].astype(np.float64), DD.VARIANTS["d3"]) for j in range(K)])
+    bi = {}
+    for j, i in zip(*np.nonzero(S)):
+        j, i = int(j), int(i)
+        if j in keep:
+            bi.setdefault(i, []).append((j, 1 if S[j, i] > 0 else -1))
+    for i in bi:
+        bi[i] = sorted(set(bi[i]))
+    cc = {k: v[0] for k, v in L1.LAYERS.items()}
+    cc["S2h"] = 0
+    c = dict(cc, base="p10", S6="off")
+    bots = []
+    s_ms = L1.ms("2022-12-01")
+    while s_ms + 60 * DAY < int(T[-1]):
+        s = L1.day(s_ms)
+        i0 = max(100, int(np.searchsorted(T, s_ms)))
+        i1 = min(n, int(np.searchsorted(T, s_ms + 91 * DAY)))
+        per = "OLD" if s < "2024-12-01" else ("H1" if s < "2025-12-01" else "H2")
+        if i1 - i0 >= 1000:
+            st, eq, ex = L1.sim(D, f, c, (S, bi), i0, i1, L1.gates(c, f, n, K))
+            fin = np.where(np.isfinite(eq))[0]
+            dead = np.where(eq[fin] <= KILL_EQ)[0] if len(fin) else []
+            cut = int(T[i0 + fin[dead[0]]]) + BAR if len(dead) else None
+            kept = 0
+            for x in st["closed"]:
+                if cut is not None and int(x["closed_t"]) > cut:
+                    continue
+                k = int(np.searchsorted(T, int(x["t"]), "right")) - 1
+                ks = [q for q in (k - 1, k) if 0 <= q < n]
+                side = 1 if x["side"] in ("long", 1, "buy") else -1
+                jc = coins.index(x["coin"])
+                hi, lo = EX[jc]
+                bhi, blo = EX[bj]
+                ext = (side < 0 and any(hi[q] for q in ks)) or (side > 0 and any(lo[q] for q in ks))
+                bext = (side < 0 and any(bhi[q] for q in ks)) or (side > 0 and any(blo[q] for q in ks))
+                cls = "AGAINST" if ext else "OUT"
+                bots.append({"per": per, "start": s, "coin": x["coin"], "side": side, "cls": cls, "btc_ext": bool(bext), "filled": int(x["filled"]),
+                             "hold_h": round((int(x["closed_t"]) - int(x["t"])) / 3.6e6, 2), "liq": x["why"] == "ликвидация",
+                             "worst": float(x.get("worst") or 0), "usd": float(x["usd"])})
+                kept += 1
+            print(f"{s} {per} bots {kept} {'KILL' if len(dead) else ''} eq_end {float(eq[fin[-1]]) if len(fin) else 0:.0f} [{time.time() - t0:.0f}s]",
+                  flush=True)
+        y, m = int(s[:4]), int(s[5:7]) + 3
+        if m > 12:
+            y, m = y + 1, m - 12
+        s_ms = L1.ms(f"{y:04d}-{m:02d}-01")
+
+    def summ(xs):
+        if not xs:
+            return {"n": 0}
+        N = len(xs)
+        return {"n": N, "so4_pct": round(100 * sum(x["filled"] >= 5 for x in xs) / N, 2),
+                "so3_pct": round(100 * sum(x["filled"] >= 4 for x in xs) / N, 2),
+                "hold4h_pct": round(100 * sum(x["hold_h"] > 4 for x in xs) / N, 2),
+                "liq_pct": round(100 * sum(x["liq"] for x in xs) / N, 2), "worst_mean": round(float(np.mean([x["worst"] for x in xs])), 2),
+                "usd_mean": round(float(np.mean([x["usd"] for x in xs])), 3), "usd_sum": round(float(sum(x["usd"] for x in xs)), 2),
+                "so4_n": sum(x["filled"] >= 5 for x in xs)}
+    R = {}
+    for per in ("H1", "H2", "MAIN", "OLD"):
+        inper = lambda x: x["per"] == per or (per == "MAIN" and x["per"] != "OLD")
+        for cls in ("AGAINST", "OUT"):
+            R[f"{per}:{cls}"] = summ([x for x in bots if x["cls"] == cls and inper(x)])
+        R[f"{per}:BTC_EXT"] = summ([x for x in bots if x["btc_ext"] and inper(x)])
+        R[f"{per}:BTC_IN"] = summ([x for x in bots if not x["btc_ext"] and inper(x)])
+
+    def ratio(per):
+        a, o = R[f"{per}:AGAINST"], R[f"{per}:OUT"]
+        if not a.get("n") or not o.get("n"):
+            return None
+        return round(a["so4_pct"] / o["so4_pct"], 2) if o["so4_pct"] else (math.inf if a["so4_pct"] else None)
+    a, o = R["MAIN:AGAINST"], R["MAIN:OUT"]
+    rr = {p: ratio(p) for p in ("MAIN", "H1", "H2", "OLD")}
+    gate = bool(a.get("n", 0) >= 30 and rr["MAIN"] is not None and rr["MAIN"] >= 2 and all((rr[h] or 0) > 1 for h in ("H1", "H2")))
+    verdict = {"pass": gate, "ratio": rr, "n_against": a.get("n", 0),
+               "p_one_sided": hyper_p(a.get("so4_n", 0), a.get("n", 0), o.get("so4_n", 0), o.get("n", 0)) if a.get("n") else None,
+               "btc_ext_bars": {"high": ev[1], "low": ev[-1]}}
+    print("VERDICT", json.dumps(verdict), flush=True)
+    print(f"::notice title=417 verdict::PASS={gate} " + json.dumps(verdict), flush=True)
+    for per in ("MAIN", "H1", "H2", "OLD"):
+        print(f"::notice title=417 {per}::" + " ; ".join(f"{cls} " + json.dumps(R[f'{per}:{cls}']) for cls in ("AGAINST", "OUT", "BTC_EXT", "BTC_IN")), flush=True)
+    with open(outp, "w") as fh:
+        json.dump({"end": end_day, "coins": use, "summary": R, "verdict": verdict, "bots": bots}, fh, ensure_ascii=False, default=str)
+
+
+if __name__ == "__main__":
+    run(sys.argv[1], sys.argv[2])

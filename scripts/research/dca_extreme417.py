@@ -1,4 +1,4 @@
-"""Backlog 417 (watch 24.12 08:39 Kyiv: the real DCA pilot opened a BTC short ×5 at 47 803 right as BTC broke above its 4h corridor top
+"""Backlog 420 (file named 417 before the backlog check) (watch 24.12 08:39 Kyiv: the real DCA pilot opened a BTC short ×5 at 47 803 right as BTC broke above its 4h corridor top
 47 400 — a fresh multi-day high): do REAL-pilot DCA entries taken AT A FRESH 72 h EXTREME of their own coin (a short when the 15m close is
 at/above the highest high of the previous 72 h, a long at/below the lowest low) go deep (many safety orders, liquidation) much more often
 than entries inside the range? Research / paper only — money is not touched, nothing in the engine changes.

@@ -1,5 +1,5 @@
 name: research-dca-extreme417
-# 24.12 backlog 417: real DCA pilot (d3, 10 × $50) — entries at a fresh 72 h extreme of their coin vs other entries (scripts/research/dca_extreme417.py, pre-registered). Research only.
+# 24.12 backlog 420 (file named 417): real DCA pilot (d3, 10 × $50) — entries at a fresh 72 h extreme of their coin vs other entries (scripts/research/dca_extreme417.py, pre-registered). Research only.
 on:
   push:
     branches: ["research/*-dca417"]

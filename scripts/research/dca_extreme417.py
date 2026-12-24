@@ -19,6 +19,8 @@ Metrics per class: n, share with ≥ 4 safety orders (filled ≥ 5) — PRIMARY,
 GATE: MAIN n(EXTREME) ≥ 30 AND share≥4SO(EXTREME) ≥ 2 × share≥4SO(OUT) AND the ratio > 1 in both H1 and H2.
   One-sided hypergeometric p reported. PASS → only a CANDIDATE DEMO filter «no DCA entry at a fresh 72 h extreme against it» on a paper
   DCA desk (real pilot — owner's yes only); FAIL → no rule.
+FIX 24.12 ~13:40 UTC (researcher): the harness stores side as "L"/"S"; the side test only knew "long", so every bot was read
+  as a short (longs leaked into the classes). Side test fixed, rules unchanged; rerun replaces the first verdict.
 Usage: dca_extreme417.py lab.npz OUT.json"""
 from __future__ import annotations
 
@@ -112,7 +114,7 @@ def run(path, outp):
                     continue
                 k = int(np.searchsorted(T, int(x["t"]), "right")) - 1
                 ks = [q for q in (k - 1, k) if 0 <= q < n]
-                side = 1 if x["side"] in ("long", 1, "buy") else -1
+                side = 1 if x["side"] in ("L", "long", 1, "buy") else -1
                 jc = coins.index(x["coin"])
                 hi, lo = EX[jc]
                 bhi, blo = EX[bj]

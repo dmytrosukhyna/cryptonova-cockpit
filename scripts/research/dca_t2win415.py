@@ -19,6 +19,8 @@ Metrics per class: n, share with ≥ 4 safety orders (filled ≥ 5) — PRIMARY,
 GATE (from the backlog): MAIN n(AGAINST) ≥ 30 AND share≥4SO(AGAINST) ≥ 2 × share≥4SO(OUT) AND the ratio > 1 in both H1 and H2.
   Fisher-style one-sided p (hypergeometric) reported. PASS → only a CANDIDATE «pause DCA entries 30 min after T2 against the side», which
   needs the owner's yes; FAIL → no rule.
+FIX 24.12 ~13:40 UTC (researcher): the harness stores side as "L"/"S"; the side test only knew "long", so every bot was read
+  as a short (longs leaked into the classes). Side test fixed, rules unchanged; rerun replaces the first verdict.
 Usage: dca_t2win415.py lab.npz OUT.json"""
 from __future__ import annotations
 
@@ -114,7 +116,7 @@ def run(path, outp):
                     continue
                 k = int(np.searchsorted(T, int(x["t"]), "right")) - 1
                 ks = [q for q in (k - 1, k) if 0 <= q < n]
-                side = 1 if x["side"] in ("long", 1, "buy") else -1
+                side = 1 if x["side"] in ("L", "long", 1, "buy") else -1
                 inu, ind = any(up[q] for q in ks), any(dn[q] for q in ks)
                 if (side < 0 and inu) or (side > 0 and ind):
                     cls = "AGAINST"

@@ -12,6 +12,8 @@ Windows: consecutive 3-month sleeves from 2024-12-01 (last 2 years), H1 < 2025-1
 PRIMARY metric: share of bots with ≥ 2 safety orders (filled ≥ 3) AND held > 6 h. Also: ≥ 2 SO, ≥ 4 SO, > 6 h, liquidated, mean P/L $.
 GATE: MAIN n(BOUNCE) ≥ 30 AND primary(BOUNCE) ≥ 2 × primary(OUT) AND ratio > 1 in both H1 and H2. One-sided hypergeometric p reported.
   PASS → only a CANDIDATE DEMO filter on a paper DCA desk (real pilot — owner's yes only); FAIL → no rule.
+FIX 24.12 ~13:40 UTC (after run 51592025238, before any reading of the gate): the harness stores side as "L"/"S"; the copied
+  side test only knew "long" — every bot was read as a short, longs leaked into the classes. Side test fixed; rules unchanged.
 Usage: dca_bounce417.py lab.npz OUT.json"""
 from __future__ import annotations
 
@@ -120,7 +122,7 @@ def run(path, outp):
                     continue
                 k = int(np.searchsorted(T, int(x["t"]), "right")) - 1
                 ks = [q for q in (k - 1, k) if 0 <= q < n]
-                side = 1 if x["side"] in ("long", 1, "buy") else -1
+                side = 1 if x["side"] in ("L", "long", 1, "buy") else -1
                 if side > 0:
                     continue
                 b = any(BB[q] for q in ks)

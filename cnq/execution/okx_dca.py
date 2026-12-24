@@ -16,6 +16,8 @@ Guards:
     → skipped (one-way mode: never netting); on a lead-trader account only instruments that are NOT lead instruments (never copied);
   • whale copying first: when the whale desk wants an instrument a DCA bot holds, okx_futures calls yield_inst → the bot is closed
     at market (reduce-only) and its orders cancelled, then the copy opens;
+  • «trend_filter»: "btc_coin_ema200_4h" in the key (OFF when absent): no new long bot while BTC or the coin closed its last 4h
+    candle below a FALLING EMA200, no new short while either is above a RISING one; data missing → no new bot (trend_gate);
   • the sleeve kill: sleeve equity ($250 + realised + open P/L) ≤ $25, or realised loss ≥ $250 → everything closed, the sleeve
     disarmed in its state («killed», survives restarts; the repository key must then be removed / re-armed by the owner) and an
     alert logged. Never topped up.
@@ -306,6 +308,92 @@ def btc_regime(ctx) -> int:
     if len(c) < 60:
         return 0
     return 1 if DD.ema_last(c, 20) > DD.ema_last(c, 50) else -1
+
+
+TREND_FILTER = "btc_coin_ema200_4h"
+H4 = 4 * 3_600_000
+TREND_MIN_BARS = 260               # closed 4h bars needed for EMA200 + its 6-bar slope; fewer → no data → no new bot (fail closed)
+
+
+def ema_series(xs: list, n: int) -> list:
+    """the research's EMA (scripts/research/dca_improve.py _ema): seeded with the first value, alpha 2 / (n + 1)"""
+    out, e, a = [], None, 2 / (n + 1)
+    for x in xs:
+        e = x if e is None else e + a * (x - e)
+        out.append(e)
+    return out
+
+
+def trend_from_closes(c: list) -> int | None:
+    """closed 4h closes, oldest first → +1 «up» (close > EMA200 and EMA200 above its value 6 bars before), −1 «down» (close < EMA200
+    and EMA200 below its value 6 bars before), 0 neither; None when there are too few bars (the caller fails closed)"""
+    if not c or len(c) < TREND_MIN_BARS:
+        return None
+    e = ema_series(c, 200)
+    if c[-1] > e[-1] and e[-1] > e[-7]:
+        return 1
+    if c[-1] < e[-1] and e[-1] < e[-7]:
+        return -1
+    return 0
+
+
+def closes_4h(ctx, inst_id: str, pages: int = 3) -> list:
+    """closed 4h closes of a swap, oldest first: «candles» (300) + up to 3 pages of «history-candles» (100 each) so the EMA200 seed
+    weighs < 1 % — the same public endpoints the executor already uses (btc_regime, range_guard)"""
+    d = ctx.get("/api/v5/market/candles", {"instId": inst_id, "bar": "4H", "limit": "300"}, signed=False) or []
+    rows = {int(r[0]): float(r[4]) for r in d if str(r[8] if len(r) > 8 else "1") == "1"}
+    for _ in range(pages):
+        if not rows:
+            break
+        try:
+            h = ctx.get("/api/v5/market/history-candles", {"instId": inst_id, "bar": "4H", "limit": "100", "after": str(min(rows))},
+                        signed=False) or []
+        except Exception:  # noqa: BLE001
+            break
+        got = {int(r[0]): float(r[4]) for r in h if str(r[8] if len(r) > 8 else "1") == "1" and int(r[0]) not in rows}
+        if not got:
+            break
+        rows.update(got)
+    return [rows[t] for t in sorted(rows)]
+
+
+def trend_4h(ctx, inst_id: str) -> int | None:
+    try:
+        return trend_from_closes(closes_4h(ctx, inst_id))
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def trend_gate(ctx, st: dict, coin: str, sig: str, now: int) -> str | None:
+    """«trend_filter»: "btc_coin_ema200_4h" in the key (OFF when absent) — the research variant «trend_coin» of
+    scripts/research/dca_improve.py (passed: −96 $ per $100 against the base −331 over 2 years). New bots only; open bots, their
+    safety orders and take-profits are untouched (the research did not gate safety orders). On the LAST CLOSED 4h candle:
+      no new LONG while BTC or the coin is «down» (close < EMA200 and EMA200 falling vs 6 bars before);
+      no new SHORT while BTC or the coin is «up» (close > EMA200 and EMA200 rising vs 6 bars before).
+    Fail closed: BTC's or the coin's 4h data missing → no new bot. Returns the skip reason, or None when the bot may open.
+    Cached per closed 4h bar in the state («trend»)."""
+    bar = now // H4 * H4 - H4
+    cache = st.get("trend") if isinstance(st.get("trend"), dict) else {}
+    if cache.get("bar") != bar:
+        cache = {"bar": bar, "v": {}}
+    v = cache["v"]
+    for c in ("BTC", coin):
+        if c not in v or v[c] is None:
+            v[c] = trend_4h(ctx, f"{c}-USDT-SWAP")
+    st["trend"] = cache
+    tb, tc = v.get("BTC"), v.get(coin)
+    if tb is None or tc is None:
+        return f"фильтр тренда 4ч: нет данных по {'BTC' if tb is None else coin} — новый бот не открыт"
+    word = {1: "выше растущей EMA200", -1: "ниже падающей EMA200"}
+    if sig == "L":
+        bad = [c for c, t in (("BTC", tb), (coin, tc)) if t == -1]
+        if bad:
+            return f"фильтр тренда 4ч: {' и '.join(dict.fromkeys(bad))} {word[-1]} — новые лонги нельзя"
+    if sig == "S":
+        bad = [c for c, t in (("BTC", tb), (coin, tc)) if t == 1]
+        if bad:
+            return f"фильтр тренда 4ч: {' и '.join(dict.fromkeys(bad))} {word[1]} — новые шорты нельзя"
+    return None
 
 
 def _n(x) -> str:
@@ -782,6 +870,11 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
                 if (sig == "L" and regime < 0) or (sig == "S" and regime > 0) or regime == 0:
                     skips[coin] = f"режим BTC 4ч {'вниз' if regime < 0 else 'вверх' if regime > 0 else 'не определён'} — только {'шорты' if regime < 0 else 'лонги' if regime > 0 else 'ничего'}"
                     continue
+            if sig in ("L", "S") and k_.get("trend_filter") == TREND_FILTER:   # research «trend_coin» (OFF unless the key says so)
+                why_t = trend_gate(ctx, st, coin, sig, now)
+                if why_t:
+                    skips[coin] = why_t
+                    continue
             px = rows[-1][4] * (1 + SLIP)             # sized at the worst fill the entry allows → the ladder stays ≤ $50 of margin
             f = fit(inst, px, sig != "S", W / NB, RU)
             fit_rep[coin] = {"k": f[0], "ladder_usd": ladder_usd(inst, f[1])} if f else None
@@ -878,7 +971,8 @@ def write_status(st: dict, ov: dict, env=None, mode=None) -> None:
            "budget": BUDGET, "working": st.get("working"), "swept": st.get("swept"), "cash": st.get("cash"),
            "returned_ru": f"бюджет возвращён: {float(st.get('swept') or 0.0) / BUDGET * 100:.0f}%",
            "rules": {"bots": n_bots(ov), "bot_margin": round(working(ov) / n_bots(ov), 2), "lev": LEV, "tp": rules(key(ov))["tp"], "k": rules(key(ov))["k"], "step": rules(key(ov))["step"], "mult": rules(key(ov))["mult"], "variant": rules(key(ov))["name"],
-                                       "kill_equity": kill_levels(ov)[0], "kill_loss": kill_levels(ov)[1], "range_floor": key(ov).get("range_floor")},
+                                       "kill_equity": kill_levels(ov)[0], "kill_loss": kill_levels(ov)[1], "range_floor": key(ov).get("range_floor"),
+                                       "trend_filter": key(ov).get("trend_filter")},
            "line": st.get("line"), "equity": st.get("equity"), "realized": st.get("realized"), "upl": st.get("upl"),
            "killed": st.get("killed"), "fit": st.get("fit"), "skips": st.get("skips"), "lead": st.get("lead"),
            "followers": st.get("followers"), "followers_t": st.get("fol_t"), "followers_raw": st.get("fol_raw"), "followers_pause": st.get("fol_pause"), "alerts": (st.get("alerts") or [])[-10:],

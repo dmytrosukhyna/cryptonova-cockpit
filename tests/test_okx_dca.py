@@ -459,3 +459,102 @@ def test_rules_key_switches_new_bots_to_d3_and_open_bots_keep_their_own():
     old = {"inst": "X", "side": "L", "soft": True}
     D._place_tp(cl, old, {"tickSz": "0.0001", "lotSz": "1", "ctVal": "1", "minSz": "1"}, 100.0, 1, now, 1)
     assert abs(old["tp"] - 100.6) < 1e-9
+
+
+# ── 24.12: the trend filter «btc_coin_ema200_4h» (research dca_improve «trend_coin»), OFF unless the key says so ─────────────────
+def _trend_run(trend, filt=True, drop_all=False, short=False):
+    """trend: {coin: +1 / −1 / 0 / None} served instead of OKX's 4h candles; every listed coin's 15m bar signals"""
+    from cnq.execution import okx_dca as D
+    e, ov, fk, cl, tmp = _setup(armed=True)
+    if filt:
+        ov["dca_real_1202"]["trend_filter"] = "btc_coin_ema200_4h"
+    now = F.NOW
+
+    def cf(i):
+        px = F.PX.get(i.split("-")[0], 1.0)
+        if not i.startswith("SOL"):
+            return _rows(now, None, px)
+        rows = _rows(now, 0.06, px)
+        if short:                                        # a spike up: RSI ≥ 75 and above the upper band
+            rows[-1][2] = rows[-1][4] = px * 1.06
+            rows[-1][3] = px * 0.999
+        return rows
+    orig = D.trend_4h
+    calls = []
+    D.trend_4h = lambda ctx, inst: calls.append(inst) or trend.get(inst.split("-")[0])
+    try:
+        r = D.step(e, cl=cl, now=now, ov=ov, sleep=F.nosleep, log_path=os.path.join(tmp, "l"), candles_fn=cf)
+    finally:
+        D.trend_4h = orig
+    return r, D.load_state(e), calls
+
+
+def test_trend_filter_off_by_default_opens_without_reading_4h():
+    r, st, calls = _trend_run({"BTC": -1, "SOL": -1}, filt=False)
+    assert [o["inst"] for o in r["opened"]] == ["SOL-USDT-SWAP"] and calls == []
+
+
+def test_trend_filter_on_blocks_a_long_in_a_downtrend():
+    r, st, _ = _trend_run({"BTC": -1, "SOL": 0})
+    assert not r["opened"] and "BTC ниже падающей EMA200" in st["skips"]["SOL"] and "лонги нельзя" in st["skips"]["SOL"]
+    r, st, _ = _trend_run({"BTC": 0, "SOL": -1})                                # the coin's own downtrend blocks too
+    assert not r["opened"] and "SOL ниже падающей EMA200" in st["skips"]["SOL"]
+
+
+def test_trend_filter_on_lets_a_long_through_when_neither_is_falling():
+    r, st, _ = _trend_run({"BTC": 1, "SOL": 0})
+    assert [o["inst"] for o in r["opened"]] == ["SOL-USDT-SWAP"]
+
+
+def test_trend_filter_on_blocks_a_short_in_an_uptrend():
+    from cnq.execution import okx_dca as D
+    rows = _rows(F.NOW, None, 200.0)
+    rows[-1][2] = rows[-1][4] = 212.0
+    assert D.signal_from(rows) == "S"
+    r, st, _ = _trend_run({"BTC": 1, "SOL": 0}, short=True)
+    assert not r["opened"] and "BTC выше растущей EMA200" in st["skips"]["SOL"] and "шорты нельзя" in st["skips"]["SOL"]
+    r, st, _ = _trend_run({"BTC": -1, "SOL": -1}, short=True)                   # a short in a downtrend is allowed
+    assert [o["inst"] for o in r["opened"]] == ["SOL-USDT-SWAP"] and r["opened"][0]["side"] == "S"
+
+
+def test_trend_filter_fails_closed_without_data():
+    r, st, _ = _trend_run({"BTC": 1, "SOL": None})
+    assert not r["opened"] and "нет данных по SOL" in st["skips"]["SOL"]
+    r, st, _ = _trend_run({"SOL": 1})
+    assert not r["opened"] and "нет данных по BTC" in st["skips"]["SOL"]
+
+
+def test_trend_rule_matches_the_research_ema_and_6_bar_slope():
+    from cnq.execution import okx_dca as D
+    up = [100 + i * 0.1 for i in range(300)]
+    dn = [130 - i * 0.1 for i in range(300)]
+    assert D.trend_from_closes(up) == 1 and D.trend_from_closes(dn) == -1
+    assert D.trend_from_closes(up[:100]) is None                                # too few bars → None (the gate fails closed)
+    dip = up[:-1] + [up[-2] - 30]                                                # below the EMA, but the EMA still rises vs 6 bars
+    assert D.trend_from_closes(dip) == 0
+    # the research's EMA (seeded with the first value)
+    import numpy as np
+    xs = list(np.cumsum(np.random.default_rng(1).normal(0, 1, 400)) + 500)
+    a = 2 / 201
+    e, ref = None, []
+    for x in xs:
+        e = x if e is None else e + a * (x - e)
+        ref.append(e)
+    assert max(abs(p - q) for p, q in zip(D.ema_series(xs, 200), ref)) < 1e-9
+
+
+def test_closes_4h_pages_back_and_keeps_closed_bars_only():
+    from cnq.execution import okx_dca as D
+    H = D.H4
+    bars = [[str(1_000_000 * H + i * H), "0", "0", "0", str(100 + i), "0", "0", "0", "1"] for i in range(500)]
+    bars[-1][8] = "0"                                                            # the live bar is not confirmed
+
+    class Ctx:
+        def get(self, path, q, signed=False):
+            if path.endswith("/market/candles"):
+                return list(reversed(bars[-300:]))
+            after = int(q["after"])
+            older = [b for b in bars if int(b[0]) < after]
+            return list(reversed(older[-100:]))
+    c = D.closes_4h(Ctx(), "BTC-USDT-SWAP")
+    assert len(c) == 499 and c[0] == 100 and c[-1] == 598                       # 300 + 2 pages, the open bar dropped

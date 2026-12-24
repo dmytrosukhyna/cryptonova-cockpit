@@ -1,0 +1,23 @@
+name: research-expiry-pin419
+# 24.12 (market-view daily study, backlog 419): the monthly Deribit expiry (last Friday 08:00 UTC) — quieter before, bigger move after?
+# scripts/research/expiry_pin419.py — public data.binance.vision files only, no keys, no trading. Manual only.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: expiry-pin419, cancel-in-progress: false }
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Study
+        run: PYTHONPATH=scripts python -W ignore scripts/research/expiry_pin419.py docs/research/expiry_pin419_2026-12-24.md docs/research/expiry_pin419_2026-12-24.json
+      - name: Commit
+        run: |
+          git config user.name "cnq-bot"; git config user.email "cnq-bot@users.noreply.github.com"
+          git add docs/research/expiry_pin419_2026-12-24.md docs/research/expiry_pin419_2026-12-24.json && git commit -q -m "market-view: expiry-pin study 419 [skip ci]" || exit 0
+          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep $((i*7)); done

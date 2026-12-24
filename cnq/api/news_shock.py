@@ -107,7 +107,8 @@ class NewsShock:
         except Exception:  # noqa: BLE001
             pass
         try:
-            pr = json.load(open(os.path.join(self.web, "public_real.json"), encoding="utf-8"))
+            from cnq.execution import public_real as PRL                 # 24.12: the owner sees the real $
+            pr = PRL.load_full(self.web)
             A["real_positions"] = [{"inst": f.get("inst"), "side": f.get("side"), "entry": f.get("entry"), "mark": f.get("mark"),
                                     "upnl_usd": f.get("upnl_usd"), "stop": f.get("stop"), "kind": "копия" if f.get("sig") else "DCA",
                                     "lev": f.get("lev")} for f in pr.get("futures") or []]

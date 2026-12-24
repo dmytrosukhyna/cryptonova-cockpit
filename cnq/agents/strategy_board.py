@@ -78,7 +78,8 @@ def _load(p):
 def collect(web: str, data: str) -> dict:
     """{desk key: (name, trades, start $)} from the files the desks already keep — a missing file = the desk is left out"""
     D = {}
-    pr = _load(os.path.join(web, "public_real.json")) or {}
+    from ..execution import public_real as PRL                           # 24.12: the real $ (the public file is in % / notional)
+    pr = PRL.load_full(web) or {}
     arch = _load(os.path.expanduser("~/.cryptonova_public_real_archive_2210.json")) or {}
     fut_base = (_f(pr.get("start_usd")) or START) * 0.15
     D["real"] = ("Реальный счёт · фьючерсы", norm(list(pr.get("closed") or []) + list(arch.get("closed") or [])), fut_base)

@@ -58,17 +58,20 @@
     const cashPct = X.PL && V.isNum(X.PL.cash_pct_real) ? +X.PL.cash_pct_real : sleeve ? (cash / sleeve) * 100 : null;
     const value = V.isNum(S.value_usd) ? +S.value_usd : coins != null ? (coins || 0) + (cash || 0) + (wait || 0) + (act || 0) : null;
     const pnl = V.isNum(S.pnl_usd) ? +S.pnl_usd : M.spotPnl;
+    const P = M.pct || {};                                  // 24.12 (owner): percent only — never a $ amount of the account
+    if (M.pending) return `<section class="card lead" data-demo="spot-summary"><div class="card-h"><span class="eyebrow">Сводка спота</span>${V.chip('реальный счёт OKX', 'real')}</div>
+      <p class="lead-text">${esc(M.pendingRu)}</p></section>`;
     return `<section class="card lead" data-demo="spot-summary">
       <div class="card-h"><span class="eyebrow">Сводка спота</span>${V.chip('реальный счёт OKX', 'real')}${V.realStartWarn(M)}<span class="sp"></span>${V.stamp(M.asof, 60)}</div>
       <div class="kpis">
-        ${V.kpi('Стоимость спот-части', V.money(value), V.isNum(S.start_usd) ? `старт ≈ $${(Math.round((+S.start_usd || 0) / 100) * 100).toLocaleString('ru-RU')} · ${esc(V.date(S.since || M.since))}` : `с ${V.PUBLIC_START_LABEL}`, '', 'big')}
-        ${V.kpi('Результат спота', `<span class="${V.cls(pnl)}">${V.smoney(pnl)}</span>`, V.isNum(S.pct) ? `<span class="${V.cls(S.pct)}">${V.pct(S.pct)}</span>` : '')}
-        ${V.kpi('Свободно (кэш спота)', V.money(cash), cashPct != null ? `${V.share(cashPct)} спот-портфеля` : '')}
-        ${V.kpi('В монетах', V.money(coins), sleeve ? `${V.share((coins / sleeve) * 100)} спот-портфеля` : '')}
+        ${V.kpi('Спот-часть', V.acct(value, M), `с ${V.PUBLIC_START_LABEL}`, '', 'big')}
+        ${V.kpi('Результат спота', `<span class="${V.cls(V.isNum(P.spot) ? P.spot : S.pct)}">${V.pct(V.isNum(P.spot) ? P.spot : S.pct)}</span>`, 'вклад в итог счёта')}
+        ${V.kpi('Свободно (кэш спота)', cashPct != null ? `${V.share(cashPct)} спот-портфеля` : '—', V.acct(cash, M))}
+        ${V.kpi('В монетах', sleeve ? `${V.share((coins / sleeve) * 100)} спот-портфеля` : '—', V.acct(coins, M))}
         ${V.kpi('Активов', V.int(M.spot.length), 'монет на счёте')}
-        ${V.kpi('Активный спот', act ? V.money(act) : 'ждёт сигнала', V.isNum(wait) ? `${V.money(wait)} в USDT` : '')}
-        ${V.kpi('Весь счёт', V.money(M.equity), `<span class="${V.cls(M.pnlPct)}">${V.pct(M.pnlPct)}</span> с начала`)}
-        ${V.kpi('Начало публичного портфеля', V.PUBLIC_START_LABEL, 'старт ' + V.approxUsd(M.start))}
+        ${V.kpi('Активный спот', act ? V.acct(act, M) : 'ждёт сигнала', V.isNum(wait) ? `${V.acct(wait, M)} в USDT` : '')}
+        ${V.kpi('Весь счёт', `<span class="${V.cls(V.isNum(P.total) ? P.total : M.pnlPct)}">${V.pct(V.isNum(P.total) ? P.total : M.pnlPct)}</span>`, 'с начала публичного отсчёта')}
+        ${V.kpi('Начало публичного портфеля', V.PUBLIC_START_LABEL, 'результат — в % от капитала на старте')}
       </div>
       <p class="note">${esc(S.base_note || 'База спота — его доля стартового капитала.')} ${S.moved_note ? esc(S.moved_note) + ' ' : ''}Спот-портфель повторяет модель «CRYPTO NOVA портфель» (65% счёта), ещё 10% — дополнительное ядро BTC, ETH и SOL (30 / 10 / 5), активный спот — стол «Импульс BTC» (10%; между сигналами — в BTC).</p>
     </section>`;
@@ -93,19 +96,17 @@
     return `<section class="card" style="margin-top:var(--gap)" data-demo="spot-assets">
       <div class="card-h"><h3>Активы</h3><span class="sub">нажмите на строку — подробности, график и история</span></div>
       ${rows.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr>
-          <th>Актив</th><th class="hide-sm">Кол-во</th><th class="hide-md">Ср. вход</th><th>Цена</th><th>Стоимость</th><th>Доля</th><th class="hide-sm">Результат</th><th class="l hide-md">Статус</th><th class="l hide-md">Последнее решение</th></tr></thead><tbody>
+          <th>Актив</th><th class="hide-md">Ср. вход</th><th>Цена</th><th>Доля счёта</th><th class="hide-sm">Результат</th><th class="l hide-md">Статус</th><th class="l hide-md">Последнее решение</th></tr></thead><tbody>
         ${rows.map((r) => `<tr class="click" tabindex="0" data-asset="${esc(r.s.sym)}">
           <td><span class="sym">${esc(r.s.sym)}<small>${esc(r.name)}</small></span></td>
-          <td class="hide-sm">${r.qty != null ? (r.qtyExact ? '' : '≈') + V.qty(r.qty) : '—'}</td>
           <td class="hide-md">${r.avg != null ? V.price(r.avg) : '—'}</td>
           <td>${V.price(r.price)}</td>
-          <td>${V.money(r.s.usd)}</td>
           <td>${V.share(r.s.share)}</td>
-          <td class="hide-sm">${r.pnl != null ? `<span class="${V.cls(r.pnl)}">${V.smoney(r.pnl)}</span><br>` : ''}${r.pnlPct != null ? `<span class="${V.cls(r.pnlPct)}">${V.pct(r.pnlPct)}</span>` : '—'}</td>
+          <td class="hide-sm">${r.pnlPct != null ? `<span class="${V.cls(r.pnlPct)}">${V.pct(r.pnlPct)}</span>` : '—'}</td>
           <td class="l hide-md">${r.pos ? esc(r.pos.kind_ru || 'в модели') : V.chip('нет в модели', 'test')}</td>
           <td class="wrap hide-md">${r.last ? `<b>${esc(V.dshort(r.last.time))} · ${esc(MODEL_ACT[r.last.action] || r.last.action)}.</b> ${esc(cut(r.last.reason, 90))}` : '<span class="muted">—</span>'}</td>
         </tr>`).join('')}</tbody></table></div>` : V.empty('На счёте нет монет — весь спот в долларах.')}
-      <p class="note">Стоимость и доля — реальный счёт (public_real.json). Цена — CoinGecko (markets.json)${rows.some((r) => !r.qtyExact) ? ', количество ≈ стоимость / цена' : ''}.
+      <p class="note">Доля — реальный счёт (public_real.json; публично — только в %). Цена — CoinGecko (markets.json).
         ${anyAvg ? '' : 'Средняя цена входа и результат по монете реального счёта пока не публикуются — поэтому «—», а не расчёт по модели.'}
         Статус и последнее решение — модель «CRYPTO NOVA портфель», которую повторяет счёт.</p>
     </section>`;
@@ -119,8 +120,8 @@
     const pos = X.pos[sym], acts = X.acts.filter((a) => a.symbol === sym), real = M.actions.filter((a) => a.sym === sym);
     const lv = (pos && pos.levels) || {};
     V.sheet(sym + (r && r.name ? ' · ' + r.name : ''), `
-      ${r ? `<div class="kpis">${V.kpi('Стоимость', V.money(r.s.usd), V.share(r.s.share) + ' счёта')}${V.kpi('Цена', V.price(r.price), r.p.chg24 != null ? `<span class="${V.cls(r.p.chg24)}">${V.pct(r.p.chg24)}</span> за 24 ч` : '')}
-        ${V.kpi('Количество', r.qty != null ? (r.qtyExact ? '' : '≈') + V.qty(r.qty) : '—', r.qtyExact ? '' : 'стоимость / цена')}${V.kpi('Ср. вход', r.avg != null ? V.price(r.avg) : '—', r.avg != null ? '' : 'не публикуется')}</div>`
+      ${r ? `<div class="kpis">${V.kpi('Доля счёта', V.share(r.s.share), 'реальный счёт')}${V.kpi('Цена', V.price(r.price), r.p.chg24 != null ? `<span class="${V.cls(r.p.chg24)}">${V.pct(r.p.chg24)}</span> за 24 ч` : '')}
+        ${V.kpi('Ср. вход', r.avg != null ? V.price(r.avg) : '—', r.avg != null ? '' : 'не публикуется')}</div>`
         : `<p class="para">${esc(sym)} сейчас нет на реальном счёте.</p>`}
       <div class="sec-t"><h3>График</h3><span class="sub">дневные свечи</span></div><div id="assetChart"><div class="chart-empty">Загрузка…</div></div>
       ${pos ? `<div class="sec-t"><h3>Почему держим</h3><span class="sub">модель «CRYPTO NOVA портфель»</span></div>
@@ -257,7 +258,7 @@
     }
     return `<section class="card" style="margin-top:var(--gap)" data-demo="spot-cash">
       <div class="card-h"><h3>Почему система не тратит свободный капитал</h3></div>
-      <div class="kpis k3">${V.kpi('Кэш спот-портфеля, реальный счёт', real != null ? V.share(real) : '—', M ? V.money(a.spot_cash_usd) : '')}
+      <div class="kpis k3">${V.kpi('Кэш спот-портфеля, реальный счёт', real != null ? V.share(real) : '—', M ? V.acct(a.spot_cash_usd, M) : '')}
         ${V.kpi('Цель модели', target != null ? 'не меньше ' + V.share(target, 0) : '—', 'минимум кэша')}
         ${PL && PL.cash_free_slots ? V.kpi('Свободных мест', `${V.int(PL.cash_free_slots.buy)} из ${V.int(PL.cash_free_slots.buy_total)}`, `«можно брать»; на небольшую сумму ${V.int(PL.cash_free_slots.small)} из ${V.int(PL.cash_free_slots.small_total)}`)
           : V.kpi('Кэш модели', sl && sl.cash ? V.share(sl.cash.now_pct) : '—', 'portfolio.json')}</div>

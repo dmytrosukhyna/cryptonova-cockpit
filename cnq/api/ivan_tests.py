@@ -108,7 +108,8 @@ def real_copies(web_dir: str | None, key: str) -> dict | None:
             return d if isinstance(d, dict) else {}
         except (OSError, ValueError):
             return None
-    pub, why = load("public_real.json"), load("real_why.json")
+    from cnq.execution import public_real as PRL                           # 24.12: the real $ (the public file is in % / notional)
+    pub, why = (PRL.load_full(web_dir) or None), load("real_why.json")
     if pub is None:
         return None
     pre = key + ":"

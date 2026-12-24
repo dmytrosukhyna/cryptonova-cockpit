@@ -522,10 +522,12 @@ class Channel:
             s = "Рынок нервный, но без паники."
         else:
             s = "Рынок спокойный, без сильных движений."
+        # 24.12: DCA bots have no per-trade stop (only the stop of the whole DCA section) — never «у каждой стоп на бирже»
         if n and n_wh:                         # the «Система CRYPTO NOVA AI» section right above lists the open positions
-            s += " Фьючерсы ведёт система CRYPTO NOVA AI, у каждой сделки стоп на бирже."
+            s += " Фьючерсы ведёт система CRYPTO NOVA AI: у сделок по сигналам стоп на бирже, DCA-боты ограничены общим стопом раздела."
         elif n:
-            s += f" Фьючерсы: система CRYPTO NOVA AI ведёт {Channel._deals(n)}, у каждой стоп на бирже."
+            s += (f" Фьючерсы: система CRYPTO NOVA AI ведёт {Channel._deals(n)}; у сделок по сигналам стоп на бирже, DCA-боты ограничены "
+                  "общим стопом раздела.")
         else:
             s += " Фьючерсы: открытых сделок сейчас нет — система ждёт свой следующий сигнал."
         if lt and (facts.get("btc_regime") or {}).get("long") != "BULL":
@@ -606,6 +608,12 @@ class Channel:
         return ("+" if v >= 0 else "−") + "$" + body.replace(",", " ")
 
     @staticmethod
+    def _pa(v: float) -> str:
+        """24.12 (owner: results in % only): a share of the account with its sign — «+0,12%», «−1,4%» (never a $ amount of it)"""
+        d = 3 if abs(v) < 0.01 else 2 if abs(v) < 1 else 1
+        return ("+" if v >= 0 else "−") + f"{abs(v):.{d}f}".replace(".", ",") + "%"
+
+    @staticmethod
     def _usd2(v: float) -> str:
         """a trade's result with cents: «+$10.87», «−$8.87»"""
         return ("+" if v >= 0 else "−") + "$" + f"{abs(v):,.2f}".replace(",", " ")
@@ -657,13 +665,17 @@ class Channel:
         spot = tot - fut if fut is not None else None
         closed = self.day_closed(x, now)
         cl_usd = round(sum(c["pnl"] for c in closed), 2)
+        # 24.12 (owner: «только в процентах»): every part in % of the account at the day's start — futures + spot = total; never $
+        d0eq = float(r["equity_usd"]) - tot
+        pa = (lambda v: self._pa(v / d0eq * 100)) if d0eq > 0 else (lambda v: "—")      # noqa: E731
         line = None
         if fut is not None:                      # 09.11: «Фьючерсы: +$18» next to «закрыто … −$8.87» read as a contradiction
-            line = f"<b>{self._usd(fut)}</b>" + (f" (закрытые сделки {self._usd2(cl_usd)}, открытые позиции {self._usd2(fut - cl_usd)})" if closed else
-                                                 " (открытые позиции, закрытых сделок сегодня нет)")
-        return {"futures": self._usd(fut) if fut is not None else None, "futures_line": line, "futures_closed": cl_usd, "spot": self._usd(spot) if spot is not None else None, "total": self._usd(tot),
+            line = f"<b>{pa(fut)}</b>" + (f" (закрытые сделки {pa(cl_usd)}, открытые позиции {pa(fut - cl_usd)})" if closed else
+                                          " (открытые позиции, закрытых сделок сегодня нет)")
+        pc = r.get("pct") if isinstance(r.get("pct"), dict) else {}
+        return {"futures": pa(fut) if fut is not None else None, "futures_line": line, "futures_closed": pa(cl_usd), "spot": pa(spot) if spot is not None else None, "total": pa(tot),
                 "futures_trades_closed": len(closed), "total_sign": "заработали" if tot >= 0 else "потеряли",
-                "equity": self._usd(r["equity_usd"]).lstrip("+"), "since_pnl": self._usd(r.get("pnl_usd") or 0), "since_pct": r.get("pnl_pct")}
+                "since_pct": pc.get("total") if pc.get("total") is not None else r.get("pnl_pct"), "pct_of": "капитала на начало дня"}
 
     # ------------------------------------------------------------------ trade results (owner 21.10)
     # «в новости наши, в канал, нужно ещё добавлять результаты сделок … выделять жирным дату … скриншот»: every closed trade of
@@ -728,10 +740,12 @@ class Channel:
         lines = []
         if cl:
             tot = sum(c["pnl"] for c in cl)
-            lines.append(f"— Закрыто {self._deals_n(len(cl))}, итог <b>{self._usd2(tot)}</b>.")
+            eq = float(r.get("equity_usd") or 0)         # 24.12: % of the account, never a $ amount of it
+            pa = (lambda v: self._pa(v / eq * 100)) if eq > 0 else (lambda v: "—")        # noqa: E731
+            lines.append(f"— Закрыто {self._deals_n(len(cl))}, итог <b>{pa(tot)}</b> счёта.")
             win = sorted([c for c in cl if c["pnl"] >= 0], key=lambda c: -c["pnl"])
             loss = sorted([c for c in cl if c["pnl"] < 0], key=lambda c: c["pnl"])
-            item = lambda c: f"{c['coin']} {c['side']} {self._usd2(c['pnl'])}"
+            item = lambda c: f"{c['coin']} {c['side']} {pa(c['pnl'])}"
             keep = len(cl)
             while True:                          # drop the smallest results first until the list fits its budget
                 rr = [c for pair in zip(win + [None] * len(loss), loss + [None] * len(win)) for c in pair if c is not None]
@@ -741,18 +755,18 @@ class Channel:
                 body = ([f"— В плюсе: {', '.join(w)}."] if w else []) + ([f"— В минусе: {', '.join(l_)}."] if l_ else [])
                 rest = [c for c in cl if id(c) not in ids]
                 if rest:
-                    body.append(f"— И ещё {self._deals_n(len(rest))} на {self._usd2(sum(c['pnl'] for c in rest))}.")
+                    body.append(f"— И ещё {self._deals_n(len(rest))} на {pa(sum(c['pnl'] for c in rest))}.")
                 if len(" ".join(body)) <= budget or keep <= 2:
                     break
                 keep -= 1
             lines += body
         if open_lines:
             for o in [o for o in r.get("futures") or [] if isinstance(o, dict)][:5]:
-                u = o.get("upnl_usd")
+                u = o.get("upnl_pct")                    # 24.12: the price move in %, never the position's $; a stop only when there is one
                 sym = str(o.get("inst") or "").replace("-USDT-SWAP", "")
                 side = "long" if str(o.get("side", "long")).lower() == "long" else "short"
-                lines.append(f"— {sym} {'лонг' if side == 'long' else 'шорт'}: в работе, стоп на бирже"
-                             + (f", сейчас {self._usd(u)}" if u is not None else ""))
+                lines.append(f"— {sym} {'лонг' if side == 'long' else 'шорт'}: в работе" + (", стоп на бирже" if o.get("stop") else "")
+                             + (f", цена {self._pa(float(u))} в сторону сделки" if u is not None else ""))
         return ("<b>Сделки за день (реальный счёт OKX):</b>\n" + "\n".join(lines)) if lines else ""
 
     SRC = {"coindesk": "CoinDesk", "cointelegraph": "Cointelegraph", "theblock": "The Block", "decrypt": "Decrypt"}
@@ -815,20 +829,21 @@ class Channel:
 
     def trade_text(self, v: dict, bal: dict) -> str:
         long_ = str(v["side"]).upper() == "LONG"
-        pc = f" ({v['pct']:+.1f}%)".replace("-", "−") if v.get("pct") is not None else ""
+        pc = f"{v['pct']:+.1f}%".replace("-", "−") if v.get("pct") is not None else "—"      # 24.12: % only, never the trade's $
         op = kyiv_now(v["opened"]) if v.get("opened") else None
         cl = kyiv_now(v["closed"]) if v.get("closed") else None
         parts = [f"<b>Сделка закрыта · {v['date']}</b>",
                  f"<b>{v['symbol']}</b>, {'лонг — ставка на рост' if long_ else 'шорт — ставка на падение'}\n"
                  + (f"— Вход: <b>{_fmt(v['entry'])}</b>" + (f" ({op:%d.%m в %H:%M})" if op else "") + "\n" if v.get("entry") else "")
                  + (f"— Выход: <b>{_fmt(v['exit'])}</b>" + (f" ({cl:%d.%m в %H:%M}), {v['exit_ru']}" if cl else "") + "\n" if v.get("exit") else "")
-                 + f"— Результат: <b>{self._usd(v['net_usd'])}{pc}</b> после комиссий"]
+                 + f"— Результат: <b>{pc}</b> движения цены в сторону сделки"]
         if v.get("why_ru"):
             parts.append(f"<b>Почему вошли:</b> {v['why_ru'][0].upper() + v['why_ru'][1:]}.")
         st = bal.get("stats") or {}
         if st.get("trades"):
             w = round((st.get("winrate") or 0) * st["trades"])
-            parts.append(f"<b>С начала счёта:</b> {self._deals(st['trades'])}, в плюсе {w}, итог <b>{self._usd(bal.get('pnl_usd') or 0)}</b>.")
+            parts.append(f"<b>С начала счёта:</b> {self._deals(st['trades'])}, в плюсе {w}"
+                         + (f", итог <b>{self._pa(float(bal['pnl_pct']))}</b>." if bal.get("pnl_pct") is not None else "."))
         parts.append(f"Реальный счёт CRYPTO NOVA AI на OKX {RS.since_ru(RS.load(self.out), True)}, время киевское. "
                      "Прошлые результаты не гарантируют будущих, это не инвестиционный совет.")
         return "\n\n".join(parts)
@@ -844,7 +859,10 @@ class Channel:
             return []
         closed_all = [t for t in r.get("closed") or [] if isinstance(t, dict) and not t.get("partial")]
         bal = {"stats": {"trades": len(closed_all), "winrate": (sum(1 for t in closed_all if (t.get("pnl_usd") or 0) > 0) / len(closed_all)) if closed_all else 0},
-               "pnl_usd": r.get("fut_pnl_usd") or 0}
+               "pnl_usd": r.get("fut_pnl_usd") or 0,
+               # 24.12: the futures result in % (its contribution to the account since the public start), never $
+               "pnl_pct": ((r.get("pct") or {}).get("futures") if isinstance(r.get("pct"), dict) and (r.get("pct") or {}).get("futures") is not None
+                           else (float(r["fut_pnl_usd"]) / float(r["equity_usd"]) * 100 if r.get("fut_pnl_usd") is not None and r.get("equity_usd") else None))}
         out = []
         for v in self.closed_trades(x, now.timestamp() * 1000 - self.TRADE_WINDOW):
             key = f"trade:{v['id'] or (str(v['symbol']) + ':' + str(v['closed']))}"

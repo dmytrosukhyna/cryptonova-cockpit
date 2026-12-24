@@ -53,6 +53,8 @@
 
 ## 4. Как прочитать живое состояние
 
+- **Публичный файл в % (с 24.12):** `web/public_real.json` — только проценты от нового публичного старта 01.01.2027 00:00 Киев (до него `pending: true`, без цифр); все поля в $ там условные (база $10 000, `notional_base`). Настоящие доллары — `web/public_real.owner.enc.json` (MYSPOT_PASS) и `public_real.load_full()`; итог % = спот % + фьючерсы %.
+- **DCA: фильтр тренда** — поле `"trend_filter": "btc_coin_ema200_4h"` в ключе `dca_real_1202` (нет поля — выключен): нет новых лонгов, пока BTC или монета ниже падающей EMA200 (4ч), нет новых шортов, пока выше растущей; нет данных — новый бот не открывается.
 - **Реальные позиции:** `web/public_real.json` → `futures[]`. У копий китов `sig` вида `whales:…`; строки с `sig: null` — это боты DCA.
 - **DCA-пилот:** строка `dca_real` в пульсе (`/v2/diag` → `paper_pulse`, через `gh workflow run api-health.yml`). Полный статус: `/v2/owner/dca_real`. Лог на сервере: `/var/lib/cnq-okx/data/okx_dca.jsonl`.
 - **Цены и свечи:** `web/candles.json` (BTC, ETH, SOL и 16 монет DCA; 15м / 1ч / 4ч, `asof`, последняя цена; обновляется прогоном refresh-and-deploy), `web/markets.json`.

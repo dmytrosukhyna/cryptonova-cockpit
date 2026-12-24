@@ -50,5 +50,5 @@ def test_no_public_page_or_text_keeps_the_old_start():
                 or re.search(r"# .*22\.10|// .*22\.10|/\* .*22\.10|\(owner|decision|решение владельца 22\.10|sales went into|«no OKX pair»|правило владельца с 22\.10|активный спот \(22\.10\)", line), (f, line.strip()[:120])   # dates of rules, not of results
     app = pages["web/app.html"]
     assert "window.cnSince=" in app and "fetch('./public_real.json?" in app and "старт ${cnApproxUsd(R.start_usd)}" in app
-    assert "старт ${usd2(R.start_usd)}" not in app and "V.approxUsd(M.start)" in pages["web/vip/overview.js"]
+    assert "старт ${usd2(R.start_usd)}" not in app and "V.approxUsd(M.start)" not in pages["web/vip/overview.js"]   # 24.12: the card is in % only
     assert "V.PUBLIC_START_LABEL = '22.10.2026'" not in pages["web/vip/core.js"] and "V.setStart(since)" in pages["web/vip/overview.js"]

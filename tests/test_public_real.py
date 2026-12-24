@@ -132,22 +132,27 @@ def test_app_home_public_real_in_every_language_and_stale_by_age(tmp_path):
 
 def test_panel_line_and_the_light_publish():
     html = open(os.path.join(ROOT, "web", "app.html"), encoding="utf-8").read()
-    assert 'id="realLine"' in html and "Реальный счёт CRYPTO NOVA на OKX · с ${d}" in html and "./public_real.json" in html
+    assert 'id="realLine"' in html and "Реальный счёт CRYPTO NOVA AI на OKX · с ${d}" in html and "./public_real.json" in html
     assert "web/public_real.json" in open(os.path.join(ROOT, ".github", "workflows", "publish.yml")).read()
     assert '"web/public_real.json"' in open(os.path.join(ROOT, ".github", "workflows", "site.yml")).read()   # no heavy pipeline run
     node = shutil.which("node")
     if not node:
         return
-    a = html.index("const money=v=>", html.index("«Публичный портфель» = the REAL CRYPTO NOVA account on OKX"))
+    a = html.index("const pct=v=>", html.index("«Публичный портфель» = the REAL CRYPTO NOVA account on OKX"))
     b = html.index("async function load(){ const el=document.getElementById('realLine')")
     js = html[a:b] + "\nconst R=JSON.parse(process.argv[2]);process.stdout.write(line(R,+process.argv[3]));"
     p = os.path.join(tempfile.mkdtemp(), "l.js")
     open(p, "w", encoding="utf-8").write(js)
     R = {"since": 1792627200000, "equity_usd": 10012.5, "pnl_usd": 12.5, "pnl_pct": 0.13, "asof": 1792630000000, "stale": False,
+         "pct": {"total": 0.13, "spot": 0.2, "futures": -0.07, "today": 0.05}, "notional_base": 10000,
          "alloc": {"spot_pct": 65.0, "fut_pct": 25.0, "active_pct": 10.0, "fut_margin_usd": 400.5}}
     out = subprocess.run([node, p, json.dumps(R), str(1792630000000 + 60_000)], capture_output=True, text=True, timeout=30).stdout
-    # 29.10 (owner): one number format in the panel — «$9 896,34», «−1,3%»
-    assert "Реальный счёт CRYPTO NOVA на OKX · с 22.10" in out and "+$12,50" in out and "+0,1%" in out and "устарели" not in out
+    # 24.12 (owner): percent only — no $ amount of the account in the line
+    assert "Реальный счёт CRYPTO NOVA AI на OKX · с 22.10.2026" in out and "+0,1%" in out and "устарели" not in out
+    assert "спот <b class=\"pos\">+0,2%</b> · фьючерсы <b class=\"neg\">−0,1%</b>" in out and "сегодня" in out and "$" not in out
+    pend = subprocess.run([node, p, json.dumps({"pending": True, "pending_ru": PR.PENDING_RU, "since": PR.PUBLIC_START}), "0"],
+                          capture_output=True, text=True, timeout=30).stdout
+    assert pend == "<span>Новый публичный отсчёт — с 1 января 2027</span>"
     assert "распределены: спот 65% · фьючерсы 25% (в позициях 4,0%) · активный спот 10%" in out
     out = subprocess.run([node, p, json.dumps(R), str(1792630000000 + 3 * 3_600_000)], capture_output=True, text=True, timeout=30).stdout
     assert "данные устарели" in out

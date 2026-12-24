@@ -48,6 +48,10 @@
     return (r === 0 ? '' : v > 0 ? '+' : MINUS) + nf(d).format(r) + '%';
   };
   V.share = (v, d = 1) => (isNum(v) ? nf(d).format(+v) + '%' : '—');
+  // 24.12 (owner: the public portfolio in % only): an amount of the account → its share of the account (signed for a result);
+  // never a $ figure of the account on a public card
+  V.acct = (v, M, signed) => (isNum(v) && M && isNum(M.equity) && +M.equity
+    ? (signed ? V.pct((+v / +M.equity) * 100) : V.share((+v / +M.equity) * 100)) + ' счёта' : '—');
   V.price = (p) => {
     if (!isNum(p)) return '—'; p = +p;
     if (p >= 1000) return '$' + nf(0).format(p);

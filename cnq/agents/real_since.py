@@ -1,6 +1,7 @@
 """One place for «с какого дня» of the public real account (owner 21.11: the account was restarted on 21.11.2026; no public text
 may claim a result from before its start). Everything is read from web/public_real.json: since (ms), label_ru («Реальный счёт
-CRYPTO NOVA AI · с 21.11.2026»), start_label_ru («стартовый капитал ≈ $10 000»). The exact start_usd stays for the math only —
+CRYPTO NOVA AI · с 21.11.2026»), start_label_ru («стартовый капитал ≈ $10 000»). 24.12: from the percent-only file (public start
+01.01.2027, cnq/execution/public_real.py public_view) there is no $ start text and "pending" says the count has not begun. The exact start_usd stays for the math only —
 publicly the start is always «≈ $10 000» (rounded to the thousand). Without the file the texts say «с начала счёта», never a date."""
 from __future__ import annotations
 
@@ -52,8 +53,13 @@ def info(real: dict) -> dict:
         d = dt.datetime.fromtimestamp(since / 1000, dt.timezone.utc)
         out.update(short=f"{d:%d.%m}", full=f"{d:%d.%m.%Y}", words_ru=f"{d.day} {MONTHS['ru'][d.month - 1]} {d.year} года",
                    short_en=f"{d.day} {MONTHS['en'][d.month - 1]}")
-    ap = approx_start(real.get("start_usd"))
+    # 24.12 (owner: results in % only, a new public start 01.01.2027): a percent file ("notional_base") has no real start in $ —
+    # no «≈ $…» text at all; "pending" until the start (no numbers, «Новый публичный отсчёт — с 1 января 2027»)
+    notional = real.get("notional_base") is not None
+    ap = "" if notional else approx_start(real.get("start_usd"))
     out["start_approx"] = ap
+    out["pending"] = bool(real.get("pending"))
+    out["percent_only"] = notional
     out["label_ru"] = real.get("label_ru") or ("Реальный счёт CRYPTO NOVA AI · с " + out["full"] if since is not None else "Реальный счёт CRYPTO NOVA AI")
     out["start_label_ru"] = real.get("start_label_ru") or (f"стартовый капитал {ap}" if ap else "")
     return out

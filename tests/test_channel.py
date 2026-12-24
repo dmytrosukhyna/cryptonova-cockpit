@@ -262,20 +262,22 @@ def _closed_trade_body():
     assert len(out) == 2 and not any("SOL" in t or "XRP" in t for _, t in out)
     t_loss, t_win = out[0][1], out[1][1]
     d = now.strftime("%d.%m.%Y")
-    assert f"<b>Сделка закрыта · {d}</b>" in t_win and "<b>+$19 (+9.6%)</b>" in t_win and "Реальный счёт CRYPTO NOVA AI на OKX" in t_win
-    assert "Демо" not in t_win and "<b>−$0.78 (−2.3%)</b>" in t_loss
-    assert "в плюсе 2" in t_win and "+$18" in t_win
+    # 24.12 (owner): percent only — the trade's % (price move), the futures result in % of the account; never a $ amount
+    assert f"<b>Сделка закрыта · {d}</b>" in t_win and "<b>+9.6%</b>" in t_win and "Реальный счёт CRYPTO NOVA AI на OKX" in t_win
+    assert "Демо" not in t_win and "<b>−2.3%</b>" in t_loss and "$" not in t_win + t_loss
+    assert "в плюсе 2" in t_win and "итог <b>+0,19%</b>" in t_win
     assert len(photos) == 2 or len(sent) == 2                                # picture card when Pillow is there, text otherwise
     assert ch.trade_posts(lambda t: sent.append(t) or True, None, now) == []    # once per trade
     ch2 = channel.Channel(sqlite3.connect(":memory:"), tmp); ch2.TRADE_POSTS = True
     assert ch2.trade_posts(lambda t: True, None, now.replace(hour=3)) == []     # no posts at night
     blk = ch.trades_block(ch.ctx())
-    assert blk.startswith("<b>Сделки за день (реальный счёт OKX):</b>\n— Закрыто 2 сделки, итог <b>+$18.28</b>.")
-    assert "— В плюсе: ARB лонг +$19.06." in blk and "— В минусе: DOT лонг −$0.78." in blk
-    assert "SOL" not in blk and "XRP" not in blk and "OP лонг: в работе, стоп на бирже" in blk
+    assert blk.startswith("<b>Сделки за день (реальный счёт OKX):</b>\n— Закрыто 2 сделки, итог <b>+0,19%</b> счёта.")   # 18.28 / 9515
+    assert "— В плюсе: ARB лонг +0,20%." in blk and "— В минусе: DOT лонг −0,008%." in blk and "$" not in blk
+    assert "SOL" not in blk and "XRP" not in blk and "OP лонг: в работе" in blk and "стоп на бирже" not in blk   # no stop in the data
     dr = ch.day_result(ch.ctx())
-    assert dr["total"] == "+$51" and dr["futures"] == "+$17" and dr["spot"] == "+$33" and dr["futures_trades_closed"] == 2
-    assert dr["futures_line"] == "<b>+$17</b> (закрытые сделки +$18.28, открытые позиции −$1.00)"
+    # 24.12: every part in % of the account at the day's start (9515.04 − 50.64): +17.28 / +33.36 / +50.64
+    assert dr["total"] == "+0,54%" and dr["futures"] == "+0,18%" and dr["spot"] == "+0,35%" and dr["futures_trades_closed"] == 2
+    assert dr["futures_line"] == "<b>+0,18%</b> (закрытые сделки +0,19%, открытые позиции −0,01%)" and "equity" not in dr
     ev = ch.post("evening", now=now.replace(hour=21, minute=40))
     assert "<b>Сделки за день (реальный счёт OKX):</b>" in ev and ev.index("Сделки за день") < ev.index("Вывод CRYPTO NOVA AI")
     assert "−$212" not in ev and "−$213" not in ev and "реальный счёт CRYPTO NOVA AI на OKX" in ev
@@ -305,15 +307,16 @@ def test_evening_one_day_one_list_all_positions_and_sourced_news():
         x = ch.ctx()
         tot = round(sum(pnls), 2)
         blk = ch.trades_block(x, open_lines=False, now_ms=ms)
-        assert f"— Закрыто 14 сделок, итог <b>{ch._usd2(tot)}</b>." in blk and "OLD" not in blk
-        named = [float(v.replace("−", "-").replace("$", "")) for v in re.findall(r"C\d+ (?:лонг|шорт) ([+−]\$\d+\.\d\d)", blk)]
-        rest = re.search(r"И ещё (\d+) \w+ на ([+−])\$(\d+\.\d\d)", blk)
-        rest_sum = (float(rest.group(3)) * (1 if rest.group(2) == "+" else -1)) if rest else 0.0
-        assert len(named) + (int(rest.group(1)) if rest else 0) == 14 and abs(sum(named) + rest_sum - tot) < 0.02
+        pa = lambda v: ch._pa(v / 9000.0 * 100)                                         # noqa: E731 — 24.12: % of the account
+        assert f"— Закрыто 14 сделок, итог <b>{pa(tot)}</b> счёта." in blk and "OLD" not in blk and "$" not in blk
+        named = re.findall(r"C\d+ (?:лонг|шорт) ([+−]\d+,\d+%)", blk)
+        rest = re.search(r"И ещё (\d+) \w+ на ([+−])(\d+,\d+)%", blk)
+        assert len(named) + (int(rest.group(1)) if rest else 0) == 14
         small = ch.trades_block(x, open_lines=False, now_ms=ms, budget=120)
-        assert "И ещё" in small and "C5 лонг +$13.67" in small and "C6 шорт −$15.81" in small    # the biggest win and loss stay
+        assert "И ещё" in small and f"C5 лонг {pa(13.67)}" in small and f"C6 шорт {pa(-15.81)}" in small    # the biggest win and loss stay
         dr = ch.day_result(x)
-        assert dr["futures_line"] == f"<b>+$18</b> (закрытые сделки {ch._usd2(tot)}, открытые позиции {ch._usd2(18 - tot)})"
+        d0eq = 9000.0 - 10.0
+        assert dr["futures_line"] == f"<b>{ch._pa(18 / d0eq * 100)}</b> (закрытые сделки {ch._pa(tot / d0eq * 100)}, открытые позиции {ch._pa((18 - tot) / d0eq * 100)})"
         ev = ch.post("evening", now=now)
         assert ev.count("закрыто сделок") == 0 and "Закрыто 14 сделок" in ev and "открытые позиции" in ev
         assert len(re.sub(r"<[^>]+>", "", ch.shrink(ev))) <= 1024

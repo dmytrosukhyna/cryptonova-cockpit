@@ -54,6 +54,14 @@ def usd(x: float) -> str:
     v = round(abs(x)); return f"{v} {plural(v, 'доллар', 'доллара', 'долларов')}"
 
 
+def pct_words(x: float) -> str:
+    """24.12: «плюс 1,2 процента» / «минус 0,4 процента» / «около нуля»"""
+    v = round(float(x), 1)
+    if abs(v) < 0.05:
+        return "около нуля"
+    return ("плюс " if v > 0 else "минус ") + f"{abs(v):.1f}".replace(".", ",") + " процента"
+
+
 def result(x: float) -> str:
     return "в нуле" if abs(x) < 5 else (f"в плюсе на {usd(x)}" if x > 0 else f"в минусе на {usd(x)}")
 
@@ -100,10 +108,23 @@ def real_line(out: str = "web") -> str | None:
     22.10 (web/public_real.json, the autopilot's sub-account only): its value, its result since the start, its futures. None without
     the file."""
     r = _load(out, "public_real.json") or {}
+    if r.get("pending"):                       # 24.12 (owner): before the new public start — no numbers of the account
+        return "Новый публичный отсчёт реального счёта CRYPTO NOVA AI — с 1 января 2027 года, результат будет в процентах."
     if r.get("equity_usd") is None or r.get("since") is None:
         return None
     since = (dt.datetime.utcfromtimestamp(int(r["since"]) / 1000) + dt.timedelta(hours=3)).strftime("%d.%m")
     pnl = float(r.get("pnl_usd") or 0)
+    pc = r.get("pct") if isinstance(r.get("pct"), dict) else {}
+    tot = pc.get("total") if pc.get("total") is not None else r.get("pnl_pct")
+    if r.get("notional_base") is not None or tot is not None:
+        # 24.12 (owner: «только в процентах»): the account in % only — never its dollars
+        n_open = len([x for x in r.get("futures") or [] if isinstance(x, dict)])
+        fut = f"в работе {deals(n_open)}" if n_open else "открытых сделок нет"
+        if pc.get("futures") is not None:
+            fut += f"; вклад в итог — {pct_words(pc['futures'])}"
+        stale = " Данные счёта могли устареть." if r.get("stale") else ""
+        return (f"Реальный счёт CRYPTO NOVA AI на OKX с {since}: {pct_words(tot) if tot is not None else 'результат считается'}. "
+                f"Фьючерсы реального счёта: {fut}.{stale}")
     n_open = len([x for x in r.get("futures") or [] if isinstance(x, dict)])
     fut = f"в работе {deals(n_open)}" if n_open else "открытых сделок нет"
     if int(r.get("closed_n") or 0):

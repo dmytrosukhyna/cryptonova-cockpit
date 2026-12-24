@@ -44,21 +44,25 @@
     const pp = P[per] || null;
     const total = pp && pp.available !== false ? pp.usd : M.futPnl;
     const totalPct = pp && pp.available !== false ? pp.pct : F.pct;
+    const PC = M.pct || {};                                 // 24.12 (owner): percent only — never a $ amount of the account
+    if (M.pending) return `<section class="card lead" data-demo="fut-summary"><div class="card-h"><span class="eyebrow">Сводка фьючерсов</span>${V.chip('реальный счёт OKX', 'real')}</div>
+      <p class="lead-text">${esc(M.pendingRu)}</p></section>`;
     return `<section class="card lead" data-demo="fut-summary">
       <div class="card-h"><span class="eyebrow">Сводка фьючерсов</span>${V.chip('реальный счёт OKX', 'real')}<span class="sp"></span>
         ${Object.keys(P).length ? `<div class="seg" role="group" aria-label="Период">${Object.entries(keyOf).map(([u, k]) => `<button type="button" data-fper="${u}" aria-pressed="${k === per}" ${P[k] && P[k].available === false ? 'disabled title="За этот период данных нет"' : ''}>${names[k]}</button>`).join('')}</div>` : ''}
         ${V.stamp(M.asof, 60)}</div>
       <div class="kpis">
         ${V.kpi('Открытых позиций', V.int(M.futures.length), M.futures.length ? '' : 'сейчас нет', '', 'big')}
-        ${V.kpi('Итог за период', `<span class="${V.cls(total)}">${V.smoney(total)}</span>`, `${V.isNum(totalPct) ? `<span class="${V.cls(totalPct)}">${V.pct(totalPct)}</span> от базы фьючерсов` : ''}${pp && pp.clipped ? ' · с ' + V.PUBLIC_START_LABEL : ''}`)}
-        ${V.kpi('Реализовано', `<span class="${V.cls(M.realizedFut)}">${V.smoney(M.realizedFut)}</span>`, `${V.int(M.closed.length)} ${V.plural(M.closed.length, 'закрытая', 'закрытые', 'закрытых')} · комиссии и фандинг учтены`)}
-        ${V.kpi('Нереализовано', `<span class="${V.cls(M.openUpnl)}">${V.smoney(M.openUpnl)}</span>`, 'открытые позиции')}
-        ${V.kpi('Бюджет фьючерсов', V.money(budget), V.isNum(a.fut_pct) ? V.share(a.fut_pct, 0) + ' счёта' : '')}
-        ${V.kpi('Загрузка капитала', budget ? V.share(((margin || 0) / budget) * 100) : '—', 'маржа ' + V.money(margin))}
-        ${V.kpi('Доступно', V.money(reserve), 'резерв для новых сделок')}
+        ${V.kpi('Итог за период', `<span class="${V.cls(total)}">${V.acct(total, M, true)}</span>`, `${V.isNum(totalPct) ? `<span class="${V.cls(totalPct)}">${V.pct(totalPct)}</span> от доли фьючерсов` : ''}${pp && pp.clipped ? ' · с ' + V.PUBLIC_START_LABEL : ''}`)}
+        ${V.kpi('Вклад в итог счёта', `<span class="${V.cls(PC.futures)}">${V.pct(PC.futures)}</span>`, `с ${V.PUBLIC_START_LABEL} · спот + фьючерсы = итог`)}
+        ${V.kpi('Реализовано', `<span class="${V.cls(M.realizedFut)}">${V.acct(M.realizedFut, M, true)}</span>`, `${V.int(M.closed.length)} ${V.plural(M.closed.length, 'закрытая', 'закрытые', 'закрытых')} · комиссии и фандинг учтены`)}
+        ${V.kpi('Нереализовано', `<span class="${V.cls(M.openUpnl)}">${V.acct(M.openUpnl, M, true)}</span>`, 'открытые позиции')}
+        ${V.kpi('Доля фьючерсов', V.isNum(a.fut_pct) ? V.share(a.fut_pct, 0) + ' счёта' : '—', 'бюджет фьючерсов')}
+        ${V.kpi('Загрузка капитала', budget ? V.share(((margin || 0) / budget) * 100) : '—', 'маржа ' + V.acct(margin, M))}
+        ${V.kpi('Доступно', V.acct(reserve, M), 'резерв для новых сделок')}
         ${V.kpi('Риск на сделку', '≤ 1%', 'бюджета фьючерсов · плечо 2x, предел 3x')}
       </div>
-      <p class="note">${esc(F.base_note || '')} Правила автопилота: только LONG, стоп на бирже у каждой позиции, риск не больше 1% фьючерсного бюджета на сделку, плечо 2x, предел 3x. Стратегию и риск интерфейс не меняет.</p>
+      <p class="note">${esc(F.base_note || '')} Сделки по сигналам системы — со стопом на бирже; у DCA-ботов стопа на сделку нет, их ограничивает общий стоп всего DCA-раздела. Стратегию и риск интерфейс не меняет.</p>
     </section>`;
   }
 
@@ -68,11 +72,11 @@
       <div class="card-h"><h3>Открытые позиции</h3><span class="sub">данные биржи OKX</span></div>
       ${rows.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Актив</th><th>Сторона</th><th>Вход</th><th>Марк.</th><th class="hide-sm">Размер</th><th class="hide-sm">Плечо</th><th>Нереализовано</th><th>SL</th><th class="hide-sm">TP</th><th class="hide-md">Открыта</th><th class="l hide-md">Стратегия</th><th class="l hide-md">Статус</th></tr></thead><tbody>
         ${rows.map((f) => {
-          const size = V.isNum(f.notional_usd) ? V.money(f.notional_usd) : V.isNum(f.sz) ? V.qty(f.sz) : V.isNum(f.size) ? V.qty(f.size) : '—';
+          const size = V.isNum(f.notional_usd) ? V.acct(f.notional_usd, M) : '—';      // 24.12: never a $ size / quantity of the account
           return `<tr><td><span class="sym">${esc(symOf(f.inst))}<small>${esc(f.inst || '')}</small></span></td>
             <td>${esc(String(f.side || '—').toUpperCase())}</td><td>${V.price(f.entry)}</td><td>${V.price(f.mark)}</td>
             <td class="hide-sm">${size}</td><td class="hide-sm">${V.isNum(f.lev) ? '×' + V.num(f.lev, f.lev % 1 ? 1 : 0) : '—'}</td>
-            <td><span class="${V.cls(f.upnl_usd)}">${V.smoney(f.upnl_usd)}</span><br><span class="${V.cls(f.upnl_pct)} small">${V.pct(f.upnl_pct)}</span></td>
+            <td><span class="${V.cls(f.upnl_pct)}">${V.pct(f.upnl_pct)}</span><br><span class="${V.cls(f.upnl_usd)} small">${V.acct(f.upnl_usd, M, true)}</span></td>
             <td>${f.stop ? V.price(f.stop) : V.chip('нет стопа', 'warn')}</td><td class="hide-sm">${f.target ? V.price(f.target) : '—'}</td>
             <td class="hide-md">${esc(V.dt(f.opened))}</td><td class="l hide-md">${esc(deskOf(f.sig, names) || f.strategy || '—')}</td>
             <td class="l hide-md">${V.chip('открыта', 'real')}</td></tr>`;
@@ -99,7 +103,7 @@
         <span>Основной стол</span><b>${DS && DS.name ? esc(DS.name) : '—'}</b>
         <span>Выбран</span><b>${DS && DS.since ? esc(V.date(DS.since)) + (DS.by === 'owner' ? ' · владельцем' : '') : '—'}</b>
         <span>Последнее действие</span><b>${lastFut ? esc(V.dt(lastFut.t)) + ' · ' + esc(V.actRu(lastFut.kind)) + ' ' + esc(symOf(lastFut.sym)) : 'нет'}</b>
-        <span>В позициях</span><b>${V.money(a.fut_margin_usd)}</b>
+        <span>В позициях</span><b>${V.acct(a.fut_margin_usd, M)}</b>
       </div>
       ${DS && DS.why_ru ? `<p class="note">${esc(DS.why_ru)}</p>` : ''}
       ${demoStatus ? `<details class="more"><summary>Состояние стола, за которым следует счёт (демо)</summary><p class="para">${esc(demoStatus)}</p></details>` : ''}
@@ -129,11 +133,11 @@
         ${rows.map((c) => `<tr><td>${esc(V.dt(c.opened))}</td><td>${esc(V.dt(c.closed))}</td><td class="l"><span class="sym">${esc(c.sym)}</span></td>
           <td class="hide-sm">${esc(String(c.side || '—').toUpperCase())}${V.isNum(c.lev) ? ' ×' + V.num(c.lev, c.lev % 1 ? 1 : 0) : ''}</td>
           <td class="l hide-md">${esc(c.desk || '—')}</td>
-          <td><span class="${V.cls(c.pnl_usd)}">${V.smoney(c.pnl_usd)}</span></td><td class="hide-sm"><span class="${V.cls(c.move_pct)}">${V.pct(c.move_pct)}</span></td>
+          <td><span class="${V.cls(c.pnl_usd)}">${V.acct(c.pnl_usd, M, true)}</span></td><td class="hide-sm"><span class="${V.cls(c.move_pct)}">${V.pct(c.move_pct)}</span></td>
           <td class="l hide-md">${esc(c.reason_ru || c.close_reason || (c.partial ? 'частичное закрытие' : '—'))}</td></tr>`).join('')}</tbody>
-        <tfoot><tr><td colspan="3">Показано ${V.int(rows.length)} · в плюсе ${V.int(wins)} из ${V.int(rows.length)}</td><td class="hide-sm"></td><td class="hide-md"></td><td><span class="${V.cls(tot)}">${V.smoney(tot)}</span></td><td class="hide-sm"></td><td class="hide-md"></td></tr></tfoot></table></div>`
+        <tfoot><tr><td colspan="3">Показано ${V.int(rows.length)} · в плюсе ${V.int(wins)} из ${V.int(rows.length)}</td><td class="hide-sm"></td><td class="hide-md"></td><td><span class="${V.cls(tot)}">${V.acct(tot, M, true)}</span></td><td class="hide-sm"></td><td class="hide-md"></td></tr></tfoot></table></div>`
         : V.empty(all.length ? 'Под фильтр не попала ни одна сделка.' : 'Закрытых сделок на реальном счёте пока нет.')}
-      <p class="note">Результат — realizedPnl OKX (комиссии и фандинг учтены). ${all.some((c) => c.desk) ? '' : 'Стратегия у закрытых сделок в фиде пока не записывается — «—».'} Win rate по ${V.int(all.length)} ${V.plural(all.length, 'сделке', 'сделкам', 'сделкам')} — слишком маленькая выборка для выводов.</p>
+      <p class="note">Результат — realizedPnl OKX (комиссии и фандинг учтены), в % от счёта. ${all.some((c) => c.desk) ? '' : 'Стратегия у закрытых сделок в фиде пока не записывается — «—».'} Win rate по ${V.int(all.length)} ${V.plural(all.length, 'сделке', 'сделкам', 'сделкам')} — слишком маленькая выборка для выводов.</p>
     </section>`;
   }
 })();

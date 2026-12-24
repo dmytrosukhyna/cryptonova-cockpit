@@ -1255,7 +1255,8 @@ REAL_ALLOC = ("spot_coins_usd", "spot_cash_usd", "fut_budget_usd", "fut_margin_u
 REAL_STALE_MS = 2 * 3_600_000
 REAL_OPT = ("copiers", "copy_url", "spot_pnl_usd", "fut_pnl_usd",      # 22.10 (build 45): null in a file from before
             "closed", "fut_curve", "actions", "flows",                # 28.10 (build 46)
-            "fut_realized_usd")                                       # 21.11: the closed total since «since» only
+            "fut_realized_usd",                                       # 21.11: the closed total since «since» only
+            "notional_base", "pct", "curve_pct", "public_since")      # 24.12: percent only, notional $ on a $10 000 base
 REAL_FUT = ("inst", "side", "entry", "stop", "target", "upnl_pct", "upnl_usd", "copy", "copy_reason", "mark", "lev", "opened", "sig")
 
 
@@ -1267,8 +1268,8 @@ def _public_real(out: str, now: int) -> dict | None:
         return None
     d = d if isinstance(d, dict) else {}
     d.setdefault("alloc", None)                      # a file from before 22.10 14:00 has no alloc yet
-    if not set(REAL_KEYS) <= set(d) or not d.get("asof"):
-        return None
+    if not set(REAL_KEYS) <= set(d) or not d.get("asof") or d.get("pending"):
+        return None                                  # 24.12: before the new public start (01.01.2027) there are no numbers
     r = {k: d[k] for k in REAL_KEYS}
     r.update({k: d.get(k) for k in REAL_OPT})
     r["spot"] = [{k: x.get(k) for k in ("sym", "share", "usd", "copy", "copy_reason", "copy_pct")} for x in d.get("spot") or [] if isinstance(x, dict)]
@@ -1278,6 +1279,15 @@ def _public_real(out: str, now: int) -> dict | None:
     r["alloc"] = {k: d["alloc"].get(k) for k in REAL_ALLOC} if isinstance(d.get("alloc"), dict) else None
     r["stale"] = bool(d.get("stale")) or now - int(d["asof"]) > REAL_STALE_MS
     return r
+
+
+def _public_pending(out: str, lang: str) -> dict | None:
+    """24.12 (owner: «с 01.01.27, чтобы по-честному было»): until the new public start the real account shows no numbers — only
+    «Новый публичный отсчёт — с 1 января 2027» (public_portfolio stays null, as with no data, for the app builds that read it)"""
+    d = _load(out, "public_real.json")
+    if not d.get("pending"):
+        return None
+    return {"pending": True, "since": d.get("since"), "label": t(lang, "pp.pending")}
 
 
 # ---------------------------------------------------------------------------------------------------------------------------
@@ -1495,6 +1505,8 @@ def _real_portfolio(real: dict | None, paper: dict, now: int, lang: str = DEFAUL
         split_from = since
     scurve = [(t_, v - f_) for t_, v in curve if (f_ := _at(fcurve, t_)) is not None]
     fpnl, spnl = real.get("fut_pnl_usd"), real.get("spot_pnl_usd")
+    notional = real.get("notional_base") is not None          # 24.12: the public file is in % (its $ are notional, base $10 000)
+    pc = real.get("pct") if isinstance(real.get("pct"), dict) else {}
 
     def part(share, res, crv, key):
         if share is None:
@@ -1503,12 +1515,17 @@ def _real_portfolio(real: dict | None, paper: dict, now: int, lang: str = DEFAUL
         return {"share_pct": _r(share), "start_usd": _r(base), "pnl_usd": _r(res), "value_usd": _r(base + res) if res is not None else None,
                 "pct": _r(res / base * 100) if res is not None and base else None, "since": since,
                 # 21.11 (owner): never the exact base in public — «≈ $8 700» (rounded to $100); the math keeps start_usd exact
-                "base_note": t(lang, f"pp.base.{key}", share=_dec(float(share), lang), usd=real_since.approx_base(base) or _usd_text(base, lang)),
+                "base_note": (t(lang, "pp.base_pct", share=_dec(float(share), lang)) if notional else
+                              t(lang, f"pp.base.{key}", share=_dec(float(share), lang), usd=real_since.approx_base(base) or _usd_text(base, lang))),
                 "curve": [[t_, _r(base + v)] for t_, v in _grid(crv)] if crv else [],
                 "daily": _daily(crv, res, since, asof) if split_from is not None and split_from <= since else [],
                 "periods": _periods(crv, res, base, since, asof, split_from)}
     spot = part(spot_share, spnl, scurve, "spot")
     fut = part(fut_share, fpnl, fcurve, "fut")
+    if notional:                                     # 24.12: a part's % = its contribution, so spot % + futures % = total %
+        for prt, k_ in ((spot, "spot"), (fut, "futures")):
+            if prt is not None:
+                prt["pct_own"], prt["pct"] = prt.get("pct"), pc.get(k_)
     holdings = sum(float(al.get(f"{k}_usd") or 0) for k in ("spot_coins", "spot_cash", "active_coins", "active_wait", "other"))
     # 28.10 (build 46 QA): money moved inside the account between spot and futures is neither side's profit — each part's «now»
     # is the money really in it (spot + futures = the account), its result stays the trading result, and the difference is
@@ -1523,7 +1540,7 @@ def _real_portfolio(real: dict | None, paper: dict, now: int, lang: str = DEFAUL
     # Owner's decision of 28.10: the futures budget = 15 % of the starting capital + the futures' own result (okx_alloc.fut_budget,
     # okx_futures.own_capital), so the futures money IS base + result → moved ≈ 0 → null and the line disappears.
     moved_doc = None
-    if spot is not None and fut is not None and fpnl is not None and any(f"fut_{k}_usd" in al for k in ("margin", "reserve")):
+    if not notional and spot is not None and fut is not None and fpnl is not None and any(f"fut_{k}_usd" in al for k in ("margin", "reserve")):
         fut_hold = float(al.get("fut_margin_usd") or 0) + float(al.get("fut_reserve_usd") or 0)
         moved = fut_hold - (cap0 * float(fut_share) / 100 + float(fpnl))
         for prt, x, hold in ((fut, moved, fut_hold), (spot, -moved, eq - fut_hold)):
@@ -1610,7 +1627,8 @@ def _real_portfolio(real: dict | None, paper: dict, now: int, lang: str = DEFAUL
             "start_usd": _r(s0), "value_usd": _r(eq), "pnl_usd": _r(pnl), "pnl_pct": real.get("pnl_pct"),
             "today_usd": real.get("today_usd"), "today_pct": real.get("today_pct"), "asof": asof, "stale": bool(real.get("stale")),
             # 21.11 (owner): the start in public is «≈ $10 000» (rounded to the thousand); the exact start_usd stays for the math
-            "note": t(lang, "pp.note", d=_date_text(since, lang), usd=real_since.approx_start(s0) or _usd_text(s0, lang)),
+            "note": (t(lang, "pp.note_pct", d=_date_text(since, lang)) if notional else
+                     t(lang, "pp.note", d=_date_text(since, lang), usd=real_since.approx_start(s0) or _usd_text(s0, lang))),
             "stale_note": t(lang, "pp.stale") if real.get("stale") else None,
             "split_note": t(lang, "pp.split_from", d=_date_text(split_from, lang)) if split_from and split_from > since else None,
             "copy_url": real.get("copy_url"), "copiers": real.get("copiers"),
@@ -1623,7 +1641,12 @@ def _real_portfolio(real: dict | None, paper: dict, now: int, lang: str = DEFAUL
             "total_label": t(lang, "pp.total"), "spot_note": _spot_note(real, lang),
             "flows": {**{k: fl[k] for k in ("in_usd", "out_usd", "net_usd", "n", "last_t")}, "checked_t": f.get("checked_t")},
             "capital_usd": _r(cap0),
-            "flows_note": t(lang, "pp.flows", usd=("+" if fl["net_usd"] > 0 else "") + _usd_text(fl["net_usd"], lang)) if fl["n"] else None,
+            "flows_note": t(lang, "pp.flows", usd=("+" if fl["net_usd"] > 0 else "") + _usd_text(fl["net_usd"], lang)) if fl["n"] and not notional else None,
+            # 24.12: the result in % — total / spot / futures / today (spot + futures = total), the curve in %; $ fields are notional
+            "pct": ({k_: pc.get(k_) for k_ in ("total", "spot", "futures", "today")} if notional else None),
+            "curve_pct": ([[t_, _r(v)] for t_, v in _grid([(int(p[0]), float(p[1])) for p in real.get("curve_pct") or []
+                                                           if isinstance(p, list) and len(p) == 2 and p[1] is not None])] if notional else None),
+            "notional_base": real.get("notional_base"),
             "alloc": {"asof": asof, "value_usd": _r(eq), "groups": groups, "categories": cats, "assets": assets},
             "spot": spot, "futures": fut, "actions": acts, "moved": moved_doc}
 
@@ -1758,7 +1781,8 @@ def _market_view(mk: dict, pport: dict | None, fut: dict, now: int, lang: str = 
         risks.append(t(lang, "mv.risk.move", chg=_pct_txt(c24, lang)))
     pf_ = ((pport or {}).get("futures") or {}) if pport else {}
     if float(c24) <= -5 and pf_.get("open_n"):
-        risks.append(t(lang, "mv.risk.fall", n=pf_["open_n"], usd=_usd_text(pf_.get("open_pnl_usd") or 0, lang)))
+        _v = float((pport or {}).get("value_usd") or 0)       # 24.12: % of the capital, never a $ amount of the account
+        risks.append(t(lang, "mv.risk.fall", n=pf_["open_n"], pct=_pct_txt(float(pf_.get("open_pnl_usd") or 0) / _v * 100 if _v else 0, lang)))
     if stop:
         risks.append(t(lang, "mv.risk.always", stop=stop))
     out["risks"] = risks
@@ -1842,13 +1866,13 @@ REP_HOUR_MS = 3_600_000
 
 
 def _report(pport: dict | None, mv: dict | None, now: int, lang: str = DEFAULT, issues: list[str] | None = None,
-            mk: dict | None = None) -> dict:
+            mk: dict | None = None, pending: bool = False) -> dict:
     """build 53 (owner 30.10): the spoken report is a BRIEFING — 5–7 short calm sentences: the system works as usual (only when every
     part is ok and the account is fresh), the portfolio in one short clause, the open trades, bitcoin with its day and the regime in
     the system's own words, fear & greed, the system's last action, one closing line; the data's time when it is older than an hour."""
     out = []
     issues = list(issues or [])
-    if (not pport or pport.get("stale")) and "account" not in issues:
+    if (not pport or pport.get("stale")) and "account" not in issues and not pending:
         issues.insert(0, "account")
     issues = [p for p in SYS_ORDER if p in issues]
     # build 51 (owner 29.10: «в докладе он говорит что-то страшное, непонятное — про неточные суммы, перебои. Этого не надо»): the
@@ -1856,8 +1880,24 @@ def _report(pport: dict | None, mv: dict | None, now: int, lang: str = DEFAULT, 
     # an old amount is never said as today's, and when anything is late one calm sentence closes the report — «Цифры на {когда}.»
     if not issues:
         out.append(t(lang, "rep.ok"))
-    if not pport:
+    if not pport and pending:
+        out.append(t(lang, "rep.pending"))               # 24.12: before 01.01.2027 — no numbers of the account
+    elif not pport:
         out.append(t(lang, "rep.none"))
+    elif isinstance(pport.get("pct"), dict) and pport["pct"].get("total") is not None:
+        # 24.12 (owner: «только в процентах»): the account in % only — never a $ amount
+        pc = pport["pct"]
+        out.append(t(lang, "rep.pct", d=_say_date(pport["since"], lang), pct=_say_pct(pc["total"], lang)))
+        if pc.get("spot") is not None and pc.get("futures") is not None:
+            out.append(t(lang, "rep.pct_parts", spot=_say_pct(pc["spot"], lang), fut=_say_pct(pc["futures"], lang)))
+        if pc.get("today") is not None and not pport.get("stale"):
+            out.append(t(lang, "rep.pct_today", pct=_say_pct(pc["today"], lang)))
+        f = pport.get("futures") or {}
+        if f:
+            out.append(t(lang, "rep.fut.open", n=f["open_n"]) if f.get("open_n") else t(lang, "rep.fut.none"))
+        cn = pport.get("calm_note") or {}
+        if cn.get("drawdown") and not pport.get("stale"):
+            out.append(cn["drawdown"])
     else:
         if pport.get("stale"):                    # an old amount is never said as today's
             out.append(t(lang, "rep.value_asof", v=_say_money(pport["value_usd"], lang)))
@@ -1906,9 +1946,9 @@ def _report(pport: dict | None, mv: dict | None, now: int, lang: str = DEFAULT, 
             "status": "degraded" if issues else "ok", "issues": issues}
 
 
-def _report_safe(pport, mv, now, lang, issues=None, mk=None):
+def _report_safe(pport, mv, now, lang, issues=None, mk=None, pending=False):
     try:
-        return _report(pport, mv, now, lang, issues, mk)
+        return _report(pport, mv, now, lang, issues, mk, pending)
     except Exception as e:  # noqa: BLE001
         print("app_home report:", repr(e)[:200], flush=True)
         return None
@@ -1968,9 +2008,11 @@ def build(paper: dict, pf: dict, mk: dict, out: str, now: int, lang: str = DEFAU
             print("app_home calm/spot why:", repr(e)[:200], flush=True)
     issues = ex["sys"] if "sys" in ex else sys_issues(out, now)
     real_syms = {str(x.get("sym") or "").upper() for x in (real or {}).get("spot") or [] if x.get("sym")}
+    ppend = _public_pending(out, lang)
     return {"v": 1, "asof": now, "mode": "demo", "lang": lang, "since": paper.get("since") or "2026-10-17",
             "total": {"usd": total, "futures_usd": fut["usd"], "spot_usd": spot["usd"]}, "portfolio": pub, "public": public,
-            "public_portfolio": pport, "market_view": mv, "report": _report_safe(pport, mv, now, lang, issues, mk),
+            "public_portfolio": pport, "public_pending": ppend, "market_view": mv,
+            "report": _report_safe(pport, mv, now, lang, issues, mk, bool(ppend)),
             "demo_account": _demo_account(out),
             "sources": [{"key": "futures", "usd": fut["usd"]}, {"key": "spot", "usd": spot["usd"]},
                         {"key": "piggy", "usd": None}, {"key": "soon", "label": t(lang, "sources.soon")}],

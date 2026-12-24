@@ -41,6 +41,10 @@
       periods: PP && PP.periods, spotPart: PP && PP.spot, futPart: PP && PP.futures,
       copiers: g('copiers'), copyUrl: /^https:\/\/www\.okx\.com\/copy-trading\/account\/[A-Za-z0-9]+$/.test(g('copy_url') || '') ? g('copy_url') : null,
       note: PP && PP.note, closedN: N(R && R.closed_n),
+      // 24.12 (owner: «только в процентах», «с 01.01.27»): the result in % (total / spot / futures / today; spot + futures = total),
+      // the curve in %; before the new public start — pending, no numbers
+      pct: (R && R.pct) || (PP && PP.pct) || {}, curvePct: A(R && R.curve_pct).length ? R.curve_pct : A(PP && PP.curve_pct),
+      pending: !!(R && R.pending) || !!(H && H.public_pending), pendingRu: (R && R.pending_ru) || (H && H.public_pending && H.public_pending.label) || 'Новый публичный отсчёт — с 1 января 2027',
     };
   };
   V.realStartWarn = (M) => (M && M.since && !M.startOk
@@ -62,7 +66,7 @@
   V.actRu = (k) => ACT_RU[k] || k || '—';
   V.actionLi = (a) => `<div class="li"><span class="t">${esc(V.dt(a.t))}</span>
       <span class="d"><b>${esc(V.actRu(a.kind))} · ${esc(a.sym || '—')}</b>${a.side ? ' · ' + esc(String(a.side).toUpperCase()) : ''}</span>
-      <span class="v">${V.isNum(a.usd) ? V.money(a.usd) : ''}${V.isNum(a.px) ? `<span class="muted small"> по ${V.price(a.px)}</span>` : ''}</span>
+      <span class="v">${V.isNum(a.px) ? `<span class="muted small">по ${V.price(a.px)}</span>` : ''}</span>
       ${a.text ? `<span class="x">${esc(a.text)}</span>` : ''}</div>`;
 
   /* ── «Обзор» ─────────────────────────────────────────────────────────── */
@@ -161,12 +165,12 @@
     const now = Date.now(), utcDay = now - (now % DAY);
     if (src === 'pf') {
       const M = await V.real();
-      const c = A(M && M.curve);
+      const c = A(M && M.curvePct);                         // 24.12: the result in % since the public start
       const first = c.length ? V.ms(c[0][0]) : null;
       const avail = { today: c.filter((p) => V.ms(p[0]) >= utcDay).length >= 2, '7d': !!first && first <= now - 7 * DAY, '30d': !!first && first <= now - 30 * DAY, all: c.length >= 2 };
       const from = { today: utcDay, '7d': now - 7 * DAY, '30d': now - 30 * DAY, all: 0 }[per];
-      return { avail, pts: c.filter((p) => V.ms(p[0]) >= from), fmt: (v, ax) => V.smoney(v, ax ? 0 : 2), base: 0, signed: true,
-        note: `Результат реального счёта CRYPTO NOVA на OKX с ${V.PUBLIC_START_LABEL} в долларах: стоимость счёта минус стартовый капитал; депозиты, выводы и переводы не считаются результатом. Источник: public_real.json.`
+      return { avail, pts: c.filter((p) => V.ms(p[0]) >= from), fmt: (v, ax) => V.pct(v, ax ? 0 : 2), base: 0, signed: true,
+        note: (M && M.pending ? M.pendingRu + '. ' : '') + `Результат реального счёта CRYPTO NOVA на OKX с ${V.PUBLIC_START_LABEL} в процентах от капитала на старте; депозиты, выводы и переводы не считаются результатом. Источник: public_real.json.`
           + (avail['7d'] ? '' : ' Периоды длиннее истории счёта недоступны.') + (M && M.stale ? ' Данные устарели.' : '') };
     }
     const B = await V.feed('app_btc.json');
@@ -220,23 +224,25 @@
 
   function financeCard(M) {
     if (!M) return `<section class="card a-fin" data-demo="ov-finance"><div class="card-h"><span class="eyebrow">Публичный портфель</span></div>${V.nodata('public_real.json не загрузился')}</section>`;
-    const eq = M.equity, pc = (v) => (V.isNum(v) && eq ? V.share((v / eq) * 100) + ' счёта' : '');
+    // 24.12 (owner): percent only — never a $ amount of the account; before 01.01.2027 no numbers at all
+    if (M.pending) return `<section class="card a-fin" data-demo="ov-finance"><div class="card-h"><span class="eyebrow">Публичный портфель CRYPTO NOVA</span>${V.chip('реальный счёт OKX', 'real')}</div>
+      <p class="lead-text">${esc(M.pendingRu)}</p><p class="note">Результат будет показан только в процентах — так его легко применить к любому бюджету.</p></section>`;
+    const P = M.pct || {}, pc = (v) => V.acct(v, M);
     const fl = M.flows;
-    const flowsTxt = fl && V.isNum(fl.n) ? (fl.n ? `Депозиты, выводы и переводы с ${V.PUBLIC_START_LABEL}: ${V.int(fl.n)} на ${V.smoney(fl.net_usd)} — исключены из результата.` : `Депозитов, выводов и переводов с ${V.PUBLIC_START_LABEL} не было${fl.checked_t ? ' (проверено ' + V.dt(fl.checked_t) + ')' : ''}.`) : 'Данных о депозитах и выводах нет.';
-    const realizedRow = M.realized != null
-      ? V.kpi('Реализовано', `<span class="${V.cls(M.realized)}">${V.smoney(M.realized)}</span>`, 'закрытые сделки') + V.kpi('Нереализовано', `<span class="${V.cls(M.unrealized)}">${V.smoney(M.unrealized)}</span>`, 'открытые позиции')
-      : V.kpi('Фьючерсы · реализовано', `<span class="${V.cls(M.realizedFut)}">${V.smoney(M.realizedFut)}</span>`, `${V.int(M.closed.length)} ${V.plural(M.closed.length, 'закрытая сделка', 'закрытые сделки', 'закрытых сделок')}`)
-        + V.kpi('Фьючерсы · открытые', `<span class="${V.cls(M.openUpnl)}">${V.smoney(M.openUpnl)}</span>`, M.futures.length ? 'нереализовано' : 'позиций нет');
+    const flowsTxt = fl && V.isNum(fl.n) ? (fl.n ? `Депозиты, выводы и переводы с ${V.PUBLIC_START_LABEL}: ${V.int(fl.n)} — исключены из результата.` : `Депозитов, выводов и переводов с ${V.PUBLIC_START_LABEL} не было${fl.checked_t ? ' (проверено ' + V.dt(fl.checked_t) + ')' : ''}.`) : 'Данных о депозитах и выводах нет.';
+    const wins = M.closed.filter((c) => c.pnl_usd > 0).length;
+    const realizedRow = V.kpi('Фьючерсы · закрытые сделки', `${V.int(M.closed.length)}`, `в плюсе ${V.int(wins)} из ${V.int(M.closed.length)}`)
+        + V.kpi('Фьючерсы · открытые', `<span class="${V.cls(M.openUpnl)}">${V.acct(M.openUpnl, M, true)}</span>`, M.futures.length ? 'нереализовано' : 'позиций нет');
     return `<section class="card a-fin" data-demo="ov-finance">
       <div class="card-h"><span class="eyebrow">Публичный портфель CRYPTO NOVA</span>${V.chip('реальный счёт OKX', 'real')}${V.realStartWarn(M)}<span class="sp"></span>${V.stamp(M.asof, 60)}</div>
       <div class="kpis">
-        ${V.kpi('Стоимость сейчас', V.money(eq), `старт ${V.approxUsd(M.start)} · ${esc(V.date(M.since))}`, '', 'big')}
-        ${V.kpi('Результат с начала', `<span class="${V.cls(M.pnl)}">${V.smoney(M.pnl)}</span>`, `<span class="${V.cls(M.pnlPct)}">${V.pct(M.pnlPct)}</span>`)}
-        ${V.kpi('Сегодня', `<span class="${V.cls(M.today)}">${V.smoney(M.today)}</span>`, `<span class="${V.cls(M.todayPct)}">${V.pct(M.todayPct)}</span> · с 00:00 UTC`)}
-        ${V.kpi('Спот · результат', `<span class="${V.cls(M.spotPnl)}">${V.smoney(M.spotPnl)}</span>`, 'монеты, кэш и активный спот')}
+        ${V.kpi('Результат с начала', `<span class="${V.cls(V.isNum(P.total) ? P.total : M.pnlPct)}">${V.pct(V.isNum(P.total) ? P.total : M.pnlPct)}</span>`, `с ${esc(V.date(M.since))} · от капитала на старте`, '', 'big')}
+        ${V.kpi('Сегодня', `<span class="${V.cls(V.isNum(P.today) ? P.today : M.todayPct)}">${V.pct(V.isNum(P.today) ? P.today : M.todayPct)}</span>`, 'с 00:00 UTC')}
+        ${V.kpi('Спот', `<span class="${V.cls(P.spot)}">${V.pct(P.spot)}</span>`, 'вклад в итог: монеты, кэш и активный спот')}
+        ${V.kpi('Фьючерсы', `<span class="${V.cls(P.futures)}">${V.pct(P.futures)}</span>`, 'вклад в итог · спот + фьючерсы = итог')}
         ${realizedRow}
-        ${V.kpi('В работе', V.money(M.used), pc(M.used))}
-        ${V.kpi('Свободно (USDT)', V.money(M.free), pc(M.free))}
+        ${V.kpi('В работе', pc(M.used), 'монеты и маржа')}
+        ${V.kpi('Свободно (USDT)', pc(M.free), 'не в позициях')}
       </div>
       <p class="note">${esc(flowsTxt)} Спот показан одной суммой: в данных нет разделения на реализованный и нереализованный результат по монетам.
         <button class="link" type="button" data-showpf="1">Показать на графике</button></p>

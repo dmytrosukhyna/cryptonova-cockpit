@@ -63,7 +63,7 @@ METHOD = re.compile(r"кит|копи|трейдер|лид-|Binance|邢|荣耀|
 def test_system_block_is_short_russian_and_never_names_the_method():
     tmp, now_ms = _tmp()
     b = whale_digest.block(tmp, now_ms, slot="evening")
-    assert b.startswith("<b>Система CRYPTO NOVA AI</b>\n— За сутки закрыто сделок: 2, итог <b>+$1.89</b>.")
+    assert b.startswith("<b>Система CRYPTO NOVA AI</b>\n— За сутки закрыто сделок: 2, итог <b>+0,02%</b> счёта.")    # 24.12: % only (1.89 / 9650)
     assert "— В работе 1: BNB шорт; у каждой позиции стоп на бирже." in b
     assert "В блокчейне крупные кошельки набирают AAVE (покупают: маркетмейкер и фонд)." in b
     assert not METHOD.search(b) and "Jump" not in b and not any(channel.latin_heavy(ln) for ln in b.splitlines())
@@ -103,8 +103,8 @@ def _channel_posts_body():
         assert not RETIRED.search(p), (slot, RETIRED.search(p))
         assert p.index("<b>Система CRYPTO NOVA AI</b>") < p.index("Вывод CRYPTO NOVA AI")
     ev = ch.post("evening", now=now.replace(hour=21, minute=40))
-    assert "— В плюсе: ZRO шорт +$2.13." in ev and "— В минусе: SOL лонг −$0.24." in ev     # 09.11: one compact list
-    assert "закрыто сделок" not in ev and ev.count("Закрыто 2 сделки, итог <b>+$1.89</b>") == 1      # counted once
+    assert "— В плюсе: ZRO шорт +0,02%." in ev and "— В минусе: SOL лонг −0,002%." in ev     # 09.11: one compact list; 24.12: in %
+    assert "закрыто сделок" not in ev and ev.count("Закрыто 2 сделки, итог <b>+0,02%</b> счёта") == 1      # counted once
     assert "BNB шорт: в работе" not in ev                         # the system block lists the open positions; not listed twice
     sl = ch.facts(ch.ctx(), now)["system_line"]
     assert "Фьючерсы ведёт система CRYPTO NOVA AI" in sl and "Спот — ядро BTC, ETH и SOL" in sl and not RETIRED.search(sl) and not METHOD.search(sl)

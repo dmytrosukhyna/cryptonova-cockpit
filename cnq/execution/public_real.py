@@ -90,6 +90,26 @@ STALE_MS = 2 * 3_600_000
 DAY_MS = 86_400_000
 CURVE_MAX, CURVE_RECENT = 480, 192            # ≤ 480 points: the last 2 days every 15 min, older ones one per 6 hours
 HISTORY = "/api/v5/account/positions-history"
+# 24.12 (owner: «отображать не с цифрами результаты на собственном портфеле, а только в процентах… и на споте, и на фьючах»,
+# «с 01.01.27, чтобы по-честному было»): the PUBLIC file shows percent only, counted from a new public start, 01.01.2027 00:00 Kyiv.
+#   • the base: the account's equity at the first ok pass at / after the start (≤ 15 min later) — state «pub_base», kept forever;
+#     deposits, withdrawals and transfers stay out of the result exactly as before (the curve is net of flows; % = Modified Dietz
+#     over the base + the flows after it, weighted by the time they were in);
+#   • total % = (result now − result at the base) ÷ capital;   futures % = (futures P/L now − futures P/L at the base) ÷ capital;
+#     spot % = total % − futures %  (spot = everything that is not the futures: the spot portfolio, the core, the active spot) —
+#     so spot % + futures % = total % always; today % = the change of the «1 + total %» index since the day's start (00:00 UTC);
+#   • every $ field the app reads keeps its name but is NOTIONAL: a $10 000 base — equity_usd = 10 000 × (1 + total %), results =
+#     10 000 × their %, a row's $ (a coin, a position's P/L, a closed trade, an action) = its share of the account × the notional
+#     equity; "notional_base": 10000. The real dollars go only to web/public_real.owner.enc.json (MYSPOT_PASS, the myspot scheme)
+#     and the writer's local state; owner tools read them through load_full();
+#   • before the start: no numbers at all — "pending": true and «Новый публичный отсчёт — с 1 января 2027».
+PUBLIC_START = 1_798_754_400_000             # 01.01.2027 00:00 Europe/Kyiv (31.12.2026 22:00 UTC)
+NOTIONAL = 10000.0
+PENDING_RU = "Новый публичный отсчёт — с 1 января 2027"
+PCT_NOTE_RU = ("Результат в % от капитала на 01.01.2027 00:00 (Киев); пополнения, выводы и переводы — не результат. "
+               "Спот % + фьючерсы % = итог %. Суммы в $ в этом файле условные — на базу $10 000.")
+OWNER_PATH = "web/public_real.owner.enc.json"
+PUB_EXTRA = ("notional_base", "public_since", "pending", "pending_ru", "pct", "curve_pct", "pct_note_ru")
 
 
 def _env(env=None) -> dict:
@@ -582,13 +602,199 @@ def clean(doc: dict) -> dict:
     return out
 
 
-def publish(doc: dict, token: str, repo: str = ivan_watch.DEFAULT_REPO, http=None) -> bool:
+def public_start(env=None) -> int:
+    """the public start (ms); OKX_PUBLIC_START (ms or ISO) overrides it — tests and a later owner decision only"""
+    v = (_env(env).get("OKX_PUBLIC_START") or "").strip()
+    if v:
+        try:
+            return int(v) if v.isdigit() else int(__import__("datetime").datetime.fromisoformat(v).timestamp() * 1000)
+        except ValueError:
+            pass
+    return PUBLIC_START
+
+
+def update_base(doc: dict, st: dict, now: int, start: int = PUBLIC_START) -> dict | None:
+    """records the public base once, at the first ok pass at / after `start` (the full doc of that pass); the futures part's base is
+    filled at the first pass that has it (OKX's history unreadable at the base pass). Returns the base (None before the start)."""
+    b = st.get("pub_base") if isinstance(st.get("pub_base"), dict) else None
+    if b is None and now >= start and doc.get("equity_usd") is not None and doc.get("pnl_usd") is not None:
+        b = {"t": int(now), "start": int(start), "eq": float(doc["equity_usd"]), "res": float(doc["pnl_usd"]),
+             "fut": doc.get("fut_pnl_usd"), "fut_realized": doc.get("fut_realized_usd"), "closed_n": int(doc.get("closed_n") or 0),
+             "since": doc.get("since")}
+        st["pub_base"] = b
+    if b is not None and b.get("fut") is None and doc.get("fut_pnl_usd") is not None:
+        b["fut"], b["fut_t"] = doc["fut_pnl_usd"], int(now)
+        if b.get("fut_realized") is None:
+            b["fut_realized"] = doc.get("fut_realized_usd")
+    return b
+
+
+def _kyiv_date(ms: int) -> str:
+    import datetime as _dt
+    try:
+        from zoneinfo import ZoneInfo
+        tz = ZoneInfo("Europe/Kyiv")
+    except Exception:  # noqa: BLE001
+        tz = _dt.timezone(_dt.timedelta(hours=2))
+    return f"{_dt.datetime.fromtimestamp(ms / 1000, tz):%d.%m.%Y}"
+
+
+def public_view(doc: dict, base: dict | None, start: int = PUBLIC_START) -> dict:
+    """the full (owner) doc → the PUBLIC doc: the same keys the readers know + PUB_EXTRA, percent only, every $ notional (see
+    PUBLIC_START above). No real dollar figure of the account survives: rows are rescaled to the notional equity, aggregates are
+    10 000 × their %, flows are zeroed (the curve is already net of them)."""
+    d = json.loads(json.dumps(clean(doc)))
+    num = lambda v: v if isinstance(v, (int, float)) and not isinstance(v, bool) else None      # noqa: E731
+    eq = num(doc.get("equity_usd")) or 0.0
+    asof = int(num(doc.get("asof")) or start)
+    ev_all = [(int(e[0]), float(e[1])) for e in ((doc.get("flows") or {}).get("events") or []) if num(e[1]) is not None]
+    pct = {"total": None, "spot": None, "futures": None, "today": None}
+    curve_pct, curve_n, fcurve_n = [], [], []
+    agg = dict.fromkeys(("start_usd", "equity_usd", "pnl_usd", "pnl_pct", "today_usd", "today_pct", "spot_pnl_usd", "fut_pnl_usd",
+                         "fut_realized_usd"))
+    pending = base is None
+    if pending:
+        notional_eq, bt = NOTIONAL, int(start)
+    else:
+        bt, B, r0 = int(base["t"]), float(base["eq"]), float(base["res"])
+        ev = [(t, u) for t, u in ev_all if t > bt]
+
+        def cap(t):
+            return dietz(B, ev, bt, t)
+
+        def P(res, t):
+            c = cap(t)
+            return (float(res) - r0) / c if c else None
+        pts = [(bt, 0.0)] + [(int(t), P(v, int(t))) for t, v in doc.get("curve") or [] if int(t) > bt and num(v) is not None]
+        p_now = P(doc["pnl_usd"], asof) if num(doc.get("pnl_usd")) is not None else None
+        if p_now is not None and (not pts or pts[-1][0] < asof):
+            pts.append((asof, p_now))
+        pts = [(t, v) for t, v in pts if v is not None]
+        f0 = num(base.get("fut"))
+        pf_now = None
+        if f0 is not None and num(doc.get("fut_pnl_usd")) is not None and cap(asof):
+            pf_now = (float(doc["fut_pnl_usd"]) - f0) / cap(asof)
+            fpts = [(bt, 0.0)] + [(int(t), (float(v) - f0) / cap(int(t))) for t, v in doc.get("fut_curve") or []
+                                  if int(t) > bt and num(v) is not None and cap(int(t))]
+            if fpts[-1][0] < asof:
+                fpts.append((asof, pf_now))
+            fcurve_n = [[t, _r(NOTIONAL * v)] for t, v in fpts]
+        day0 = asof - asof % DAY_MS
+        ref = 0.0 if bt >= day0 else next((v for t, v in reversed(pts) if t <= day0), None)
+        today = ((1 + p_now) / (1 + ref) - 1) if p_now is not None and ref is not None and (1 + ref) else None
+        if p_now is not None:
+            notional_eq = NOTIONAL * (1 + p_now)
+            pct.update(total=_r(p_now * 100), today=_r(today * 100) if today is not None else None)
+            if pf_now is not None:
+                pct.update(futures=_r(pf_now * 100), spot=_r(pct["total"] - _r(pf_now * 100)))    # adds up exactly after rounding
+            fr0, fr = num(base.get("fut_realized")), num(doc.get("fut_realized_usd"))
+            agg.update(start_usd=NOTIONAL, equity_usd=_r(notional_eq), pnl_usd=_r(NOTIONAL * p_now), pnl_pct=pct["total"],
+                       today_usd=_r(NOTIONAL * (p_now - ref)) if ref is not None else None, today_pct=pct["today"],
+                       spot_pnl_usd=_r(NOTIONAL * (p_now - pf_now)) if pf_now is not None else None,
+                       fut_pnl_usd=_r(NOTIONAL * pf_now) if pf_now is not None else None,
+                       fut_realized_usd=_r(NOTIONAL * (fr - fr0) / cap(asof)) if fr is not None and fr0 is not None and cap(asof) else None)
+        else:
+            notional_eq = NOTIONAL
+        curve_pct = [[t, _r(v * 100)] for t, v in pts]
+        curve_n = [[t, _r(NOTIONAL * v)] for t, v in pts]
+    k = notional_eq / eq if eq else 0.0                     # a row's real $ → its share of the account × the notional equity
+    sc = lambda v: _r(float(v) * k) if num(v) is not None else None      # noqa: E731
+    for x in d["spot"]:
+        x["usd"] = sc(x.get("usd"))
+    for x in d["futures"]:
+        x["upnl_usd"] = sc(x.get("upnl_usd"))
+    d["usdt_usd"] = sc(d.get("usdt_usd"))
+    d["alloc"] = {kk: (sc(v) if kk.endswith("_usd") else v) for kk, v in (d.get("alloc") or {}).items()}
+    d["closed"] = [{**x, "pnl_usd": sc(x.get("pnl_usd"))} for x in d["closed"] if not pending and int(x.get("closed") or 0) >= bt]
+    d["actions"] = [{**x, "usd": sc(x.get("usd"))} for x in d["actions"] if not pending and int(x.get("t") or 0) >= bt]
+    so = d.get("spot_orders")
+    if isinstance(so, dict) and isinstance(so.get("core"), dict):
+        so["core"]["orders"] = [{**x, "usd": sc(x.get("usd")), "bought_usd": sc(x.get("bought_usd"))} for x in so["core"].get("orders") or []]
+    for x in d.get("copy_skips") or []:                     # a reason text never carries a $ amount of the account
+        x["why"] = re.sub(r"\$\s?\d[\d\s.,]*|\d[\d\s.,]*\s?\$", "$…", str(x.get("why") or ""))
+    n_fl = 0 if pending else sum(1 for t, _u in ev_all if t > bt)
+    fl = d.get("flows") or {}
+    d["flows"] = {"in_usd": 0.0, "out_usd": 0.0, "net_usd": 0.0, "n": n_fl, "last_t": None, "events": [],
+                  "by": {kk: [0, 0.0] for kk in FLOW_KINDS}, "checked_t": fl.get("checked_t")}
+    d.update(agg)
+    d.update({"since": bt, "curve": curve_n, "fut_curve": fcurve_n, "start_label_ru": None,
+              "closed_n": 0 if pending else max(0, int(doc.get("closed_n") or 0) - int(base.get("closed_n") or 0)),
+              "label_ru": PENDING_RU if pending else f"Публичный портфель CRYPTO NOVA AI · с {_kyiv_date(bt)}",
+              "notional_base": NOTIONAL, "public_since": bt, "pending": pending, "pending_ru": PENDING_RU if pending else None,
+              "pct": pct, "curve_pct": curve_pct, "pct_note_ru": PCT_NOTE_RU})
+    return d
+
+
+def clean_public(doc: dict) -> dict:
+    """the shape check of a public doc: exactly KEYS + PUB_EXTRA and notional_base = 10 000 (anything else → ValueError)"""
+    if set(doc) != set(KEYS) | set(PUB_EXTRA) or doc.get("notional_base") != NOTIONAL:
+        raise ValueError("public_real: not a public (percent / notional) doc")
+    return doc
+
+
+def owner_blob(doc: dict, base: dict | None, env=None) -> dict | None:
+    """the full doc with its real dollars + the public base, encrypted with MYSPOT_PASS (the myspot / ivan scheme); None without it"""
+    pw = (_env(env).get("MYSPOT_PASS") or "").strip()
+    if not pw:
+        return None
+    return ivan_watch.encrypt({**clean(doc), "pub_base": base}, pw, asof=doc.get("asof"))
+
+
+def publish(doc: dict, token: str, repo: str = ivan_watch.DEFAULT_REPO, http=None, base: dict | None = None, env=None,
+            start: int | None = None) -> bool:
+    """web/public_real.json = the PUBLIC view (percent, notional $); web/public_real.owner.enc.json = the real $ (encrypted)"""
     if not token:
         return False
     url = f"https://api.github.com/repos/{repo}/contents/{PATH}"
     hdr = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json", "User-Agent": "cnq-public-real"}
-    body = json.dumps(clean(doc), ensure_ascii=False, separators=(",", ":"))
-    return ivan_watch.put_contents(url, hdr, base64.b64encode(body.encode()).decode(), "public real: update", http=http)
+    pub = clean_public(public_view(doc, base, public_start(env) if start is None else start))
+    body = json.dumps(pub, ensure_ascii=False, separators=(",", ":"))
+    ok = ivan_watch.put_contents(url, hdr, base64.b64encode(body.encode()).decode(), "public real: update", http=http)
+    blob = owner_blob(doc, base, env)
+    if ok and blob is not None:
+        try:
+            ivan_watch.publish_ivan(blob, token, repo, http=http, path=OWNER_PATH, message="public real: owner (encrypted)")
+        except Exception:  # noqa: BLE001 — the public file is out; the owner's copy follows on the next pass
+            pass
+    return ok
+
+
+_FULL_CACHE: dict = {}
+
+
+def load_full(web: str = "web", env=None, max_age_ms: int = STALE_MS) -> dict:
+    """the account doc WITH its real dollars for the owner's tools and the real-money logic (the risk ladder, Ivan's probation, the
+    strategy board): 1) the writer's own local state («last», this machine), when fresh; 2) web/public_real.owner.enc.json decrypted
+    with MYSPOT_PASS; 3) the public doc (percent / notional — "notional_base" says so). {} when nothing is there."""
+    now = int(time.time() * 1000)
+    try:
+        last = load_state(env).get("last")
+        if isinstance(last, dict) and last.get("asof") and now - int(last["asof"]) <= max_age_ms and "notional_base" not in last:
+            return last
+    except Exception:  # noqa: BLE001
+        pass
+    pw = (_env(env).get("MYSPOT_PASS") or "").strip()
+    op = os.path.join(web, os.path.basename(OWNER_PATH))
+    if pw and os.path.exists(op):
+        try:
+            stt = os.stat(op)
+            key = (op, stt.st_mtime, stt.st_size, hashlib.sha256(pw.encode()).hexdigest()[:8])
+            if _FULL_CACHE.get("k") != key:
+                with open(op, encoding="utf-8") as f:
+                    full = ivan_watch.decrypt(f.read(), pw)
+                _FULL_CACHE.clear()
+                _FULL_CACHE.update(k=key, v=full)
+            v = _FULL_CACHE.get("v")
+            if isinstance(v, dict):
+                return {kk: vv for kk, vv in v.items() if kk != "pub_base"}
+        except Exception:  # noqa: BLE001 — a wrong passphrase or a broken file: the public doc below
+            pass
+    try:
+        with open(os.path.join(web, "public_real.json"), encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
 
 
 def run(env=None, fetch=None, now: int | None = None, put=None, state: dict | None = None, save=None) -> dict | None:
@@ -623,6 +829,7 @@ def run(env=None, fetch=None, now: int | None = None, put=None, state: dict | No
         except Exception:  # noqa: BLE001 — never fails because of the flows: the known ones stay
             pass
         doc = clean(build(s, state, now, *closed_history(fetch, "https://" + s["host"], since), acts=acts))
+        update_base(doc, state, now, public_start(env))      # 24.12: the public base, once, at 01.01.2027 00:00 Kyiv
         try:                                       # 06.11 (owner 05.11, backlog 87): the weekly auto futures share
             if not own_state:
                 raise LookupError
@@ -641,7 +848,7 @@ def run(env=None, fetch=None, now: int | None = None, put=None, state: dict | No
         return None
     if put is None:
         tok, repo = e.get("CNQ_GH_TOKEN", ""), e.get("CNQ_GH_REPO") or ivan_watch.DEFAULT_REPO
-        put = (lambda d: publish(d, tok, repo)) if tok else None
+        put = (lambda d: publish(d, tok, repo, base=state.get("pub_base"), env=env)) if tok else None
     if doc != state.get("last") and put is not None:
         if not put(doc):
             raise RuntimeError("GitHub не принял web/public_real.json")

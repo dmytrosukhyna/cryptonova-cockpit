@@ -181,7 +181,8 @@ def with_risk_ladder(cap: dict, st: dict, env, budget_usd: float, now: int, log=
         if not h.get("ladder"):
             return cap
         web = _env(env).get("CNQ_WEB_DIR") or os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "web")
-        pr = IP._load(os.path.join(web, "public_real.json")) or {}
+        from . import public_real as PRL                                # 24.12: the real $ (the public file is in % / notional)
+        pr = PRL.load_full(web, env) or {}
         since = owner_overrides._ms(h.get("set"))
         closes = sorted((int(x["closed"]), float(x.get("pnl_usd") or 0)) for x in pr.get("closed") or []
                         if isinstance(x, dict) and x.get("closed") and int(x["closed"]) >= since)

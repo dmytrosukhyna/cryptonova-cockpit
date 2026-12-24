@@ -50,6 +50,11 @@ def _load(out: str, name: str) -> dict:
         return {}
 
 
+def _pct_acct(v: float) -> str:
+    d = 3 if abs(v) < 0.01 else 2 if abs(v) < 1 else 1
+    return ("+" if v >= 0 else "−") + f"{abs(v):.{d}f}".replace(".", ",") + "%"
+
+
 def _usd(v: float) -> str:
     a = abs(v)
     body = f"{a:,.2f}" if a < 10 else f"{a:,.0f}"
@@ -195,8 +200,10 @@ def block(out: str, now_ms: float | None = None, slot: str = "evening", with_tra
     pos = ", ".join(nm) if len(nm) <= 8 else ", ".join(nm[:7]) + f" и ещё {len(nm) - 7} ({', '.join(nm[7:])})"
     if (slot == "evening" or with_trades) and closed_line:     # the evening post counts the day's trades in «Сделки за день»
         cl = c["closed"]
-        if cl:
-            lines.append(f"— {period_ru} закрыто сделок: {len(cl)}, итог <b>{_usd(sum(x['pnl'] for x in cl))}</b>.")
+        if cl:                                   # 24.12 (owner: results in % only): the total as a share of the account, never $
+            eq = float(real.get("equity_usd") or 0)
+            tot = sum(x['pnl'] for x in cl) / eq * 100 if eq > 0 else None
+            lines.append(f"— {period_ru} закрыто сделок: {len(cl)}" + (f", итог <b>{_pct_acct(tot)}</b> счёта." if tot is not None else "."))
         else:
             lines.append(f"— {period_ru} закрытых сделок не было.")
     if opn:

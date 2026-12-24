@@ -637,13 +637,10 @@ def trade_card(coin: dict | None, trade: dict, out_path: str, when: str | None =
     d.text((W - 36, 26), trade.get("date_ru") or "", font=_font(26, True), fill=TXT, anchor="ra")
     # headline: coin + side, result
     d.text((36, 92), f"{trade.get('symbol', '?')} · {'лонг (на рост)' if long_ else 'шорт (на падение)'}", font=_font(34, True), fill=TXT)
-    net = trade.get("net_usd") or 0
-    res = f"{'+' if net >= 0 else '−'}${abs(net):,.0f}".replace(",", " ")
+    # 24.12 (owner: results in % only): the headline is the trade's % (the price move in its direction) — never its $
     pct = trade.get("pct")
+    res = f"{pct:+.1f}%".replace("-", "−") if pct is not None else ("в плюсе" if win else "в минусе")
     d.text((36, 140), res, font=_font(64, True), fill=col)
-    if pct is not None:
-        w = d.textlength(res, font=_font(64, True))
-        d.text((36 + w + 20, 166), f"{pct:+.1f}%".replace("-", "−"), font=_font(34, True), fill=col)
     # right column: facts
     rows = [("Вход", _fmt(trade["entry"]) if trade.get("entry") else "—"), ("Выход", _fmt(trade["exit"]) if trade.get("exit") else "—")]
     if trade.get("opened") and trade.get("closed"):

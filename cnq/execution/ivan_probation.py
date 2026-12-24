@@ -41,7 +41,8 @@ def _load(p):
 
 def copies(web: str, since: int) -> tuple[list, float]:
     """(Ivan's closed real copies since «since», oldest first: [(t, pnl $)], the open copies' P/L now)"""
-    pr = _load(os.path.join(web, "public_real.json")) or {}
+    from . import public_real as PRL                                    # 24.12: the real $ (the public file is in % / notional)
+    pr = PRL.load_full(web) or {}
     why = _load(os.path.join(web, "real_why.json")) or {}
     mine = {(x.get("inst"), x.get("closed")) for x in why.get("closed") or [] if isinstance(x, dict) and str(x.get("sig") or "").startswith(PREFIXES)}
     cl = sorted((int(x["closed"]), float(x.get("pnl_usd") or 0)) for x in pr.get("closed") or []

@@ -665,6 +665,38 @@ class Velocity:
             self.pump_err = f"{type(e).__name__}: {str(e)[:80]}"
             return None
 
+    def tick_wallets(self, now=None, post=None, send=None, wallets=None):
+        """24.12 (owner «Да, следи»): the owner's watched Hyperliquid wallets (cnq/agents/wallet_watch), every 10 min — info only"""
+        from cnq.agents import wallet_watch as WW
+        now = int(now or time.time() * 1000)
+        p = os.path.join(self.dir, "wallet_watch.json")
+        try:
+            with open(p, encoding="utf-8") as f:
+                st = json.load(f)
+        except (OSError, ValueError):
+            st = {}
+        if now - int(st.get("t") or 0) < WW.WATCH_MS:
+            return None
+        chat = self.news.owner_chat() if self.news else os.environ.get("CNQ_TG_OWNER_CHAT")
+
+        def owner(txt):
+            if send is not None:
+                return send(txt)
+            if not chat:
+                return False
+            from cnq.terminal import notify
+            return notify.send(txt, chat=str(chat))
+        try:
+            out = WW.tick(st, now, wallets, post or WW._post, owner)
+            st["t"] = now
+            with open(p + ".tmp", "w", encoding="utf-8") as f:
+                json.dump(st, f, ensure_ascii=False)
+            os.replace(p + ".tmp", p)
+            return out
+        except Exception as e:  # noqa: BLE001
+            self.wallets_err = f"{type(e).__name__}"
+            return None
+
     def tick_hitlog(self, now=None):
         """06.12: the 30-day detector hit log for the research loop's post-mortem (cnq/api/hitlog.py); read-only towards the detectors"""
         from cnq.api import hitlog as HL
@@ -748,6 +780,7 @@ class Velocity:
                 self.tick_pump()
                 self.tick_quantum()
                 self.tick_hitlog()
+                self.tick_wallets()
                 time.sleep(EVERY_S)
         threading.Thread(target=loop, daemon=True, name="velocity").start()
 

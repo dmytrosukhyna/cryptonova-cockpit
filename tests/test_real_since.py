@@ -9,6 +9,18 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SINCE = 1795240455789                                       # 21.11.2026 05:54 UTC
 
 
+
+def _legacy(real: dict) -> dict:
+    """24.12: the live web/public_real.json is percent-only (and «pending» until 01.01.2027) — these checks of the legacy $ path
+    get made-up legacy numbers on top of the live rows (never the real ones)"""
+    real = {k: v for k, v in real.items() if k not in ("notional_base", "pct", "curve_pct", "pending", "pending_ru", "public_since")}
+    if real.get("equity_usd") is None:
+        t0, t1 = int(real.get("asof") or 1798110690306) - 86_400_000, int(real.get("asof") or 1798110690306)
+        real.update({"since": t0, "start_usd": 10000.0, "equity_usd": 10100.0, "pnl_usd": 100.0, "pnl_pct": 1.0, "today_usd": 10.0,
+                     "today_pct": 0.1, "curve": [[t0, 0.0], [t1, 100.0]], "fut_curve": [[t0, 0.0], [t1, 20.0]], "fut_pnl_usd": 20.0,
+                     "spot_pnl_usd": 80.0, "asof": t1})
+    return real
+
 def test_the_helper():
     i = RS.info({"since": SINCE, "start_usd": 10276.07, "label_ru": "Реальный счёт CRYPTO NOVA AI · с 21.11.2026"})
     assert (i["short"], i["full"], i["words_ru"], i["short_en"]) == ("21.11", "21.11.2026", "21 ноября 2026 года", "21 Nov")
@@ -30,7 +42,7 @@ def test_morning_and_app_note_read_the_start():
     assert "21 Nov" in M.render(F, {"t": 0, "r": 0, "rk": "up", "a": 0}, "en")["body"]
     from cnq.agents import app_home as A
     import json
-    real = json.load(open(os.path.join(ROOT, "web", "public_real.json"), encoding="utf-8"))
+    real = _legacy(json.load(open(os.path.join(ROOT, "web", "public_real.json"), encoding="utf-8")))
     note = A._real_portfolio({**real, "since": SINCE, "start_usd": 10276.07}, {}, SINCE + 3_600_000, "ru")["note"]
     assert "21.11.2026" in note and "≈ $10 000" in note and "10 276" not in note
     pp = A._real_portfolio({**real, "since": SINCE, "start_usd": 10276.07}, {}, SINCE + 3_600_000, "ru")

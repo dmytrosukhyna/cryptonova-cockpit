@@ -12,6 +12,18 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 
 
+
+def _legacy(real: dict) -> dict:
+    """24.12: the live web/public_real.json is percent-only (and «pending» until 01.01.2027) — these checks of the legacy $ path
+    get made-up legacy numbers on top of the live rows (never the real ones)"""
+    real = {k: v for k, v in real.items() if k not in ("notional_base", "pct", "curve_pct", "pending", "pending_ru", "public_since")}
+    if real.get("equity_usd") is None:
+        t0, t1 = int(real.get("asof") or 1798110690306) - 86_400_000, int(real.get("asof") or 1798110690306)
+        real.update({"since": t0, "start_usd": 10000.0, "equity_usd": 10100.0, "pnl_usd": 100.0, "pnl_pct": 1.0, "today_usd": 10.0,
+                     "today_pct": 0.1, "curve": [[t0, 0.0], [t1, 100.0]], "fut_curve": [[t0, 0.0], [t1, 20.0]], "fut_pnl_usd": 20.0,
+                     "spot_pnl_usd": 80.0, "asof": t1})
+    return real
+
 def test_seal_roundtrip_key_file_and_wrong_key():
     d, other = tempfile.mkdtemp(), tempfile.mkdtemp()
     pub = sealed.public_key(d)
@@ -157,7 +169,7 @@ def test_an_action_kind_without_a_text_never_nulls_the_public_portfolio():
     import time
     from cnq.agents import app_home as AH
     web = os.path.join(ROOT, "web")
-    real = json.load(open(os.path.join(web, "public_real.json"), encoding="utf-8"))
+    real = _legacy(json.load(open(os.path.join(web, "public_real.json"), encoding="utf-8")))
     real = {**real, "stale": False, "actions": (real.get("actions") or []) + [{"t": real.get("asof"), "kind": "brand_new_kind", "sym": "LIT", "usd": 5.0},
                                                                              {"t": real.get("asof"), "kind": "spot_stop_set", "sym": "LIT", "usd": 48.6, "px": 2.7},
                                                                              {"t": real.get("asof"), "kind": "spot_stop_skip", "sym": "LIT"}]}

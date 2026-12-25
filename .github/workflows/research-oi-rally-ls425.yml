@@ -23,11 +23,6 @@ jobs:
             bearr408-
             crowdunl-
             fflip-
-            rangebrk-
-            deepsma-
-            capitreb-
-            lowerhigh-
-            postflush-
             mvhist-
       - name: Study
         run: python scripts/research/oi_rally_ls425.py docs/research/oi_rally_ls425_2026-12-25.md docs/research/oi_rally_ls425_2026-12-25.json

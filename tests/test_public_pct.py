@@ -243,3 +243,17 @@ def test_sunday_evening_slot_sends_the_week_after_the_evening_post():
     mon = sunday + dt.timedelta(days=1)
     ch.record(mon.strftime("%Y-%m-%d"), "evening", "x")
     assert ch.run(lambda t: sent.append(t) or True, now=mon)["slot"] == "evening"            # Monday: no week post
+
+
+def test_block_uses_strategy_pct_not_empty_trade_list_1225(tmp_path):
+    import json, time
+    from cnq.agents import whale_digest as W
+    now = time.time() * 1000
+    (tmp_path / "public_real.json").write_text(json.dumps({"pending": True, "equity_usd": None, "closed": [],
+        "strategy": {"asof": now - 60000, "day_pct": 0.46, "day_n": 6, "week_pct": 3.67, "week_n": 44, "week_wins": 44}}))
+    wk = W.block(str(tmp_path), now, slot="evening", with_trades=True, hours=7 * 24, period_ru="За неделю", highlights=0)
+    assert "+3,7%" in wk and "сделок 44" in wk and "в плюс 44" in wk and "не было" not in wk and "DCA" not in wk
+    day = W.block(str(tmp_path), now, slot="evening", highlights=0)
+    assert "+0,5%" in day and "сделок 6" in day
+    (tmp_path / "public_real.json").write_text(json.dumps({"pending": True, "equity_usd": None, "closed": []}))
+    assert W.block(str(tmp_path), now, hours=7 * 24, period_ru="За неделю") == ""

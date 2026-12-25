@@ -192,6 +192,24 @@ def block(out: str, now_ms: float | None = None, slot: str = "evening", with_tra
     real = _load(out, "public_real.json")
     if not real or real.get("stale"):
         return ""
+    # 25.12 (owner: «за неделю закрытых сделок не было» was wrong — the public file has no trade list since the %-only change):
+    # the block is the strategy's own % line from public_real.json «strategy»; no positions, mechanics or $ (owner 25.12 15:02)
+    st = real.get("strategy") if isinstance(real.get("strategy"), dict) else None
+    if st is not None or real.get("pending") or real.get("equity_usd") is None:
+        now = now_ms if now_ms is not None else time.time() * 1000
+        if not st or now - float(st.get("asof") or 0) > 3 * 3600 * 1000:
+            return ""
+        def _p(x):
+            x = float(x or 0)
+            return ("+" if x > 0 else "−" if x < 0 else "") + f"{abs(x):.1f}".replace(".", ",") + "%"
+        if hours >= 7 * 24:
+            ln = (f"— С понедельника: <b>{_p(st.get('week_pct'))}</b> · сделок {int(st.get('week_n') or 0)}"
+                  f" · в плюс {int(st.get('week_wins') or 0)}.")
+        else:
+            ln = (f"— За сутки: <b>{_p(st.get('day_pct'))}</b> · сделок {int(st.get('day_n') or 0)};"
+                  f" с понедельника {_p(st.get('week_pct'))}.")
+        hl = [x for x in (onchain_line(out), funds_line(out, now_ms)) if x]
+        return "<b>Стратегия CRYPTO NOVA AI</b>\n" + "\n".join([ln] + ["— " + x for x in hl[:highlights]])
     c = copies(out, now_ms, hours)
     opn = c["open"]
     lines = []

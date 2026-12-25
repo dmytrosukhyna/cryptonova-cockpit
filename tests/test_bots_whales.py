@@ -93,21 +93,25 @@ def test_channel_posts_follow_the_whale_model_and_fit_the_caption():
 
 def _channel_posts_body():
     tmp, now_ms = _tmp()
+    pr = json.load(open(os.path.join(tmp, "public_real.json"), encoding="utf-8"))
+    pr["strategy"] = {"asof": now_ms, "day_pct": 0.42, "day_n": 3, "week_from": now_ms - 3 * 86400_000, "week_pct": 2.06, "week_n": 31,
+                      "week_wins": 31, "week_losses": 0}
+    json.dump(pr, open(os.path.join(tmp, "public_real.json"), "w", encoding="utf-8"))
     ch = channel.Channel(sqlite3.connect(":memory:"), tmp)
     now = channel.kyiv_now(now_ms)
     for slot, h in (("morning", 8), ("evening", 21)):
         p = ch.post(slot, now=now.replace(hour=h, minute=40))
         p = ch.shrink(p) if len(re.sub(r"<[^>]+>", "", p)) > 1024 else p
-        assert "<b>Система CRYPTO NOVA AI</b>" in p and not METHOD.search(p), (slot, METHOD.search(p))
+        # 25.12 (owner): the system block is one line in % — no positions, no trades list, no mechanics
+        assert "<b>Стратегия CRYPTO NOVA AI:</b> за сутки +0,4% · с понедельника +2,1%" in p and not METHOD.search(p), (slot, METHOD.search(p))
         assert len(re.sub(r"<[^>]+>", "", p)) <= 1024 and ch.lint(p, {}) == [], slot
         assert not RETIRED.search(p), (slot, RETIRED.search(p))
-        assert p.index("<b>Система CRYPTO NOVA AI</b>") < p.index("Вывод CRYPTO NOVA AI")
+        assert p.index("<b>Стратегия CRYPTO NOVA AI:</b>") < p.index("Вывод CRYPTO NOVA AI")
+        assert not channel.MECH_WORDS.search(re.sub(r"<[^>]+>", "", p)) and "$" not in p.split("Вывод")[1]
     ev = ch.post("evening", now=now.replace(hour=21, minute=40))
-    assert "— В плюсе: ZRO шорт +0,02%." in ev and "— В минусе: SOL лонг −0,002%." in ev     # 09.11: one compact list; 24.12: in %
-    assert "закрыто сделок" not in ev and ev.count("Закрыто 2 сделки, итог <b>+0,02%</b> счёта") == 1      # counted once
-    assert "BNB шорт: в работе" not in ev                         # the system block lists the open positions; not listed twice
+    assert "Сделки за день" not in ev and "ZRO шорт" not in ev and "BNB шорт" not in ev
     sl = ch.facts(ch.ctx(), now)["system_line"]
-    assert "Фьючерсы ведёт система CRYPTO NOVA AI" in sl and "Спот — ядро BTC, ETH и SOL" in sl and not RETIRED.search(sl) and not METHOD.search(sl)
+    assert "Стратегия CRYPTO NOVA AI в работе: 1 сделка" in sl and "Спот — ядро BTC, ETH и SOL" in sl and not RETIRED.search(sl) and not METHOD.search(sl)
     it = ch.intro()
     assert not RETIRED.search(it) and not METHOD.search(it) and "apps.apple.com" in it and "Google Play" not in it and "play.google" not in it
     assert "CRYPTO NOVA AI" in it and len(re.sub(r"<[^>]+>", "", it)) < 1200

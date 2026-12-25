@@ -64,7 +64,8 @@ from . import myspot_watch as ms
 PATH = "web/public_real.json"
 KEYS = ("exchange", "since", "start_usd", "equity_usd", "pnl_usd", "pnl_pct", "today_usd", "today_pct", "spot", "usdt_pct", "usdt_usd",
         "alloc", "futures", "closed_n", "curve", "asof", "stale", "copiers", "copy_url", "spot_pnl_usd", "fut_pnl_usd", "closed", "fut_curve",
-        "actions", "flows", "copy_skips", "spot_stops", "spot_orders", "label_ru", "start_label_ru", "fut_realized_usd", "stopped_ru")
+        "actions", "flows", "copy_skips", "spot_stops", "spot_orders", "label_ru", "start_label_ru", "fut_realized_usd", "stopped_ru",
+        "strategy")      # 25.12: the strategy CRYPTO NOVA AI in % of its own budget — day / since Monday (strategy_stats)
 # 06.11 (owner: «счёт не копирует новые позиции китов»): why the futures sleeve did NOT open a desk trade — the latest reason per
 # trade, last COPY_SKIPS_MAX, from okx_futures state «copy_skips» (desk trade id = «sig», OKX instrument, plain Russian reason)
 COPY_SKIPS_MAX = 30
@@ -481,7 +482,7 @@ def build(s: dict, st: dict, now: int, closed_n: int | None = None, fut_realized
             # the open positions' P/L after the restart (their P/L before it, upl0, is taken off) and is not a closed total
             "fut_realized_usd": _r(fut_realized),
             "start_label_ru": ("стартовый капитал ≈ $" + f"{round(s0, -3):,.0f}".replace(",", " ")) if rs else None,
-            "stopped_ru": stopped_ru()}
+            "stopped_ru": stopped_ru(), "strategy": None}
 
 
 def spot_orders(env=None) -> dict | None:
@@ -597,9 +598,75 @@ def clean(doc: dict) -> dict:
     out["stopped_ru"] = sr if isinstance(sr, str) and 0 < len(sr) <= 60 and "\n" not in sr else None
     fr = doc.get("fut_realized_usd")
     out["fut_realized_usd"] = fr if isinstance(fr, (int, float)) and not isinstance(fr, bool) else None
+    sg = doc.get("strategy") if isinstance(doc.get("strategy"), dict) else None
+    out["strategy"] = ({k: (sg.get(k) if isinstance(sg.get(k), (int, float)) and not isinstance(sg.get(k), bool) else None) for k in STRAT_KEYS}
+                       if sg else None)
     out["copiers"] = int(doc["copiers"]) if isinstance(doc.get("copiers"), (int, float)) else None
     out["copy_url"] = doc["copy_url"] if isinstance(doc.get("copy_url"), str) and doc["copy_url"].startswith(sub.ld.PROFILE) else None
     return out
+
+
+# 25.12 (owner, for «Cryptonova News»: «Просто пишем, что наша стратегия Cryptonova AI работает. Столько-то процентов в плюсе за
+# сутки, за неделю… с понедельника по воскресенье»): the strategy's realized result (the real DCA sleeve's own closed trades —
+# okx_dca state «closed», OKX's realizedPnl) over the last 24 h and since Monday 00:00 Kyiv, in % of the strategy's budget (the key's
+# working_usd; when it changes inside the window — the time-weighted budget, its history kept in the writer's state). % and counts only.
+STRAT_KEYS = ("asof", "day_pct", "day_n", "week_from", "week_pct", "week_n", "week_wins", "week_losses")
+
+
+def _monday_kyiv(now: int) -> int:
+    import datetime as _dt
+    try:
+        from zoneinfo import ZoneInfo
+        tz = ZoneInfo("Europe/Kyiv")
+    except Exception:  # noqa: BLE001
+        tz = _dt.timezone(_dt.timedelta(hours=2))
+    d = _dt.datetime.fromtimestamp(now / 1000, tz)
+    m = (d - _dt.timedelta(days=d.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+    return int(m.timestamp() * 1000)
+
+
+def _twb(hist: list, a: int, b: int) -> float:
+    """the time-weighted budget over [a, b] from [[t, budget], …] (a step; before the first point — the first budget)"""
+    if not hist or b <= a:
+        return float(hist[-1][1]) if hist else 0.0
+    pts = sorted((int(t), float(v)) for t, v in hist)
+    tot, cur, t0 = 0.0, pts[0][1], a
+    for t, v in pts:
+        if t <= a:
+            cur = v
+            continue
+        if t >= b:
+            break
+        tot += cur * (t - t0)
+        cur, t0 = v, t
+    tot += cur * (b - t0)
+    return tot / (b - a)
+
+
+def strategy_pct(closed: list, hist: list, now: int) -> dict:
+    """{"day_pct", "week_pct", counts} from the strategy's closed trades [{closed (ms), pnl ($)}] — % of the time-weighted budget"""
+    rows = [(int(c["closed"]), float(c.get("pnl") or 0.0)) for c in closed or []
+            if isinstance(c, dict) and c.get("closed") and not c.get("pending")]
+    d0, w0 = now - DAY_MS, _monday_kyiv(now)
+    day = [p for t, p in rows if d0 < t <= now]
+    week = [p for t, p in rows if w0 <= t <= now]
+    bd, bw = _twb(hist, d0, now), _twb(hist, w0, now)
+    return {"asof": now, "day_pct": _r(sum(day) / bd * 100) if bd else None, "day_n": len(day), "week_from": w0,
+            "week_pct": _r(sum(week) / bw * 100) if bw else None, "week_n": len(week),
+            "week_wins": sum(1 for p in week if p > 0), "week_losses": sum(1 for p in week if p < 0)}
+
+
+def strategy_stats(env, st: dict, now: int) -> dict | None:
+    """the writer's pass: the real DCA sleeve's state on this machine + the key's working size; None when either is missing"""
+    try:
+        from . import okx_dca as D, owner_overrides as O
+        w = float(D.working(O.load(env=env)))
+        hist = st.setdefault("strat_budget", [])
+        if not hist or float(hist[-1][1]) != w:
+            hist.append([int(now), w])
+        return strategy_pct(D.load_state(env).get("closed") or [], hist, now)
+    except Exception:  # noqa: BLE001 — the summary never fails because of the strategy line
+        return None
 
 
 def public_start(env=None) -> int:
@@ -828,7 +895,8 @@ def run(env=None, fetch=None, now: int | None = None, put=None, state: dict | No
             read_flows(fetch, "https://" + s["host"], since, state, now)
         except Exception:  # noqa: BLE001 — never fails because of the flows: the known ones stay
             pass
-        doc = clean(build(s, state, now, *closed_history(fetch, "https://" + s["host"], since), acts=acts))
+        doc = clean({**build(s, state, now, *closed_history(fetch, "https://" + s["host"], since), acts=acts),
+                     "strategy": strategy_stats(env, state, now)})
         update_base(doc, state, now, public_start(env))      # 24.12: the public base, once, at 01.01.2027 00:00 Kyiv
         try:                                       # 06.11 (owner 05.11, backlog 87): the weekly auto futures share
             if not own_state:

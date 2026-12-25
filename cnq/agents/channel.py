@@ -33,6 +33,8 @@ except Exception:  # noqa: BLE001
 SLOTS = {"morning": (8, 10), "news1": (11, 13), "news2": (15, 17), "evening": (21, 23)}
 SLOT_START_MIN = {"evening": 30}
 SIGN = ""
+# 25.12 (owner): words of the mechanics a channel post must not carry (the pre-publish check blocks them)
+MECH_WORDS = re.compile(r"\bDCA\b|\bбот(?:ы|а|ов|у|ам|ами|ах|ом)?\b|\bрукав\w*|без\s+стоп\w*|\bсетк\w*|\bсетью\b|\bкит(?:ы|а|ов|у|ам|ами|ах|ом)?\b|\bкитов\w*", re.I)
 
 CAT_MECH = {
     "regulation": {"bear": "Регуляторный негатив — часть крупных денег берёт паузу, спрос на покупку редеет, а продавцы остаются.",
@@ -522,12 +524,10 @@ class Channel:
             s = "Рынок нервный, но без паники."
         else:
             s = "Рынок спокойный, без сильных движений."
-        # 24.12: DCA bots have no per-trade stop (only the stop of the whole DCA section) — never «у каждой стоп на бирже»
-        if n and n_wh:                         # the «Система CRYPTO NOVA AI» section right above lists the open positions
-            s += " Фьючерсы ведёт система CRYPTO NOVA AI: у сделок по сигналам стоп на бирже, DCA-боты ограничены общим стопом раздела."
-        elif n:
-            s += (f" Фьючерсы: система CRYPTO NOVA AI ведёт {Channel._deals(n)}; у сделок по сигналам стоп на бирже, DCA-боты ограничены "
-                  "общим стопом раздела.")
+        # 25.12 (owner: «не пиши постоянно… что это DCA бот, без стопа, весь рукав. Просто пишем, что наша стратегия Cryptonova AI
+        # работает»): no mechanics in the channel — and nothing false either (never «у каждой сделки стоп»)
+        if n:
+            s += f" Стратегия CRYPTO NOVA AI в работе: {Channel._deals_n(n)}."
         else:
             s += " Фьючерсы: открытых сделок сейчас нет — система ждёт свой следующий сигнал."
         if lt and (facts.get("btc_regime") or {}).get("long") != "BULL":
@@ -980,6 +980,10 @@ class Channel:
         probs = []
         if self.FORECAST_DAY.search(re.sub(r"<[^>]+>", "", out or "")):
             probs.append("прогноз направления на сутки не публикуем (на истории он не лучше монетки) — только факты: цена, уровни, коридор с долей попаданий, результаты системы")
+        # 25.12 (owner): no mechanics in the channel — «наша стратегия CRYPTO NOVA AI работает», and that is enough
+        mech = MECH_WORDS.findall(re.sub(r"<[^>]+>", "", out or ""))
+        if mech:
+            probs.append("механика стратегии в посте не нужна (" + ", ".join(sorted({m.lower() for m in mech})) + ") — только «стратегия CRYPTO NOVA AI» и её результат в %")
         if re.search(r"шапка|заголовок:", out, re.I):
             probs.append("в тексте служебное слово «шапка/заголовок»")
         bad = [ln for ln in out.splitlines() if latin_heavy(ln)]
@@ -1162,6 +1166,8 @@ class Channel:
         x = self.ctx()
         if slot == "intro":
             return self.intro()
+        if slot == "weekly":
+            return self.weekly_post(now)
         facts = self.facts(x, now)
         facts["news"] = russify(facts.get("news") or [], llm)
         if slot.startswith("news"):
@@ -1194,14 +1200,11 @@ class Channel:
                 if "цель достигнута" in v:
                     facts["scenario_verdict"] = v
         facts["_max_len"] = 1000                 # morning / evening go out as a photo caption (Telegram limit 1024)
-        try:                                     # 05.11: the short «Система CRYPTO NOVA AI» section (positions, the day's result, a market line)
-            from . import whale_digest
-            wblock = whale_digest.block(self.out, now.timestamp() * 1000, slot=slot, closed_line=slot != "evening")
-        except Exception:  # noqa: BLE001
-            wblock = ""
-        # with «Система CRYPTO NOVA AI» (it lists the open positions) the trades list keeps only the day's closed trades
-        tb = (lambda b: self.trades_block(x, open_lines=not wblock, now_ms=now.timestamp() * 1000, budget=b)) if slot == "evening" else (lambda b: "")
-        block = "\n\n".join(b for b in (tb(330), wblock) if b)
+        # 25.12 (owner): the system block is ONE line — «Стратегия CRYPTO NOVA AI: за сутки +X,X% · с понедельника +Y,Y%»; no
+        # positions, no trades list, no mechanics, no $ (the % of the strategy's own budget, public_real.json «strategy»)
+        wblock = self.strategy_line(x)
+        tb = lambda b: ""                        # noqa: E731
+        block = wblock
         if block:                                # added as is after the text is written: exact numbers, room kept in the caption
             facts["_max_len"] = max(500, 1000 - len(re.sub(r"<[^>]+>", "", block)) - 2)
         txt = self.write(slot, facts, llm) or self.template(slot, facts)
@@ -1215,6 +1218,38 @@ class Channel:
                 break
         return out
 
+    @staticmethod
+    def _p1(v) -> str:
+        v = round(float(v or 0.0), 1)
+        return ("+" if v > 0 else "−" if v < 0 else "") + f"{abs(v):.1f}".replace(".", ",") + "%"
+
+    def strategy_line(self, x: dict) -> str:
+        """25.12 (owner): «<b>Стратегия CRYPTO NOVA AI:</b> за сутки +X,X% · с понедельника +Y,Y%» — the strategy's realized result in %
+        of its own budget (the writer's «strategy» in public_real.json); no trades → 0,0 %; empty when the numbers are missing / old"""
+        sg = (x.get("real") or {}).get("strategy") if isinstance((x.get("real") or {}).get("strategy"), dict) else None
+        if not sg or sg.get("week_pct") is None or time.time() * 1000 - float(sg.get("asof") or 0) > 3 * 3600_000:
+            return ""
+        return f"<b>Стратегия CRYPTO NOVA AI:</b> за сутки {self._p1(sg.get('day_pct'))} · с понедельника {self._p1(sg.get('week_pct'))}"
+
+    def weekly_post(self, now: dt.datetime) -> str | None:
+        """25.12 (owner: «подведите итоги по воскресеньям»): Sunday evening — the week Monday–Sunday in % of the strategy's budget, its
+        trade count and wins; the public portfolio's % only once its count has started (01.01.2027). No mechanics, no $."""
+        x = self.ctx()
+        r = x.get("real") or {}
+        sg = r.get("strategy") if isinstance(r.get("strategy"), dict) else None
+        if not sg or sg.get("week_pct") is None:
+            return None
+        w0 = kyiv_now(int(sg.get("week_from") or now.timestamp() * 1000))
+        span = f"{w0:%d.%m}–{now:%d.%m.%Y}"
+        lines = [f"<b>Итоги недели (пн–вс) · {span}</b>",
+                 f"Стратегия CRYPTO NOVA AI: <b>{self._p1(sg['week_pct'])}</b> · сделок {int(sg.get('week_n') or 0)} · в плюс {int(sg.get('week_wins') or 0)}"]
+        pc = r.get("pct") if isinstance(r.get("pct"), dict) else {}
+        if not r.get("pending") and pc.get("total") is not None and r.get("since"):
+            lines.append(f"Публичный портфель CRYPTO NOVA AI с {kyiv_now(int(r['since'])):%d.%m.%Y}: <b>{self._p1(pc['total'])}</b>")
+        lines.append("Результат — в процентах от бюджета стратегии, после комиссий. Прошлые результаты не гарантируют будущих, это не "
+                     "инвестиционный совет.")
+        return "\n\n".join([lines[0], "\n".join(lines[1:-1]), lines[-1]])
+
     APP_STORE = "https://apps.apple.com/gr/app/crypto-nova-ai/id6754893343"
 
     def intro(self) -> str:
@@ -1222,7 +1257,7 @@ class Channel:
         the market and how the system works; anyone can connect. No method, no Google Play (the Android account is under appeal)."""
         return ("<b>CRYPTO NOVA AI — система, которая работает с реальным счётом</b>\n\n"
                 "Система CRYPTO NOVA AI круглые сутки ведёт реальный счёт на OKX: фьючерсы и спот, сама балансирует доли между ними. "
-                "У каждой сделки стоп на бирже, результат публикуем честно — и плюсы, и минусы (статистика "
+                "Результат публикуем честно — и плюсы, и минусы (статистика "
                 + RS.since_ru(RS.load(self.out), True) + ").\n\n"
                 "В приложении CRYPTO NOVA AI видно всё: что происходит на рынке, какие позиции открыты и почему, как работает система "
                 "и какой у неё результат.\n"
@@ -1436,6 +1471,9 @@ class Channel:
             pass
         if not slot:
             return {"slot": None, "sent": bool(sent), "n": sent, "why": "outside posting hours"}
+        # 25.12 (owner): on Sunday the evening slot (21:30–23:00) also carries the week's summary, after the evening post
+        if not force_slot and slot == "evening" and now.weekday() == 6 and self.already(day, "evening") and not self.already(day, "weekly"):
+            slot = "weekly"
         if not force_slot and self.already(day, slot):
             return {"slot": slot, "sent": bool(sent), "n": sent, "why": "already posted"}
         self._last_news_id = None

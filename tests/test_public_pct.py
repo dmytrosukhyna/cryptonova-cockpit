@@ -164,3 +164,82 @@ def test_app_home_and_the_voice_report_speak_in_percent_only():
     assert doc["public_portfolio"] is None and doc["public_pending"]["label"] == "Новый публичный отсчёт — с 1 января 2027"
     assert "Новый публичный отсчёт" in doc["report"]["text"] and "доллар" not in doc["report"]["text"].split("Биткоин")[0]
     assert "real" not in (doc.get("public") or {})
+
+
+# ── 25.12 (owner, «Cryptonova News»): «Стратегия CRYPTO NOVA AI: за сутки … · с понедельника …», Sunday «Итоги недели (пн–вс)» ──
+MON = 1_798_408_800_000            # Monday 28.12.2026 00:00 Kyiv
+
+
+def test_strategy_pct_day_and_since_monday_on_the_time_weighted_budget():
+    assert PR._monday_kyiv(MON + 3 * 86_400_000 + 5 * H) == MON and PR._monday_kyiv(MON - 1) == MON - 7 * 86_400_000
+    now = MON + 4 * 86_400_000                                       # Friday 00:00
+    closed = [{"closed": MON - H, "pnl": 50.0},                      # last week: not counted
+              {"closed": MON + H, "pnl": 2.0}, {"closed": MON + 2 * 86_400_000, "pnl": 3.0},
+              {"closed": now - 2 * H, "pnl": 1.5}, {"closed": now - H, "pnl": -0.5}, {"closed": now - H, "pnl": 9.0, "pending": True}]
+    hist = [[MON - 10 * 86_400_000, 100.0], [MON + 2 * 86_400_000, 500.0]]      # $100 until Wednesday, then $500
+    s = PR.strategy_pct(closed, hist, now)
+    twb = (100.0 * 2 + 500.0 * 2) / 4                                 # 300
+    assert s["week_from"] == MON and s["week_n"] == 4 and s["week_wins"] == 3 and s["week_losses"] == 1
+    assert s["week_pct"] == round(6.0 / twb * 100, 2) and s["day_pct"] == round(1.0 / 500.0 * 100, 2) and s["day_n"] == 2
+    assert PR.strategy_pct([], [[MON, 500.0]], now)["day_pct"] == 0.0
+    st = {}
+    doc = PR.clean({**_full(now, 5000.0, -1.0, 1.0, [[T0, 0.0]], [[T0, 0.0]]), "strategy": {**s, "junk": "x"}})
+    assert list(doc["strategy"]) == list(PR.STRAT_KEYS) and PR.public_view(doc, None, S)["strategy"] == doc["strategy"]
+    assert "pub_base" not in st
+
+
+def _chan(strategy, pending=True, pct=None, since=None):
+    import sqlite3 as _s
+    import test_channel as TC
+    from cnq.agents import channel
+    d = tempfile.mkdtemp()
+    TC._web(d)
+    pr = {"pending": pending, "since": since or S, "strategy": strategy, "pct": pct or {}, "notional_base": 10000.0, "stale": False,
+          "futures": [], "closed": []}
+    json.dump(pr, open(os.path.join(d, "public_real.json"), "w", encoding="utf-8"))
+    return channel, channel.Channel(_s.connect(":memory:"), d)
+
+
+def test_the_strategy_line_and_the_sunday_week_post_say_percent_only_no_mechanics():
+    import time as _t
+    from cnq.agents import channel as C
+    now_ms = int(_t.time() * 1000)
+    sg = {"asof": now_ms, "day_pct": 0.0, "day_n": 0, "week_from": now_ms - 6 * 86_400_000, "week_pct": 4.24, "week_n": 31,
+          "week_wins": 30, "week_losses": 1}
+    channel, ch = _chan(sg)
+    assert ch.strategy_line(ch.ctx()) == "<b>Стратегия CRYPTO NOVA AI:</b> за сутки 0,0% · с понедельника +4,2%"
+    sun = channel.kyiv_now(now_ms)
+    wk = ch.weekly_post(sun)
+    assert "Итоги недели (пн–вс)" in wk and "Стратегия CRYPTO NOVA AI: <b>+4,2%</b> · сделок 31 · в плюс 30" in wk
+    assert "Публичный портфель" not in wk and "$" not in wk and ch.lint(wk, {}) == []    # pending until 01.01: no portfolio line
+    _c, ch2 = _chan(sg, pending=False, pct={"total": 1.84}, since=S)
+    assert f"Публичный портфель CRYPTO NOVA AI с 01.01.2027: <b>+1,8%</b>" in ch2.weekly_post(sun)
+    _c, ch3 = _chan({**sg, "asof": now_ms - 5 * H})
+    assert ch3.strategy_line(ch3.ctx()) == "" and ch3.weekly_post(sun) is not None    # an old line is never printed as today's
+    # the pre-publish check blocks the mechanics words
+    for bad in ("DCA-боты работают", "у бота нет стопа", "весь рукав", "торгуем без стопа", "сетка ордеров", "кит открыл лонг"):
+        assert any("механика" in p for p in ch.lint(bad, {})), bad
+    for ok in ("Работа над приложением", "Китай снизил ставку", "Стратегия CRYPTO NOVA AI работает"):
+        assert not any("механика" in p for p in ch.lint(ok, {})), ok
+    assert "Стратегия CRYPTO NOVA AI в работе: 2 сделки" in C.Channel.system_line({"autopilot": {"n": 2}})
+    assert "стоп" not in C.Channel.system_line({"autopilot": {"n": 2}})
+
+
+def test_sunday_evening_slot_sends_the_week_after_the_evening_post():
+    import datetime as dt
+    import time as _t
+    now_ms = int(_t.time() * 1000)
+    sg = {"asof": now_ms, "day_pct": 0.3, "day_n": 2, "week_from": now_ms - 6 * 86_400_000, "week_pct": 1.5, "week_n": 9,
+          "week_wins": 9, "week_losses": 0}
+    channel, ch = _chan(sg)
+    n = channel.kyiv_now(now_ms)
+    sunday = (n + dt.timedelta(days=(6 - n.weekday()) % 7)).replace(hour=21, minute=45)
+    day = sunday.strftime("%Y-%m-%d")
+    ch.record(day, "evening", "x")
+    sent = []
+    r = ch.run(lambda t: sent.append(t) or True, now=sunday)
+    assert r["slot"] == "weekly" and r["sent"] and sent and "Итоги недели (пн–вс)" in sent[-1]
+    assert ch.run(lambda t: sent.append(t) or True, now=sunday)["why"] == "already posted"
+    mon = sunday + dt.timedelta(days=1)
+    ch.record(mon.strftime("%Y-%m-%d"), "evening", "x")
+    assert ch.run(lambda t: sent.append(t) or True, now=mon)["slot"] == "evening"            # Monday: no week post

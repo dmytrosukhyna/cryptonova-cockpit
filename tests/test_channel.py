@@ -279,7 +279,7 @@ def _closed_trade_body():
     assert dr["total"] == "+0,54%" and dr["futures"] == "+0,18%" and dr["spot"] == "+0,35%" and dr["futures_trades_closed"] == 2
     assert dr["futures_line"] == "<b>+0,18%</b> (закрытые сделки +0,19%, открытые позиции −0,01%)" and "equity" not in dr
     ev = ch.post("evening", now=now.replace(hour=21, minute=40))
-    assert "<b>Сделки за день (реальный счёт OKX):</b>" in ev and ev.index("Сделки за день") < ev.index("Вывод CRYPTO NOVA AI")
+    assert "Сделки за день" not in ev                                         # 25.12 (owner): no trades list — one strategy line
     assert "−$212" not in ev and "−$213" not in ev and "реальный счёт CRYPTO NOVA AI на OKX" in ev
     assert ch.lint(ev, {}) == []
 
@@ -318,7 +318,7 @@ def test_evening_one_day_one_list_all_positions_and_sourced_news():
         d0eq = 9000.0 - 10.0
         assert dr["futures_line"] == f"<b>{ch._pa(18 / d0eq * 100)}</b> (закрытые сделки {ch._pa(tot / d0eq * 100)}, открытые позиции {ch._pa((18 - tot) / d0eq * 100)})"
         ev = ch.post("evening", now=now)
-        assert ev.count("закрыто сделок") == 0 and "Закрыто 14 сделок" in ev and "открытые позиции" in ev
+        assert ev.count("закрыто сделок") == 0 and "Закрыто 14 сделок" not in ev     # 25.12: the post has no trades list
         assert len(re.sub(r"<[^>]+>", "", ch.shrink(ev))) <= 1024
         assert "долгосрочной средней" not in ev                    # 10.11: the exact indicator, never a vague claim
         from cnq.agents import whale_digest

@@ -51,7 +51,7 @@
    "status": "fails",
    "batch": 1,
    "result": {
-    "day": "2026-12-24",
+    "day": "2026-12-25",
     "best": "wy_spring|spring|quiet|ctx|15m|edge",
     "best_t": 0.67,
     "best_meanR": 0.162,
@@ -105,7 +105,7 @@
    "status": "fails",
    "batch": 1,
    "result": {
-    "day": "2026-12-24",
+    "day": "2026-12-25",
     "best": "wy_utad|utad|quiet|ctx|4h|edge",
     "best_t": 0.93,
     "best_meanR": 0.488,
@@ -159,7 +159,7 @@
    "status": "fails",
    "batch": 1,
    "result": {
-    "day": "2026-12-24",
+    "day": "2026-12-25",
     "best": "wy_sos_lps|lps|any|4h|24b",
     "best_t": -0.29,
     "best_meanR": -0.023,
@@ -213,7 +213,7 @@
    "status": "tested",
    "batch": 1,
    "result": {
-    "day": "2026-12-24",
+    "day": "2026-12-25",
     "best": "wy_sow_lpsy|lpsy|ctx|1h|24b",
     "best_t": 0.86,
     "best_meanR": 0.121,
@@ -267,7 +267,7 @@
    "status": "fails",
    "batch": 1,
    "result": {
-    "day": "2026-12-24",
+    "day": "2026-12-25",
     "best": "wy_effort|effort|1h|24b",
     "best_t": 0.34,
     "best_meanR": 0.164,
@@ -336,7 +336,7 @@
    "status": "fails",
    "batch": 1,
    "result": {
-    "day": "2026-12-24",
+    "day": "2026-12-25",
     "best": "smc_bos|bos|4h|24b",
     "best_t": -1.95,
     "best_meanR": -0.077,
@@ -390,7 +390,7 @@
    "status": "fails",
    "batch": 1,
    "result": {
-    "day": "2026-12-24",
+    "day": "2026-12-25",
     "best": "smc_choch|choch|4h|2R",
     "best_t": 0.59,
     "best_meanR": 0.047,
@@ -444,7 +444,7 @@
    "status": "fails",
    "batch": 1,
    "result": {
-    "day": "2026-12-24",
+    "day": "2026-12-25",
     "best": "smc_sweep|sweep|4h|24b",
     "best_t": -2.7,
     "best_meanR": -0.148,
@@ -526,7 +526,7 @@
    "status": "tested",
    "batch": 1,
    "result": {
-    "day": "2026-12-24",
+    "day": "2026-12-25",
     "best": "pat_desc_tri|desc|4h|edge",
     "best_t": 0.6,
     "best_meanR": 0.056,
@@ -578,7 +578,7 @@
    "status": "fails",
    "batch": 1,
    "result": {
-    "day": "2026-12-24",
+    "day": "2026-12-25",
     "best": "pat_asc_tri|asc|4h|2R",
     "best_t": -1.02,
     "best_meanR": 0.002,
@@ -630,7 +630,7 @@
    "status": "tested",
    "batch": 1,
    "result": {
-    "day": "2026-12-24",
+    "day": "2026-12-25",
     "best": "pat_weak_sup|weak|4h|2R",
     "best_t": 2.28,
     "best_meanR": 0.095,
@@ -744,7 +744,7 @@
    "status": "fails",
    "batch": 1,
    "result": {
-    "day": "2026-12-24",
+    "day": "2026-12-25",
     "best": "ind_donchian|donchian20|4h|24b",
     "best_t": -0.95,
     "best_meanR": -0.048,
@@ -798,7 +798,7 @@
    "status": "fails",
    "batch": 1,
    "result": {
-    "day": "2026-12-24",
+    "day": "2026-12-25",
     "best": "ind_supertrend|st10x3|4h|24b",
     "best_t": 0.05,
     "best_meanR": -0.003,
@@ -852,7 +852,7 @@
    "status": "fails",
    "batch": 1,
    "result": {
-    "day": "2026-12-24",
+    "day": "2026-12-25",
     "best": "ind_ema_cross|ema20x50|4h|24b",
     "best_t": -0.12,
     "best_meanR": -0.011,

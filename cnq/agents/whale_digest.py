@@ -199,17 +199,16 @@ def block(out: str, now_ms: float | None = None, slot: str = "evening", with_tra
         now = now_ms if now_ms is not None else time.time() * 1000
         if not st or now - float(st.get("asof") or 0) > 3 * 3600 * 1000:
             return ""
-        def _p(x):
-            x = float(x or 0)
-            return ("+" if x > 0 else "−" if x < 0 else "") + f"{abs(x):.1f}".replace(".", ",") + "%"
+        from . import futures_text as FT         # 25.12 21:47 (owner): «CRYPTO NOVA AI Futures», «закрыто 44 сделки — все 44 в плюс»
         if hours >= 7 * 24:
-            ln = (f"— С понедельника: <b>{_p(st.get('week_pct'))}</b> · сделок {int(st.get('week_n') or 0)}"
-                  f" · в плюс {int(st.get('week_wins') or 0)}.")
+            n = int(st.get("week_n") or 0)
+            ln = (f"— С понедельника: {FT.closed_phrase(n, st.get('week_wins') or 0)}, <b>{FT.pct1(st.get('week_pct'))}</b> к бюджету стратегии."
+                  if n else f"— С понедельника: сделок пока не было, {FT.pct1(st.get('week_pct'))}.")
         else:
-            ln = (f"— За сутки: <b>{_p(st.get('day_pct'))}</b> · сделок {int(st.get('day_n') or 0)};"
-                  f" с понедельника {_p(st.get('week_pct'))}.")
+            n = int(st.get("day_n") or 0)
+            ln = f"— За сутки: <b>{FT.pct1(st.get('day_pct'))}</b> · сделок {n}; с понедельника {FT.pct1(st.get('week_pct'))}."
         hl = [x for x in (onchain_line(out), funds_line(out, now_ms)) if x]
-        return "<b>Стратегия CRYPTO NOVA AI</b>\n" + "\n".join([ln] + ["— " + x for x in hl[:highlights]])
+        return f"<b>{FT.LABEL}</b>\n" + "\n".join([ln] + ["— " + x for x in hl[:highlights]])
     c = copies(out, now_ms, hours)
     opn = c["open"]
     lines = []

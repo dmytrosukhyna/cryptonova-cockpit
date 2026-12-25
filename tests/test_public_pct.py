@@ -192,7 +192,8 @@ def _chan(strategy, pending=True, pct=None, since=None):
     import sqlite3 as _s
     import test_channel as TC
     from cnq.agents import channel
-    d = tempfile.mkdtemp()
+    d = os.path.join(tempfile.mkdtemp(), "web")                    # its own config/ next to it (channel_once.json)
+    os.makedirs(d)
     TC._web(d)
     pr = {"pending": pending, "since": since or S, "strategy": strategy, "pct": pct or {}, "notional_base": 10000.0, "stale": False,
           "futures": [], "closed": []}
@@ -207,10 +208,10 @@ def test_the_strategy_line_and_the_sunday_week_post_say_percent_only_no_mechanic
     sg = {"asof": now_ms, "day_pct": 0.0, "day_n": 0, "week_from": now_ms - 6 * 86_400_000, "week_pct": 4.24, "week_n": 31,
           "week_wins": 30, "week_losses": 1}
     channel, ch = _chan(sg)
-    assert ch.strategy_line(ch.ctx()) == "<b>Стратегия CRYPTO NOVA AI:</b> за сутки 0,0% · с понедельника +4,2%"
+    assert ch.strategy_line(ch.ctx()) == "<b>CRYPTO NOVA AI Futures:</b> за сутки 0,0% · с понедельника +4,2%"
     sun = channel.kyiv_now(now_ms)
     wk = ch.weekly_post(sun)
-    assert "Итоги недели (пн–вс)" in wk and "Стратегия CRYPTO NOVA AI: <b>+4,2%</b> · сделок 31 · в плюс 30" in wk
+    assert "Итоги недели (пн–вс)" in wk and "CRYPTO NOVA AI Futures за неделю: закрыта 31 сделка — в плюс 30 из 31, +4,2% к бюджету стратегии." in wk
     assert "Публичный портфель" not in wk and "$" not in wk and ch.lint(wk, {}) == []    # pending until 01.01: no portfolio line
     _c, ch2 = _chan(sg, pending=False, pct={"total": 1.84}, since=S)
     assert f"Публичный портфель CRYPTO NOVA AI с 01.01.2027: <b>+1,8%</b>" in ch2.weekly_post(sun)
@@ -221,7 +222,7 @@ def test_the_strategy_line_and_the_sunday_week_post_say_percent_only_no_mechanic
         assert any("механика" in p for p in ch.lint(bad, {})), bad
     for ok in ("Работа над приложением", "Китай снизил ставку", "Стратегия CRYPTO NOVA AI работает"):
         assert not any("механика" in p for p in ch.lint(ok, {})), ok
-    assert "Стратегия CRYPTO NOVA AI в работе: 2 сделки" in C.Channel.system_line({"autopilot": {"n": 2}})
+    assert "CRYPTO NOVA AI Futures в работе: 2 сделки" in C.Channel.system_line({"autopilot": {"n": 2}})
     assert "стоп" not in C.Channel.system_line({"autopilot": {"n": 2}})
 
 
@@ -252,8 +253,68 @@ def test_block_uses_strategy_pct_not_empty_trade_list_1225(tmp_path):
     (tmp_path / "public_real.json").write_text(json.dumps({"pending": True, "equity_usd": None, "closed": [],
         "strategy": {"asof": now - 60000, "day_pct": 0.46, "day_n": 6, "week_pct": 3.67, "week_n": 44, "week_wins": 44}}))
     wk = W.block(str(tmp_path), now, slot="evening", with_trades=True, hours=7 * 24, period_ru="За неделю", highlights=0)
-    assert "+3,7%" in wk and "сделок 44" in wk and "в плюс 44" in wk and "не было" not in wk and "DCA" not in wk
+    assert "закрыто 44 сделки — все 44 в плюс, <b>+3,7%</b> к бюджету стратегии" in wk and "CRYPTO NOVA AI Futures" in wk
+    assert "не было" not in wk and "DCA" not in wk
     day = W.block(str(tmp_path), now, slot="evening", highlights=0)
     assert "+0,5%" in day and "сделок 6" in day
     (tmp_path / "public_real.json").write_text(json.dumps({"pending": True, "equity_usd": None, "closed": []}))
     assert W.block(str(tmp_path), now, hours=7 * 24, period_ru="За неделю") == ""
+
+
+# ── 25.12 21:47 (owner): «CRYPTO NOVA AI Futures», the week line and the Monday ad (photo + caption) ─────────────────────────
+def test_futures_week_line_plurals():
+    from cnq.agents import futures_text as FT
+    sg = {"week_n": 44, "week_wins": 44, "week_pct": 3.67}
+    assert FT.week_line(sg) == "CRYPTO NOVA AI Futures за неделю: закрыто 44 сделки — все 44 в плюс, +3,7% к бюджету стратегии"
+    assert FT.closed_phrase(9, 7) == "закрыто 9 сделок — в плюс 7 из 9" and FT.closed_phrase(21, 21) == "закрыта 21 сделка — все 21 в плюс"
+    assert FT.closed_phrase(1, 1) == "закрыта 1 сделка — в плюс" and FT.closed_phrase(12, 11) == "закрыто 12 сделок — в плюс 11 из 12"
+    assert FT.week_line({"week_n": 0, "week_pct": 0.0}) is None
+    assert PR.strategy_pct([{"closed": MON - H, "pnl": 5.0}], [[MON - 30 * 86_400_000, 500.0]], MON + H)["prev_pct"] == 1.0
+
+
+def test_monday_ad_caption_picture_guard_and_the_force_key(monkeypatch):
+    import datetime as dt
+    import time as _t
+    from cnq.agents import ad_week as AW
+    from cnq.agents import channel as _C
+    real_render = AW.render
+    n = _C.kyiv_now(int(_t.time() * 1000))
+    monday = (n + dt.timedelta(days=(7 - n.weekday()) % 7)).replace(hour=11, minute=20)
+    now_ms = int(monday.timestamp() * 1000)
+    sg = {"asof": now_ms, "day_pct": 0.2, "day_n": 2, "week_from": now_ms - 86_400_000, "week_pct": 0.5, "week_n": 6, "week_wins": 6,
+          "week_losses": 0, "prev_from": now_ms - 8 * 86_400_000, "prev_pct": 3.67, "prev_n": 44, "prev_wins": 44, "prev_losses": 0}
+    channel, ch = _chan(sg)
+    pr = json.load(open(os.path.join(ch.out, "public_real.json")))
+    pr["copy_url"] = "https://www.okx.com/copy-trading/account/ABC123"
+    json.dump(pr, open(os.path.join(ch.out, "public_real.json"), "w"))
+    cap, png = None, None
+    monkeypatch.setattr(AW, "render", lambda html, path: None)                         # no browser → no ad (never text-only)
+    photos = []
+    r = ch.run(lambda t: True, now=monday, photo_fn=lambda p, c: photos.append((p, c)) or True)
+    assert r["slot"] != "ad_week" and not photos and not ch.already(monday.strftime("%Y-%m-%d"), "ad_week")
+    html_seen = []
+    monkeypatch.setattr(AW, "render", lambda html, path: html_seen.append(html) or path)
+    r = ch.run(lambda t: True, now=monday, photo_fn=lambda p, c: photos.append((p, c)) or True)
+    assert r["slot"] == "ad_week" and r["sent"] and len(photos) == 1
+    cap = photos[0][1]
+    assert "<b>CRYPTO NOVA AI Futures · неделя" in cap and "Закрыто 44 сделки — все 44 в плюс, <b>+3,7%</b> к бюджету стратегии." in cap
+    assert "24/7" in cap and "копи-трейдинг OKX — подключение бесплатное" in cap and "copy-trading/account/ABC123" in cap
+    assert ch.APP_STORE in cap and cap.endswith("Прошлые результаты не гарантируют будущих. Торговля криптовалютой связана с риском.")
+    assert "$" not in re.sub(r"<a [^>]*>", "", cap) and not channel.MECH_WORDS.search(cap) and "абсолютно" not in cap
+    assert "44/44" in html_seen[0] and html_seen[0].count('class="w"') == 44 and "CRYPTO NOV<b>Λ</b> AI" in html_seen[0] and "$" not in html_seen[0]
+    assert ch.run(lambda t: True, now=monday, photo_fn=lambda p, c: photos.append((p, c)) or True)["slot"] != "ad_week"   # once
+    # a forced ad (channel_once «ad_week») shows the week so far, once per version
+    os.makedirs(os.path.join(os.path.dirname(ch.out), "config"), exist_ok=True)
+    json.dump({"ad_week": "1"}, open(os.path.join(os.path.dirname(ch.out), "config", "channel_once.json"), "w"))
+    wed = monday.replace(hour=14) + dt.timedelta(days=2)
+    pr["strategy"]["asof"] = int(wed.timestamp() * 1000)
+    json.dump(pr, open(os.path.join(ch.out, "public_real.json"), "w"))
+    ch.run(lambda t: True, now=wed, photo_fn=lambda p, c: photos.append((p, c)) or True)
+    assert len(photos) == 2 and "Закрыто 6 сделок — все 6 в плюс, <b>+0,5%</b>" in photos[1][1] and "неделя на сегодня" in photos[1][1]
+    ch.run(lambda t: True, now=wed, photo_fn=lambda p, c: photos.append((p, c)) or True)
+    assert len(photos) == 2
+    # no trades / old numbers → no ad
+    assert AW.week_stats({**sg, "prev_n": 0}, now_ms) is None and AW.week_stats({**sg, "asof": now_ms - 4 * H}, now_ms) is None
+    import sys as _sys
+    monkeypatch.setitem(_sys.modules, "playwright.sync_api", None)                     # no browser library → None, never raises
+    assert real_render("<html></html>", os.path.join(tempfile.mkdtemp(), "x.png")) is None

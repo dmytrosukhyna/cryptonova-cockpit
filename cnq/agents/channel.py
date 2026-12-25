@@ -527,7 +527,7 @@ class Channel:
         # 25.12 (owner: «не пиши постоянно… что это DCA бот, без стопа, весь рукав. Просто пишем, что наша стратегия Cryptonova AI
         # работает»): no mechanics in the channel — and nothing false either (never «у каждой сделки стоп»)
         if n:
-            s += f" Стратегия CRYPTO NOVA AI в работе: {Channel._deals_n(n)}."
+            s += f" CRYPTO NOVA AI Futures в работе: {Channel._deals_n(n)}."
         else:
             s += " Фьючерсы: открытых сделок сейчас нет — система ждёт свой следующий сигнал."
         if lt and (facts.get("btc_regime") or {}).get("long") != "BULL":
@@ -1229,7 +1229,8 @@ class Channel:
         sg = (x.get("real") or {}).get("strategy") if isinstance((x.get("real") or {}).get("strategy"), dict) else None
         if not sg or sg.get("week_pct") is None or time.time() * 1000 - float(sg.get("asof") or 0) > 3 * 3600_000:
             return ""
-        return f"<b>Стратегия CRYPTO NOVA AI:</b> за сутки {self._p1(sg.get('day_pct'))} · с понедельника {self._p1(sg.get('week_pct'))}"
+        from . import futures_text as FT          # 25.12 21:47 (owner): the public name is «CRYPTO NOVA AI Futures»
+        return FT.day_line(sg)
 
     def weekly_post(self, now: dt.datetime) -> str | None:
         """25.12 (owner: «подведите итоги по воскресеньям»): Sunday evening — the week Monday–Sunday in % of the strategy's budget, its
@@ -1241,14 +1242,47 @@ class Channel:
             return None
         w0 = kyiv_now(int(sg.get("week_from") or now.timestamp() * 1000))
         span = f"{w0:%d.%m}–{now:%d.%m.%Y}"
-        lines = [f"<b>Итоги недели (пн–вс) · {span}</b>",
-                 f"Стратегия CRYPTO NOVA AI: <b>{self._p1(sg['week_pct'])}</b> · сделок {int(sg.get('week_n') or 0)} · в плюс {int(sg.get('week_wins') or 0)}"]
+        from . import futures_text as FT
+        wl = FT.week_line(sg) or f"{FT.LABEL} за неделю: сделок не было, {FT.pct1(sg['week_pct'])} к бюджету стратегии"
+        lines = [f"<b>Итоги недели (пн–вс) · {span}</b>", wl + "."]
         pc = r.get("pct") if isinstance(r.get("pct"), dict) else {}
         if not r.get("pending") and pc.get("total") is not None and r.get("since"):
             lines.append(f"Публичный портфель CRYPTO NOVA AI с {kyiv_now(int(r['since'])):%d.%m.%Y}: <b>{self._p1(pc['total'])}</b>")
         lines.append("Результат — в процентах от бюджета стратегии, после комиссий. Прошлые результаты не гарантируют будущих, это не "
                      "инвестиционный совет.")
         return "\n\n".join([lines[0], "\n".join(lines[1:-1]), lines[-1]])
+
+    def ad_week(self, now: dt.datetime, current: bool = False) -> tuple[str, str | None] | None:
+        """25.12 21:47 (owner): the weekly ad of «CRYPTO NOVA AI Futures» — (caption, PNG path or None); None when there is no week
+        to show (no trades, numbers older than 3 h). current=True (a forced send) shows the week so far."""
+        from . import ad_week as AW
+        r = self.ctx().get("real") or {}
+        s = AW.week_stats(r.get("strategy"), int(now.timestamp() * 1000), current)
+        if not s:
+            return None
+        cu = r.get("copy_url") if re.match(r"^https://www\.okx\.com/copy-trading/account/[A-Za-z0-9]+$", str(r.get("copy_url") or "")) else None
+        cap = AW.caption(s, KYIV, cu, self.APP_STORE)
+        png = AW.render(AW.card_html(s, KYIV), os.path.join(self.out, "post_ad_week.png"))
+        return cap, png
+
+    def send_ad(self, now: dt.datetime, photo_fn, key: str, current: bool = False) -> dict:
+        """the ad as ONE photo + caption; never without its picture, never past the pre-publish check; recorded under `key`"""
+        ad = self.ad_week(now, current)
+        if not ad:
+            return {"sent": False, "why": "no week to show (no trades or old numbers)"}
+        cap, png = ad
+        probs = self.lint(re.sub(r"<a [^>]*>.*?</a>", "", cap), {})
+        if probs:
+            return {"sent": False, "why": "blocked by pre-publish check", "problems": probs}
+        if not png or not photo_fn:
+            return {"sent": False, "why": "no picture (browser missing)"}
+        try:
+            ok = bool(photo_fn(png, cap))
+        except Exception:  # noqa: BLE001
+            ok = False
+        if ok:
+            self.record(*key.split("|", 1), cap)
+        return {"sent": ok, "text": cap, "photo": png}
 
     APP_STORE = "https://apps.apple.com/gr/app/crypto-nova-ai/id6754893343"
 
@@ -1460,6 +1494,10 @@ class Channel:
                 _, d_, s_ = k.split(":", 2)
                 self.conn.execute("DELETE FROM channel_posts WHERE day=? AND slot=?", (d_, s_))
                 self.record("once", f"{k}:{ver}", "")
+            if k == "ad_week" and not self.already("once", f"ad_week:{ver}"):     # 25.12: the week's ad once on demand (the week so far)
+                r_ = self.send_ad(now, photo_fn, f"once|ad_week:{ver}", current=True)
+                if r_.get("sent"):
+                    sent += 1; texts.append(("ad_week", r_["text"]))
             if k == "intro" and not self.already("once", f"intro:{ver}"):
                 t = self.intro()
                 if send_fn(t):
@@ -1474,6 +1512,11 @@ class Channel:
         # 25.12 (owner): on Sunday the evening slot (21:30–23:00) also carries the week's summary, after the evening post
         if not force_slot and slot == "evening" and now.weekday() == 6 and self.already(day, "evening") and not self.already(day, "weekly"):
             slot = "weekly"
+        # 25.12 21:47 (owner): Monday 11–13 — the weekly ad of the finished week Mon–Sun (a photo + caption), before the news post
+        if (force_slot == "ad_week" or (not force_slot and slot == "news1" and now.weekday() == 0)) and not self.already(day, "ad_week"):
+            r_ = self.send_ad(now, photo_fn, f"{day}|ad_week")
+            if r_.get("sent") or force_slot == "ad_week":
+                return {"slot": "ad_week", "n": sent + (1 if r_.get("sent") else 0), **r_}
         if not force_slot and self.already(day, slot):
             return {"slot": slot, "sent": bool(sent), "n": sent, "why": "already posted"}
         self._last_news_id = None

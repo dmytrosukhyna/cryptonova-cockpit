@@ -259,6 +259,15 @@ jobs:
       - name: Friday broadcast deck (слайды эфира; в пятницу по Киеву пересборка, иначе только блок live) → web/broadcast.json
         continue-on-error: true
         run: python -m cnq.cli broadcast --out web || true
+      - name: Browser for the weekly ad card (Playwright + Chromium; Monday Kyiv, a forced ad or channel_once «ad_week» only)
+        continue-on-error: true
+        env:
+          SLOT: ${{ inputs.channel_slot }}
+        run: |
+          if [ "$(TZ=Europe/Kyiv date +%u)" = "1" ] || [ "$SLOT" = "ad_week" ] || grep -q '"ad_week"' config/channel_once.json 2>/dev/null; then
+            python -c "import playwright" 2>/dev/null || pip install --quiet playwright
+            python -m playwright install --with-deps chromium >/dev/null
+          fi
       - name: Channel editor → @crypto_nova_news (morning / midday / evening, Kyiv time)
         continue-on-error: true
         env:

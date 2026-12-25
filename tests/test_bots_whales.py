@@ -103,15 +103,15 @@ def _channel_posts_body():
         p = ch.post(slot, now=now.replace(hour=h, minute=40))
         p = ch.shrink(p) if len(re.sub(r"<[^>]+>", "", p)) > 1024 else p
         # 25.12 (owner): the system block is one line in % — no positions, no trades list, no mechanics
-        assert "<b>Стратегия CRYPTO NOVA AI:</b> за сутки +0,4% · с понедельника +2,1%" in p and not METHOD.search(p), (slot, METHOD.search(p))
+        assert "<b>CRYPTO NOVA AI Futures:</b> за сутки +0,4% · с понедельника +2,1%" in p and not METHOD.search(p), (slot, METHOD.search(p))
         assert len(re.sub(r"<[^>]+>", "", p)) <= 1024 and ch.lint(p, {}) == [], slot
         assert not RETIRED.search(p), (slot, RETIRED.search(p))
-        assert p.index("<b>Стратегия CRYPTO NOVA AI:</b>") < p.index("Вывод CRYPTO NOVA AI")
+        assert p.index("<b>CRYPTO NOVA AI Futures:</b>") < p.index("Вывод CRYPTO NOVA AI")
         assert not channel.MECH_WORDS.search(re.sub(r"<[^>]+>", "", p)) and "$" not in p.split("Вывод")[1]
     ev = ch.post("evening", now=now.replace(hour=21, minute=40))
     assert "Сделки за день" not in ev and "ZRO шорт" not in ev and "BNB шорт" not in ev
     sl = ch.facts(ch.ctx(), now)["system_line"]
-    assert "Стратегия CRYPTO NOVA AI в работе: 1 сделка" in sl and "Спот — ядро BTC, ETH и SOL" in sl and not RETIRED.search(sl) and not METHOD.search(sl)
+    assert "CRYPTO NOVA AI Futures в работе: 1 сделка" in sl and "Спот — ядро BTC, ETH и SOL" in sl and not RETIRED.search(sl) and not METHOD.search(sl)
     it = ch.intro()
     assert not RETIRED.search(it) and not METHOD.search(it) and "apps.apple.com" in it and "Google Play" not in it and "play.google" not in it
     assert "CRYPTO NOVA AI" in it and len(re.sub(r"<[^>]+>", "", it)) < 1200

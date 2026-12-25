@@ -610,7 +610,8 @@ def clean(doc: dict) -> dict:
 # сутки, за неделю… с понедельника по воскресенье»): the strategy's realized result (the real DCA sleeve's own closed trades —
 # okx_dca state «closed», OKX's realizedPnl) over the last 24 h and since Monday 00:00 Kyiv, in % of the strategy's budget (the key's
 # working_usd; when it changes inside the window — the time-weighted budget, its history kept in the writer's state). % and counts only.
-STRAT_KEYS = ("asof", "day_pct", "day_n", "week_from", "week_pct", "week_n", "week_wins", "week_losses")
+STRAT_KEYS = ("asof", "day_pct", "day_n", "week_from", "week_pct", "week_n", "week_wins", "week_losses",
+              "prev_from", "prev_pct", "prev_n", "prev_wins", "prev_losses")        # prev_*: the last FINISHED week Mon–Sun
 
 
 def _monday_kyiv(now: int) -> int:
@@ -650,10 +651,14 @@ def strategy_pct(closed: list, hist: list, now: int) -> dict:
     d0, w0 = now - DAY_MS, _monday_kyiv(now)
     day = [p for t, p in rows if d0 < t <= now]
     week = [p for t, p in rows if w0 <= t <= now]
-    bd, bw = _twb(hist, d0, now), _twb(hist, w0, now)
+    p0 = w0 - 7 * DAY_MS
+    prev = [p for t, p in rows if p0 <= t < w0]
+    bd, bw, bp = _twb(hist, d0, now), _twb(hist, w0, now), _twb(hist, p0, w0)
     return {"asof": now, "day_pct": _r(sum(day) / bd * 100) if bd else None, "day_n": len(day), "week_from": w0,
             "week_pct": _r(sum(week) / bw * 100) if bw else None, "week_n": len(week),
-            "week_wins": sum(1 for p in week if p > 0), "week_losses": sum(1 for p in week if p < 0)}
+            "week_wins": sum(1 for p in week if p > 0), "week_losses": sum(1 for p in week if p < 0),
+            "prev_from": p0, "prev_pct": _r(sum(prev) / bp * 100) if bp else None, "prev_n": len(prev),
+            "prev_wins": sum(1 for p in prev if p > 0), "prev_losses": sum(1 for p in prev if p < 0)}
 
 
 def strategy_stats(env, st: dict, now: int) -> dict | None:

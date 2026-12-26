@@ -1,0 +1,33 @@
+name: research-failed-retest429
+# 26.12 (market-view daily study, backlog 429): ≥3 failed visits to the 72 h high, then a 4h close 2.5 % below — short 24/72 h?
+# scripts/research/failed_retest429.py — public data.binance.vision files only, no keys, no trading. Manual only.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: failed-retest429, cancel-in-progress: false }
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/cache@v4
+        with:
+          path: /tmp/fr429cache
+          key: fr429-${{ github.run_id }}
+          restore-keys: |
+            fr429-
+            bearr408-
+            crowdunl-
+            fflip-
+            mvhist-
+      - name: Study
+        run: python scripts/research/failed_retest429.py docs/research/failed_retest429_2026-12-26.md docs/research/failed_retest429_2026-12-26.json
+      - name: Commit
+        run: |
+          git config user.name "cnq-bot"; git config user.email "cnq-bot@users.noreply.github.com"
+          git add docs/research/failed_retest429_2026-12-26.md docs/research/failed_retest429_2026-12-26.json && git commit -q -m "market-view: 24h failed-retest429 study [skip ci]" || exit 0
+          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep $((i*7)); done

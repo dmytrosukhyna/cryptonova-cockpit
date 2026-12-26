@@ -558,3 +558,23 @@ def test_closes_4h_pages_back_and_keeps_closed_bars_only():
             return list(reversed(older[-100:]))
     c = D.closes_4h(Ctx(), "BTC-USDT-SWAP")
     assert len(c) == 499 and c[0] == 100 and c[-1] == 598                       # 300 + 2 pages, the open bar dropped
+
+
+def test_adl_close_is_labelled_not_take_profit():
+    """26.12 (п. 424): OKX positions-history type 5/6 = auto-deleveraging — the close is labelled ADL, not «тейк»; 3/4 stay liquidation"""
+    from cnq.execution import okx_dca as D
+    tmp = tempfile.mkdtemp()
+    log_path = os.path.join(tmp, "l.jsonl")
+
+    class Ctx:
+        def __init__(self, typ):
+            self.typ = typ
+
+        def get(self, path, params=None, signed=True):
+            return [{"instId": "ETH-USDT-SWAP", "uTime": "2000", "realizedPnl": "3.5", "type": self.typ}]
+
+    for typ, want in (("6", "автосокращение биржи (ADL)"), ("5", "автосокращение биржи (ADL)"), ("3", "ликвидация"), ("2", "тейк")):
+        st = {"bots": {"ETH-USDT-SWAP": {"side": "S", "opened": 1000}}}
+        ev = D._finish(Ctx(typ), st, "ETH-USDT-SWAP", st["bots"]["ETH-USDT-SWAP"], 3000, "тейк", log_path)
+        assert ev["why"] == want and ev["pnl"] == 3.5 and not st["bots"]
+        assert (ev["ev"] == "dca_liquidation") == (typ == "3")

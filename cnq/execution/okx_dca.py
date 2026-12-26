@@ -573,6 +573,8 @@ def _finish(ctx, st: dict, inst_id: str, b: dict, now: int, why: str, log_path) 
     typ = str((h or {}).get("type") or "")
     if typ in ("3", "4"):
         why = "ликвидация"
+    elif typ in ("5", "6"):                       # 26.12 (п. 424): OKX auto-deleveraging closed it — label only, money rules unchanged
+        why = "автосокращение биржи (ADL)"
     # 03.12: OKX's position history can lag the close by minutes — a close without its history row is kept «pending» and read
     # again on the next passes (it used to count as $0 and showed as a loss in the win rate)
     st.setdefault("closed", []).append({"inst": inst_id, "side": b["side"], "opened": b.get("opened"), "closed": now, "pnl": round(pnl, 2),
@@ -673,7 +675,10 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
             log(ev, log_path)
             res["fills"].append(ev)
         elif p["sz"] < float(b.get("sz") or 0) - 1e-12:
-            b["sz"] = p["sz"]                         # the take profit partly filled — the rest stays on its order
+            # the take profit partly filled — the rest stays on its order. 26.12 (п. 424): a partial OKX auto-deleveraging looks the
+            # same from here, so the shrink is journalled (label only; nothing is placed or cancelled)
+            log({"ev": "dca_size_down", "inst": inst_id, "side": b["side"], "from": b.get("sz"), "to": p["sz"]}, log_path)
+            b["sz"] = p["sz"]
         b["upl"] = p["upl"]
         if not b.get("ladder_ok", True) and inst and not (st.get("guard") and (b["side"] == "L" or st["guard"].get("all"))):   # rebuild once
             try:
@@ -713,6 +718,8 @@ def step(env=None, cl=None, now: int | None = None, sleep=time.sleep, log_path=N
                 pnl = float(h.get("realizedPnl") or 0.0)
                 st["realized"] = round(float(st.get("realized") or 0.0) + pnl, 2)
                 c_["pnl"], c_["pending"] = round(pnl, 2), False
+                if str(h.get("type") or "") in ("5", "6"):
+                    c_["why"] = "автосокращение биржи (ADL)"
                 if str(h.get("type") or "") in ("3", "4"):
                     c_["why"] = "ликвидация"
                     st.setdefault("alerts", []).append({"t": now, "text": f"DCA: ликвидация {c_['inst']}, {pnl:+.2f}$"})

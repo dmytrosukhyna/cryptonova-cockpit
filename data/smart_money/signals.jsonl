@@ -98,3 +98,4 @@
 {"day":"2026-12-24","t":1798108637213,"key":"hl:UBTC","src":"hl","chain":"hl","address":null,"symbol":"UBTC","n":2,"wallets":["0xecb6…2b00","x.com/SilkBtc"],"price":48223.0,"liq":null,"fdv":null,"flags":0}
 {"day":"2026-12-25","t":1798158924398,"key":"hl:KNTQ","src":"hl","chain":"hl","address":null,"symbol":"KNTQ","n":2,"wallets":["0xfc66…ca06","0xe867…c78e"],"price":0.20092,"liq":null,"fdv":null,"flags":0}
 {"day":"2026-12-25","t":1798162875920,"key":"hl:UBTC","src":"hl","chain":"hl","address":null,"symbol":"UBTC","n":2,"wallets":["0xecb6…2b00","x.com/SilkBtc"],"price":49396.0,"liq":null,"fdv":null,"flags":0}
+{"day":"2026-12-26","t":1798244228965,"key":"hl:KNTQ","src":"hl","chain":"hl","address":null,"symbol":"KNTQ","n":2,"wallets":["0xfc66…ca06","0xe867…c78e"],"price":0.19976,"liq":null,"fdv":null,"flags":0}

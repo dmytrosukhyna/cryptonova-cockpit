@@ -103,10 +103,10 @@ def _channel_posts_body():
         p = ch.post(slot, now=now.replace(hour=h, minute=40))
         p = ch.shrink(p) if len(re.sub(r"<[^>]+>", "", p)) > 1024 else p
         # 25.12 (owner): the system block is one line in % — no positions, no trades list, no mechanics
-        assert "<b>CRYPTO NOVA AI Futures:</b> за сутки +0,4% · с понедельника +2,1%" in p and not METHOD.search(p), (slot, METHOD.search(p))
+        assert "<b>CRYPTO NOVA AI Futures</b>\n— за сутки: 3 сделки · +0,4%\n— с понедельника: 31 сделка: в плюс 31, в минус 0 · +2,1% к бюджету стратегии" in p and not METHOD.search(p), (slot, METHOD.search(p))
         assert len(re.sub(r"<[^>]+>", "", p)) <= 1024 and ch.lint(p, {}) == [], slot
         assert not RETIRED.search(p), (slot, RETIRED.search(p))
-        assert p.index("<b>CRYPTO NOVA AI Futures:</b>") < p.index("Вывод CRYPTO NOVA AI")
+        assert p.index("<b>CRYPTO NOVA AI Futures</b>") < p.index("Вывод CRYPTO NOVA AI")
         assert not channel.MECH_WORDS.search(re.sub(r"<[^>]+>", "", p)) and "$" not in p.split("Вывод")[1]
     ev = ch.post("evening", now=now.replace(hour=21, minute=40))
     assert "Сделки за день" not in ev and "ZRO шорт" not in ev and "BNB шорт" not in ev

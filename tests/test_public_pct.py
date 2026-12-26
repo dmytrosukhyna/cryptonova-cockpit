@@ -208,7 +208,7 @@ def test_the_strategy_line_and_the_sunday_week_post_say_percent_only_no_mechanic
     sg = {"asof": now_ms, "day_pct": 0.0, "day_n": 0, "week_from": now_ms - 6 * 86_400_000, "week_pct": 4.24, "week_n": 31,
           "week_wins": 30, "week_losses": 1}
     channel, ch = _chan(sg)
-    assert ch.strategy_line(ch.ctx()) == "<b>CRYPTO NOVA AI Futures:</b> за сутки 0,0% · с понедельника +4,2%"
+    assert ch.strategy_line(ch.ctx()) == "<b>CRYPTO NOVA AI Futures</b>\n— за сутки: сделок не было · 0,0%\n— с понедельника: 31 сделка: в плюс 30, в минус 1 · +4,2% к бюджету стратегии"
     sun = channel.kyiv_now(now_ms)
     wk = ch.weekly_post(sun)
     assert "Итоги недели (пн–вс)" in wk and "CRYPTO NOVA AI Futures за неделю: закрыта 31 сделка — в плюс 30 из 31, +4,2% к бюджету стратегии." in wk
@@ -318,3 +318,11 @@ def test_monday_ad_caption_picture_guard_and_the_force_key(monkeypatch):
     import sys as _sys
     monkeypatch.setitem(_sys.modules, "playwright.sync_api", None)                     # no browser library → None, never raises
     assert real_render("<html></html>", os.path.join(tempfile.mkdtemp(), "x.png")) is None
+
+
+def test_day_line_detailed_counts_1226():
+    from cnq.agents import futures_text as FT
+    sg = {"day_pct": 0.49, "day_n": 8, "day_wins": 8, "day_losses": 0, "week_pct": 3.94, "week_n": 48, "week_wins": 48, "week_losses": 0}
+    assert FT.day_line(sg) == ("<b>CRYPTO NOVA AI Futures</b>\n— за сутки: 8 сделок: в плюс 8, в минус 0 · +0,5%"
+                               "\n— с понедельника: 48 сделок: в плюс 48, в минус 0 · +3,9% к бюджету стратегии")
+    assert "8 сделок · +0,5%" in FT.day_line({k: v for k, v in sg.items() if k not in ("day_wins", "day_losses")})

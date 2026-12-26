@@ -35,6 +35,25 @@ def week_line(sg: dict, prev: bool = False) -> str | None:
     return f"{LABEL} за неделю: {closed_phrase(n, sg.get(f'{k}_wins') or 0)}, {pct1(sg[f'{k}_pct'])} к бюджету стратегии"
 
 
+def counts(n, wins, losses=None) -> str:
+    """«8 сделок: в плюс 8, в минус 0» (26.12 owner: «количество сделок… сколько в плюс, сколько в минус, сколько процентов»)"""
+    n, wins = int(n or 0), int(wins or 0)
+    losses = int(losses) if losses is not None else n - wins
+    return f"{n} {plural(n, 'сделка', 'сделки', 'сделок')}: в плюс {wins}, в минус {losses}"
+
+
 def day_line(sg: dict) -> str:
-    """«<b>CRYPTO NOVA AI Futures:</b> за сутки +0,4% · с понедельника +2,1%» (no trades → 0,0 %)"""
-    return f"<b>{LABEL}:</b> за сутки {pct1(sg.get('day_pct'))} · с понедельника {pct1(sg.get('week_pct'))}"
+    """26.12 (owner, 08:03: «надо количество сделок писать… детальнее… это наша самая сильная часть и визитная карточка»):
+    <b>CRYPTO NOVA AI Futures</b>
+    — за сутки: 8 сделок: в плюс 8, в минус 0 · +0,5%
+    — с понедельника: 48 сделок: в плюс 48, в минус 0 · +3,9% к бюджету стратегии
+    Older writers without day_wins: the day keeps only the % and the count."""
+    dn = int(sg.get("day_n") or 0)
+    if "day_wins" in sg:
+        d = f"{counts(dn, sg.get('day_wins'), sg.get('day_losses'))} · {pct1(sg.get('day_pct'))}" if dn else f"сделок не было · {pct1(sg.get('day_pct'))}"
+    else:
+        d = f"{dn} {plural(dn, 'сделка', 'сделки', 'сделок')} · {pct1(sg.get('day_pct'))}" if dn else f"сделок не было · {pct1(sg.get('day_pct'))}"
+    wn = int(sg.get("week_n") or 0)
+    w = (f"{counts(wn, sg.get('week_wins'), sg.get('week_losses'))} · {pct1(sg.get('week_pct'))}" if wn
+         else f"сделок не было · {pct1(sg.get('week_pct'))}")
+    return f"<b>{LABEL}</b>\n— за сутки: {d}\n— с понедельника: {w} к бюджету стратегии"

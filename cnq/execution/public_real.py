@@ -725,6 +725,12 @@ def public_view(doc: dict, base: dict | None, start: int = PUBLIC_START) -> dict
     curve_pct, curve_n, fcurve_n = [], [], []
     agg = dict.fromkeys(("start_usd", "equity_usd", "pnl_usd", "pnl_pct", "today_usd", "today_pct", "spot_pnl_usd", "fut_pnl_usd",
                          "fut_realized_usd"))
+    if base is None and num(doc.get("start_usd")) and num(doc.get("since")) and num(doc.get("pnl_usd")) is not None:
+        # 26.12 23:05 (owner: «в приложении нет доступа к данным… ничего не отображается»): a null public doc before 01.01 left the
+        # app on «загружается». Until the new count starts, the public doc counts in % from the account's own start (since/start_usd,
+        # result 0 there) — still notional, no real $; the 01.01 base replaces this the moment it is recorded.
+        base = {"t": int(doc["since"]), "eq": float(doc["start_usd"]), "res": 0.0, "fut": 0.0, "fut_realized": 0.0, "closed_n": 0,
+                "interim": True}
     pending = base is None
     if pending:
         notional_eq, bt = NOTIONAL, int(start)

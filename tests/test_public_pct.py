@@ -41,23 +41,23 @@ def _money_strings(*vals):
     return {f"{v:.2f}".rstrip("0").rstrip(".") for v in vals}
 
 
-def test_before_the_start_the_public_file_has_no_numbers():
+def test_before_the_start_the_public_file_counts_from_the_account_start_in_notional_1226():
+    # 26.12 (owner: the app showed nothing — a null public doc): before 01.01 the public doc counts in % from the account's own start
     t = S - 2 * H
     full = _full(t, 5549.27, -1186.5, -355.94, [[T0, 0.0], [t, -1186.5]], [[T0, 0.0], [t, -355.94]])
     st = {}
     assert PR.update_base(full, st, t, S) is None and "pub_base" not in st
     pub = PR.clean_public(PR.public_view(full, None, S))
-    assert pub["pending"] is True and pub["pending_ru"] == "Новый публичный отсчёт — с 1 января 2027" == pub["label_ru"]
-    for k in ("start_usd", "equity_usd", "pnl_usd", "pnl_pct", "today_usd", "today_pct", "spot_pnl_usd", "fut_pnl_usd", "fut_realized_usd"):
-        assert pub[k] is None, k
-    assert pub["pct"] == {"total": None, "spot": None, "futures": None, "today": None}
-    assert pub["curve"] == [] and pub["fut_curve"] == [] and pub["curve_pct"] == [] and pub["closed"] == [] and pub["actions"] == []
-    assert pub["since"] == S and pub["notional_base"] == 10000.0
-    # rows keep only their share: on the notional $10 000 (25 % of the account → $2 500), never the real $1 387
-    assert pub["spot"][0]["usd"] == 2500.0 and pub["usdt_usd"] == 7500.0
+    assert pub["pending"] is False and pub["since"] == T0 and pub["start_usd"] == 10000.0
+    assert pub["pct"]["total"] == round(-1186.5 / 10276.07 * 100, 2) and pub["equity_usd"] == round(10000 * (1 - 1186.5 / 10276.07), 2)
+    assert pub["curve_pct"] and pub["curve"]
     text = json.dumps(pub)
     for real in _money_strings(5549.27, 1387.32, 4161.95, 1186.5, 355.94, 10276.07, 80.4):
         assert real not in text, real
+    # no start in the doc at all → still pending, no numbers
+    bare = {**full, "start_usd": None}
+    pub2 = PR.clean_public(PR.public_view(bare, None, S))
+    assert pub2["pending"] is True and pub2["pct"]["total"] is None and pub2["equity_usd"] is None
 
 
 def test_the_base_is_recorded_once_and_the_result_is_percent_with_a_deposit_left_out():
@@ -159,7 +159,7 @@ def test_app_home_and_the_voice_report_speak_in_percent_only():
     for real in ("5\u00a0110", "5110", "890", "1\u00a0000"):
         assert real not in acct, real
     # before the start: no numbers, the pending line
-    pend = PR.public_view(full0, None, S)
+    pend = PR.public_view({**full0, "start_usd": None}, None, S)   # 26.12: no account start at all → still pending
     doc = app_home.run(sqlite3.connect(":memory:"), _app_dir({**pend, "asof": S - H}), now=S - H)
     assert doc["public_portfolio"] is None and doc["public_pending"]["label"] == "Новый публичный отсчёт — с 1 января 2027"
     assert "Новый публичный отсчёт" in doc["report"]["text"] and "доллар" not in doc["report"]["text"].split("Биткоин")[0]

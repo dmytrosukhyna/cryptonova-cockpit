@@ -635,10 +635,16 @@ class Channel:
                             "pnl": float(t.get("pnl_usd") or 0.0), "closed": t.get("closed")})
         return out
 
+    DAY_RESULT = False
+
     def day_result(self, x: dict) -> dict | None:
         """31.10 (owner: «в канал ушли страшные минуса по демо-столу — не соответствует действительности»): the day's result
         is the REAL CRYPTO NOVA AI account on OKX (public_real.json — the same numbers as the app's public card), never a demo desk.
         Futures and spot parts over the last 24 h come from the account's curves; nothing is estimated."""
+        # 27.12 21:42 (owner): «с 21.11 минус 13% писать не нужно… закрыто +0,1%, открытые −0,5%, всего −0,4% — так не надо»: the
+        # channel reports only CRYPTO NOVA AI Futures (closed trades as facts, open ones as «в работе N»); no account / day block
+        if not self.DAY_RESULT:
+            return None
         r = x.get("real") or {}
         if not r or r.get("stale") or r.get("equity_usd") is None:
             return None
@@ -1228,7 +1234,11 @@ class Channel:
         if not sg or sg.get("week_pct") is None or time.time() * 1000 - float(sg.get("asof") or 0) > 3 * 3600_000:
             return ""
         from . import futures_text as FT          # 25.12 21:47 (owner): the public name is «CRYPTO NOVA AI Futures»
-        return FT.day_line(sg)
+        n_open = len([f for f in ((x.get("real") or {}).get("futures") or []) if isinstance(f, dict)])
+        line = FT.day_line(sg)
+        if n_open:                                # 27.12 (owner): «3 в работе» — open trades by count only, their running result is not added
+            line += f"\n— в работе: {n_open} {FT.plural(n_open, 'сделка', 'сделки', 'сделок')}"
+        return line
 
     def weekly_post(self, now: dt.datetime) -> str | None:
         """25.12 (owner: «подведите итоги по воскресеньям»): Sunday evening — the week Monday–Sunday in % of the strategy's budget, its
@@ -1244,7 +1254,7 @@ class Channel:
         wl = FT.week_line(sg) or f"{FT.LABEL} за неделю: сделок не было, {FT.pct1(sg['week_pct'])} к бюджету стратегии"
         lines = [f"<b>Итоги недели (пн–вс) · {span}</b>", wl + "."]
         pc = r.get("pct") if isinstance(r.get("pct"), dict) else {}
-        if not r.get("pending") and pc.get("total") is not None and r.get("since"):
+        if self.DAY_RESULT and not r.get("pending") and pc.get("total") is not None and r.get("since"):   # 27.12: off (owner)
             lines.append(f"Публичный портфель CRYPTO NOVA AI с {kyiv_now(int(r['since'])):%d.%m.%Y}: <b>{self._p1(pc['total'])}</b>")
         lines.append("Результат — в процентах от бюджета стратегии, после комиссий. Прошлые результаты не гарантируют будущих, это не "
                      "инвестиционный совет.")

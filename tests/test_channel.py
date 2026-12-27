@@ -220,6 +220,7 @@ def test_send_photo_album_falls_back_to_one_picture():
 
 
 def test_closed_trade_gets_its_own_post_and_the_evening_lists_it():
+    from cnq.agents import channel as _C; _C.Channel.DAY_RESULT = True     # 27.12: the day block is off in the channel; the computation stays tested
     """04.11: the test sets the clock to 14:05 Kyiv; day_result() and the 24 h windows read the wall clock, so the clock is
     frozen at that moment for the test (it used to fail whenever the suite ran far from 14:05 Kyiv)."""
     real_time = channel.time.time
@@ -285,6 +286,7 @@ def _closed_trade_body():
 
 
 def test_evening_one_day_one_list_all_positions_and_sourced_news():
+    from cnq.agents import channel as _C; _C.Channel.DAY_RESULT = True     # 27.12: the day block is off in the channel; the computation stays tested
     """09.11 (owner): the evening post listed 2 trades while «Система» said 14 closed; «Фьючерсы: +$18» vs closed −$8.87; the open
     positions were cut with «…»; a headline must come from the news feed with its source. One source and one period (the Kyiv
     day) for every count; all trades named or «и ещё N сделок на …» that adds up; the futures line splits closed / open."""

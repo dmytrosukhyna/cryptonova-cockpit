@@ -202,6 +202,7 @@ def _chan(strategy, pending=True, pct=None, since=None):
 
 
 def test_the_strategy_line_and_the_sunday_week_post_say_percent_only_no_mechanics():
+    from cnq.agents import channel as _C; _C.Channel.DAY_RESULT = False
     import time as _t
     from cnq.agents import channel as C
     now_ms = int(_t.time() * 1000)
@@ -214,7 +215,7 @@ def test_the_strategy_line_and_the_sunday_week_post_say_percent_only_no_mechanic
     assert "Итоги недели (пн–вс)" in wk and "CRYPTO NOVA AI Futures за неделю: закрыта 31 сделка — в плюс 30 из 31, +4,2% к бюджету стратегии." in wk
     assert "Публичный портфель" not in wk and "$" not in wk and ch.lint(wk, {}) == []    # pending until 01.01: no portfolio line
     _c, ch2 = _chan(sg, pending=False, pct={"total": 1.84}, since=S)
-    assert f"Публичный портфель CRYPTO NOVA AI с 01.01.2027: <b>+1,8%</b>" in ch2.weekly_post(sun)
+    assert "Публичный портфель" not in ch2.weekly_post(sun)          # 27.12 (owner): the channel shows only CRYPTO NOVA AI Futures
     _c, ch3 = _chan({**sg, "asof": now_ms - 5 * H})
     assert ch3.strategy_line(ch3.ctx()) == "" and ch3.weekly_post(sun) is not None    # an old line is never printed as today's
     # the pre-publish check blocks the mechanics words

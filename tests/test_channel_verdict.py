@@ -38,7 +38,7 @@ def test_verdict_variety_and_lint():
     from cnq.agents import channel as C
     mv = C.market_view_facts(_web())
     v1 = C.mv_verdict(mv, [])
-    assert "слабо к снижению" in v1 and "64% случаев (73 из 114)" in v1 and "$58.9k" in v1 and "на сутки" not in v1
+    assert "слабо к снижению" in v1 and "случаев" not in v1 and "$58.9k" in v1 and "на сутки" not in v1
     v2 = C.mv_verdict(mv, [v1])
     assert not C.near_dup(v1, v2)
     v3 = C.mv_verdict(mv, [v1, v2])
@@ -70,7 +70,7 @@ def test_evening_template_uses_the_analyst():
     mv = C.market_view_facts(ch.out)
     f = {"date": "2 декабря", "prices": {}, "market_view": mv, "recent_verdicts": [], "events": []}
     t = ch.template("evening", f)
-    assert "сбывались в 64%" in C.verdict_of(t) and "вдогонку" not in t
+    assert "картина на ближайшие дни" in C.verdict_of(t).lower().lower() and "%" not in C.verdict_of(t).split("уровни")[0] and "вдогонку" not in t
 
 
 def test_honest_channel_0912_forecasts_only_with_measured_hit_rates():
@@ -86,10 +86,11 @@ def test_honest_channel_0912_forecasts_only_with_measured_hit_rates():
             "<b>Вывод CRYPTO NOVA AI</b>\nСклон: на сутки к росту, на три дня вниз.")
     h = ch.honest(post, "morning")
     v = C.verdict_of(h)
-    assert "на сутки" not in v and "сбывались в 64% случаев (73 из 114)" in v
-    assert "— Коридор на сутки: $46 067–$48 343 (держится в ~60% случаев)" in h and h.index("Коридор") < h.index("Вывод")
+    assert "на сутки" not in v and "картина на ближайшие дни" in v.lower() and "случаев" not in v
+    assert "— Ориентир на сутки: $46 067–$48 343" in h and "случаев" not in h and h.index("Ориентир") < h.index("Вывод")
     assert ch.honest(h, "morning") == h                                                 # idempotent
     assert not any("прогноз направления" in p for p in ch.lint(h, {}))
     assert any("прогноз направления на сутки" in p for p in ch.lint("<b>Аналитика</b>\nНа сутки биткоин скорее вырастет.", {}))
     n = ch.honest("<b>Новость</b>\n\nЧто-то случилось.\n\nИсточник: <a href=\"https://x\">X</a>", "news1")
-    assert "угадывает направление в 48% случаев (3322 проверок)" in n and n.index("угадывает") < n.index("Источник")
+    assert "не торговый сигнал" in n and "%" not in n and n.index("не торговый") < n.index("Источник")
+    assert any("без вероятностей" in p for p in ch.lint("<b>Новость</b>\nОценка угадывает в 48% случаев.", {}))

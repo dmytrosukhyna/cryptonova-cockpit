@@ -185,15 +185,14 @@ def hit_rates(out: str) -> dict:
 
 
 def corridor_line(out: str) -> str | None:
-    """«— Коридор на сутки: $46 067–$48 343 (держится в ~60% случаев)» from web/outlook.json; the share is the measured one"""
+    """«— Ориентир на сутки: $46 067–$48 343» from web/outlook.json (27.12: no hit share in the channel)"""
     o = (_load(out, "outlook.json") or {}).get("horizons") or {}
     rg = (o.get("day") or {}).get("range") or {}
     if not rg.get("lo") or not rg.get("hi"):
         return None
-    b = hit_rates(out).get("band")
-    held = f"держится в ~{b['pct']}% случаев" if b else "доля попаданий ещё считается"
+    # 27.12 (owner): no hit rates / probabilities in the channel — «ставить себя в неловкое положение»; the corridor is a guide
     f = lambda x: f"${float(x):,.0f}".replace(",", " ")  # noqa: E731
-    return f"— Коридор на сутки: {f(rg['lo'])}–{f(rg['hi'])} ({held})"
+    return f"— Ориентир на сутки: {f(rg['lo'])}–{f(rg['hi'])}"
 
 
 def _event_ru(e) -> str:
@@ -225,8 +224,7 @@ def mv_verdict(mv: dict, recent: list | None = None) -> str:
     lv = ", ".join(mv.get("levels") or [])
     ev = ", ".join(mv.get("events") or [])
     h72 = (mv.get("hits") or {}).get("72h")
-    lean = (f"на три дня аналитик склоняется: {mv['lean_72h']} — такие оценки сбывались в {h72['pct']}% случаев ({h72['hits']} из {h72['n']})"
-            if h72 and mv.get("lean_72h") else "")
+    lean = (f"картина на ближайшие дни: {mv['lean_72h']}" if mv.get("lean_72h") else "")   # 27.12 (owner): no hit-rate figures
     pc = " ".join(x for x in (mv.get("pro"), mv.get("against")) if x)
     cap = lambda x: x[:1].upper() + x[1:] if x else x  # noqa: E731
     variants = [
@@ -956,7 +954,7 @@ class Channel:
         if mv and slot in ("morning", "evening"):
             v = mv_verdict(mv, self.recent_verdicts() if hasattr(self, "recent_verdicts") else [])
             text = re.sub(r"(<b>Вывод CRYPTO NOVA AI:?</b>:?\s*\n?)(.*?)(?=\n\n|$)", lambda m: m.group(1) + v, text, count=1, flags=re.S)
-        if slot in ("morning", "evening") and "Коридор на сутки" not in text:
+        if slot in ("morning", "evening") and "Ориентир на сутки" not in text and "Коридор на сутки" not in text:
             cl = corridor_line(self.out)
             if cl:
                 for mark in ("<b>Уровни на день", "<b>Что дальше"):
@@ -966,13 +964,11 @@ class Channel:
                         j = len(text) if j < 0 else j
                         text = text[:j] + "\n" + cl + text[j:]
                         break
-        if slot.startswith("news") and "оценка влияния новостей" not in text:
-            h = hit_rates(self.out).get("news")
-            if h:
-                note = (f"Наша оценка влияния новостей на цену угадывает направление в {h['pct']}% случаев ({h['n']} проверок) — "
-                        "это информация, не прогноз.")
-                k = text.find("\n\nИсточник: <a")
-                text = (text[:k] + "\n\n" + note + text[k:]) if k >= 0 else (text + "\n\n" + note)
+        if slot.startswith("news") and "не торговый сигнал" not in text:
+            # 27.12 (owner): «пишем конкретно, такая-то новость может повлиять так-то — без вероятностей»
+            note = "Это разбор возможного влияния новости, а не торговый сигнал."
+            k = text.find("\n\nИсточник: <a")
+            text = (text[:k] + "\n\n" + note + text[k:]) if k >= 0 else (text + "\n\n" + note)
         return text
 
     def lint(self, out: str, facts: dict) -> list[str]:
@@ -984,6 +980,8 @@ class Channel:
         mech = MECH_WORDS.findall(re.sub(r"<[^>]+>", "", out or ""))
         if mech:
             probs.append("механика стратегии в посте не нужна (" + ", ".join(sorted({m.lower() for m in mech})) + ") — только «стратегия CRYPTO NOVA AI» и её результат в %")
+        if re.search(r"(сбыва|угадыва)\w*|\d+\s?%\s*случаев|вероятност\w*\s*\d+\s?%|доля попаданий", re.sub(r"<[^>]+>", "", out or ""), re.I):
+            probs.append("без вероятностей и долей попаданий (27.12, владелец): пиши, как новость может повлиять, — без процентов угадывания")
         if re.search(r"шапка|заголовок:", out, re.I):
             probs.append("в тексте служебное слово «шапка/заголовок»")
         bad = [ln for ln in out.splitlines() if latin_heavy(ln)]

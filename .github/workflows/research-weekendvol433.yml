@@ -1,0 +1,34 @@
+name: research-weekendvol433
+# 27.12 (deep run, backlog 433): does BTC weekend realized vol predict Monday vol beyond HAR (rolling fit-6m / test-3m, QLIKE)?
+# scripts/research/weekendvol433.py — public data.binance.vision files only, no keys, no trading. Manual only.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: weekendvol433, cancel-in-progress: false }
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/cache@v4
+        with:
+          path: /tmp/wv433cache
+          key: wv433-${{ github.run_id }}
+          restore-keys: |
+            wv433-
+            fr429-
+            bearr408-
+            crowdunl-
+            fflip-
+            mvhist-
+      - name: Study
+        run: python scripts/research/weekendvol433.py docs/research/weekendvol433_2026-12-27.md docs/research/weekendvol433_2026-12-27.json
+      - name: Commit
+        run: |
+          git config user.name "cnq-bot"; git config user.email "cnq-bot@users.noreply.github.com"
+          git add docs/research/weekendvol433_2026-12-27.md docs/research/weekendvol433_2026-12-27.json && git commit -q -m "research: weekend vol → Monday weekendvol433 study [skip ci]" || exit 0
+          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep $((i*7)); done

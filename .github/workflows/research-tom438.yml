@@ -1,0 +1,36 @@
+name: research-tom438
+# 28.12 (researcher deep run, backlog 438): turn-of-month window in BTC/ETH — honest 2-year test, walk-forward 6m/3m.
+# scripts/research/tom438.py — public data.binance.vision files only, no keys, no trading. Manual only.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: tom438, cancel-in-progress: false }
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/cache@v4
+        with:
+          path: /tmp/tom438cache
+          key: tom438-${{ github.run_id }}
+          restore-keys: |
+            tom438-
+            fb437-
+            cmp434-
+            fr429-
+            bearr408-
+            crowdunl-
+            fflip-
+            mvhist-
+      - name: Study
+        run: python scripts/research/tom438.py docs/research/tom438_2026-12-28.md docs/research/tom438_2026-12-28.json
+      - name: Commit
+        run: |
+          git config user.name "cnq-bot"; git config user.email "cnq-bot@users.noreply.github.com"
+          git add docs/research/tom438_2026-12-28.md docs/research/tom438_2026-12-28.json && git commit -q -m "research: tom438 study [skip ci]" || exit 0
+          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep $((i*7)); done

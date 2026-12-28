@@ -1,4 +1,4 @@
-"""«Направление рынка» daily study 28.12.2026 (backlog 438) — a down day on which the crowd of accounts turns MORE long ("buying
+"""«Направление рынка» daily study 28.12.2026 (backlog 443) — a down day on which the crowd of accounts turns MORE long ("buying
 the dip"): does the drop continue (late longs are fuel for the next leg down) or is it bought back?
 
 Question (the analyst's own case, 28.12 07:30 UTC): BTC slid 49.4k → 48.2k over the night (−2.1 % in 4 h at 03:00 UTC, low 48 089),
@@ -23,7 +23,7 @@ RULES — fixed in this file BEFORE the first run (28.12.2026 07:50 UTC), no tun
             CATCH with day-mean funding > 0 (the closest copy of today); CATCH with OI not falling (oi(d) ≥ oi(d−1)).
 
 Public files only, no keys, no trading. A pass goes to the DEMO desk only.
-usage: python scripts/research/dip_crowd438.py docs/research/dip_crowd438_2026-12-28.md docs/research/dip_crowd438_2026-12-28.json
+usage: python scripts/research/dip_crowd443.py docs/research/dip_crowd443_2026-12-28.md docs/research/dip_crowd443_2026-12-28.json
 """
 import json, os, sys
 from datetime import date, datetime, timezone
@@ -128,7 +128,7 @@ def main(md, js):
     json.dump(out, open(js, "w"), ensure_ascii=False, indent=1)
     b0 = R["BTC"]["base"]
     L = [f"# Пролив, на котором толпа докупает: продолжение вниз или выкуп? ({out['generated'][:16]} UTC)", "",
-         "Скрипт `scripts/research/dip_crowd438.py`, правила записаны в нём до прогона (28.12 07:50 UTC). Данные: data.binance.vision, "
+         "Скрипт `scripts/research/dip_crowd443.py`, правила записаны в нём до прогона (28.12 07:50 UTC). Данные: data.binance.vision, "
          f"дневные BTCUSDT/ETHUSDT, события {E0}..{M.END}. Событие: день ≤ −2 %. Разделение: L/S счетов за день вырос "
          "(CATCH — толпа докупает) / не вырос (FLUSH). Пауза 3 дня; ШОРТ от закрытия дня на 24 / 72 ч, издержки 0.10 %, "
          "4 двусторонние проверки (поправка ×4), n ≥ 30, знак в обеих половинах (до / после 01.12.2025) и на ETH.", "",

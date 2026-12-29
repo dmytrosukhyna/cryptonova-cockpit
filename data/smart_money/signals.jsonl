@@ -105,3 +105,4 @@
 {"day":"2026-12-28","t":1798447783228,"key":"hl:UBTC","src":"hl","chain":"hl","address":null,"symbol":"UBTC","n":2,"wallets":["0xfe7c…b7ae","0xecb6…2b00"],"price":48157.0,"liq":null,"fdv":null,"flags":0}
 {"day":"2026-12-29","t":1798560598307,"key":"hl:KNTQ","src":"hl","chain":"hl","address":null,"symbol":"KNTQ","n":2,"wallets":["0xfc66…ca06","0xe867…c78e"],"price":0.17934,"liq":null,"fdv":null,"flags":0}
 {"day":"2026-12-29","t":1798565061236,"key":"hl:UBTC","src":"hl","chain":"hl","address":null,"symbol":"UBTC","n":2,"wallets":["0xfe7c…b7ae","0xecb6…2b00"],"price":48243.0,"liq":null,"fdv":null,"flags":0}
+{"day":"2026-12-29","t":1798573309418,"key":"hl:UZEC","src":"hl","chain":"hl","address":null,"symbol":"UZEC","n":2,"wallets":["0xfe7c…b7ae","0xecb6…2b00"],"price":844.16,"liq":null,"fdv":null,"flags":0}

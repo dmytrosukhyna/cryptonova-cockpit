@@ -1567,3 +1567,7 @@
 {"id": "hl20261228_0x728aad54", "verdict": "не прошла"}
 {"id": "hl20261228_0xa522301c", "verdict": "не прошла"}
 {"id": "hl20261228_0xfaa779cc", "verdict": "не прошла"}
+{"id": "hl20261228_0x05b5a0ae", "verdict": "дубль", "dup_of": "hl20261221_0x05b5a0ae"}
+{"id": "hl20261228_0x5eba2457", "verdict": "дубль", "dup_of": "hl20261214_0x5eba2457"}
+{"id": "hl20261228_0xc6758a77", "verdict": "дубль", "dup_of": "hl20261214_0xc6758a77"}
+{"id": "hl20261228_0xdf86c7c9", "verdict": "дубль", "dup_of": "hl20261207_0xdf86c7c9"}

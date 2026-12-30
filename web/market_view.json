@@ -1,68 +1,68 @@
 {
- "asof": 1798659064331,
- "updated": "2026-12-30T19:35Z",
+ "asof": 1798673356428,
+ "updated": "2026-12-30T23:38Z",
  "horizon": "24h / 72h",
- "summary_ru": "2026-12-30T19:35Z BTC ~$48.31k (свечи, возраст ~3 мин): протокол ФРС вышел «ястребиным» — почти все участники считают дальнейшие повышения ставки уместными. За 4 ч BTC −1.6 %, выбило лонгов на $0.9 млн, OI −1.7 %, минимум 48 168 — но 48 000 держит, а в стакане под ценой появились покупатели. Сутки — нейтрально 50, 3 дня — шорт 52.",
+ "summary_ru": "2026-12-30T23:38Z BTC ~$49.78k (свечи, возраст ~10 мин): поздний вынос шортов — за 2 часа 48 260 → 50 000 (+3.6 %), выбило шортов на $1.4 млн, OI почти не вырос. 50 000 пока не взят: над ценой стена продаж, премия Coinbase минусовая. Сутки — лонг 51, 3 дня — нейтрально 50 (было шорт 52).",
  "assets": [
   {
    "asset": "BTC",
-   "price": 48305.4,
-   "direction": "нейтрально",
-   "direction_72h": "шорт",
-   "confidence": 50,
-   "confidence_72h": 52,
+   "price": 49779.9,
+   "direction": "лонг",
+   "direction_72h": "нейтрально",
+   "confidence": 51,
+   "confidence_72h": 50,
    "horizon": "24h",
-   "text_ru": "2026-12-30T19:35Z BTC ~$48.31k (свечи, возраст ~3 мин): протокол ФРС вышел «ястребиным» — почти все участники считают дальнейшие повышения ставки уместными. За 4 ч BTC −1.6 %, выбило лонгов на $0.9 млн, OI −1.7 %, минимум 48 168 — но 48 000 держит, а в стакане под ценой появились покупатели. Сутки — нейтрально 50, 3 дня — шорт 52.",
+   "text_ru": "2026-12-30T23:38Z BTC ~$49.78k (свечи, возраст ~10 мин): поздний вынос шортов — за 2 часа 48 260 → 50 000 (+3.6 %), выбило шортов на $1.4 млн, OI почти не вырос. 50 000 пока не взят: над ценой стена продаж, премия Coinbase минусовая. Сутки — лонг 51, 3 дня — нейтрально 50 (было шорт 52).",
    "features": {
-    "funding_btc_okx": 3.2025575407e-05,
+    "funding_btc_okx": 4.00000588546e-05,
     "funding_btc_okx_7d": 2.9682524982180952e-05,
-    "oi_btc_chg24_pct": -2.34,
-    "oi_btc_chg4_pct": -1.72,
-    "taker_buy_share_4h_btc": 0.4708,
-    "put_call_oi_deribit": 0.794,
-    "put_call_vol24_deribit": 0.922,
-    "ls_ratio_btc": 1.89,
-    "book_imb_1pct_btc": 0.1074,
-    "book_imb_2pct_btc": 0.2439,
-    "dvol_btc": 60.55,
+    "oi_btc_chg24_pct": -2.15,
+    "oi_btc_chg4_pct": -0.11,
+    "taker_buy_share_4h_btc": 0.5402,
+    "put_call_oi_deribit": 0.796,
+    "put_call_vol24_deribit": 0.878,
+    "ls_ratio_btc": 1.83,
+    "book_imb_1pct_btc": -0.2633,
+    "book_imb_2pct_btc": -0.4049,
+    "dvol_btc": 60.43,
     "fng": 10,
-    "btc_dom": 54.21,
-    "skew_10pct_deribit": 12.02,
-    "liq_4h_long_usd": 904464,
-    "liq_4h_short_usd": 17038,
-    "breadth_up24": "68/131",
+    "btc_dom": 54.68,
+    "skew_10pct_deribit": 7.28,
+    "liq_4h_long_usd": 104132,
+    "liq_4h_short_usd": 1387727,
+    "breadth_up24": "16/18",
     "sma50": 54051,
     "sma200": 68151
    }
   }
  ],
  "features": {
-  "funding_btc_okx": 3.2025575407e-05,
+  "funding_btc_okx": 4.00000588546e-05,
   "funding_btc_okx_7d": 2.9682524982180952e-05,
-  "oi_btc_chg24_pct": -2.34,
-  "oi_btc_chg4_pct": -1.72,
-  "taker_buy_share_4h_btc": 0.4708,
-  "put_call_oi_deribit": 0.794,
-  "put_call_vol24_deribit": 0.922,
-  "ls_ratio_btc": 1.89,
-  "book_imb_1pct_btc": 0.1074,
-  "book_imb_2pct_btc": 0.2439,
-  "dvol_btc": 60.55,
+  "oi_btc_chg24_pct": -2.15,
+  "oi_btc_chg4_pct": -0.11,
+  "taker_buy_share_4h_btc": 0.5402,
+  "put_call_oi_deribit": 0.796,
+  "put_call_vol24_deribit": 0.878,
+  "ls_ratio_btc": 1.83,
+  "book_imb_1pct_btc": -0.2633,
+  "book_imb_2pct_btc": -0.4049,
+  "dvol_btc": 60.43,
   "fng": 10,
-  "btc_dom": 54.21,
-  "skew_10pct_deribit": 12.02,
-  "liq_4h_long_usd": 904464,
-  "liq_4h_short_usd": 17038,
-  "breadth_up24": "68/131",
+  "btc_dom": 54.68,
+  "skew_10pct_deribit": 7.28,
+  "liq_4h_long_usd": 104132,
+  "liq_4h_short_usd": 1387727,
+  "breadth_up24": "16/18",
   "sma50": 54051,
   "sma200": 68151
  },
  "score": {
   "resolved_24h": 166,
   "hits_24h": 79,
-  "resolved_72h": 162,
-  "hits_72h": 95,
-  "note_ru": "На сутки: 79 из 166 верно (48%), 73 направленных — в среднем +1.19% по направлению. На 3 дня: 95 из 162 (59%), 87 направленных — +2.53%."
+  "resolved_72h": 163,
+  "hits_72h": 96,
+  "note_ru": "На сутки: 79 из 166 верно (48%), 73 направленных — в среднем +1.19% по направлению. На 3 дня: 96 из 163 (59%), 87 направленных — +2.53%."
  },
  "disclaimer_ru": "Оценка вероятности, не торговый сигнал. Направление на 1–3 дня на истории угадывается немногим лучше монетки.",
  "history_check": {
@@ -73,43 +73,47 @@
  },
  "news": [
   {
+   "t": "Bitcoin рывком к $50 000 в поздней сессии 30.12",
+   "u": "https://bitcoinmagazine.com/markets/bitcoin-price-roars-toward-50000"
+  },
+  {
+   "t": "BTC $49 946 в поздней сессии 30.12 (TokenPost)",
+   "u": "https://www.tokenpost.com/news/investing/84380"
+  },
+  {
+   "t": "S&P 500 −0.84 % до 7 331 — третья сессия подряд вниз",
+   "u": "https://ceoeconomy.com/article/nyse-market-close-2026-12-30"
+  },
+  {
+   "t": "Акции США снижаются третий день в последние дни 2026 (AP/ADN)",
+   "u": "https://www.adn.com/nation-world/2026/12/30/stocks-slide-for-third-straight-day-as-wall-street-rounds-out-final-days-of-trading-in-2026/"
+  },
+  {
    "t": "Протокол ФРС: почти все участники видят уместными дальнейшие повышения",
    "u": "https://investinglive.com/central-banks/fed-minutes-almost-all-participants-see-further-rate-hikes-as-appropriate/"
-  },
-  {
-   "t": "Coinbase: хак на $87.5 млн из-за бага депозитов Solana",
-   "u": "https://www.coindesk.com/business/2026/12/30/coinbase-says-solana-deposit-bug-behind-usd87-5-million-hack-of-corporate-funds"
-  },
-  {
-   "t": "21Shares закрывает ETF на DOGE, ETH и SOL",
-   "u": "https://decrypt.co/385812/21shares-closing-dogecoin-ethereum-solana-etfs"
-  },
-  {
-   "t": "Нью-Йорк привёл правила стейблкоинов к GENIUS Act",
-   "u": "https://www.theblock.co/news/regulation/2026-12-30-new-york-regulator-aligns-stablecoin-rules-with-genius-act-ahead-of-january-rollout-458052"
   }
  ],
  "events_48h": [
   {
    "t": "2026-12-31",
-   "ru": "00:00 UTC дневное закрытие (ETH: держит ли 1 541.5); последний торговый день года в США"
+   "ru": "00:00 UTC (02:00 Киев) — закрытие 4ч и дневки: удержит ли BTC 49 300 / 50 000; ETH — 1 541.5. Последний торговый день года в США, тонкая ликвидность"
   },
   {
    "t": "2027-01-01",
-   "ru": "Рынки США закрыты, тонкая ликвидность"
+   "ru": "00:00 UTC закрытие дневки, месяца и года; рынки США закрыты"
   }
  ],
  "levels": {
   "support": [
-   48168,
-   48000,
-   47650,
-   46850
+   49300,
+   49000,
+   48770,
+   48000
   ],
   "resistance": [
-   48860,
-   49235,
-   49300
+   50000,
+   50300,
+   50440
   ]
  },
  "history_check_post_flush": {
@@ -124,11 +128,11 @@
   "passed": 0,
   "note_ru": "Пробой последнего понижающегося максимума после просадки −15% за неделю на истории 2 лет роста не обещал: 11 случаев, за 72 ч −1.3%, в 64% — ложный пробой за сутки; ETH (38 случаев) −1.4%."
  },
- "crowd_ru": "Толпа BTC: 66% счетов в лонге (+0.1 п.п. за сутки), крупные — 66% позиций в лонге; 26-й процентиль за 30 дней. Информация, не сигнал.",
+ "crowd_ru": "Толпа BTC: 63% счетов в лонге (-4.1 п.п. за сутки), крупные — 66% позиций в лонге; 16-й процентиль за 30 дней; расхождение: толпа сокращает лонги, крупные набирают. Информация, не сигнал.",
  "triggers": {
-  "long_strong": 49300,
-  "short_mid": 47650,
-  "short_back": 48000
+  "neutral_back": 49000,
+  "short_back": 48000,
+  "long_daily": 50300
  },
  "history_check_capit_rebound": {
   "date": "2026-12-07",

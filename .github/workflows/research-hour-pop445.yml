@@ -1,0 +1,34 @@
+name: research-hour-pop445
+# 30.12 (market-view daily study, backlog 445): a one-hour pop ≥ 2.5σ in a falling market — follow or fade 24/72 h?
+# scripts/research/hour_pop445.py — public data.binance.vision files only, no keys, no trading. Manual only.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: hour_pop445, cancel-in-progress: false }
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/cache@v4
+        with:
+          path: /tmp/hpop445cache
+          key: hpop445-${{ github.run_id }}
+          restore-keys: |
+            hpop445-
+            fr429-
+            bearr408-
+            crowdunl-
+            fflip-
+            mvhist-
+      - name: Study
+        run: python scripts/research/hour_pop445.py docs/research/hour_pop445_2026-12-30.md docs/research/hour_pop445_2026-12-30.json
+      - name: Commit
+        run: |
+          git config user.name "cnq-bot"; git config user.email "cnq-bot@users.noreply.github.com"
+          git add docs/research/hour_pop445_2026-12-30.md docs/research/hour_pop445_2026-12-30.json && git commit -q -m "market-view: hour-pop445 study [skip ci]" || exit 0
+          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep $((i*7)); done

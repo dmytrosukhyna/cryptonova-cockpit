@@ -26,7 +26,7 @@ jobs:
             fflip-
             mvhist-
       - name: Study
-        run: python scripts/research/hour_pop445.py docs/research/hour_pop445_2026-12-30.md docs/research/hour_pop445_2026-12-30.json
+        run: pip install -q numpy && python scripts/research/hour_pop445.py docs/research/hour_pop445_2026-12-30.md docs/research/hour_pop445_2026-12-30.json
       - name: Commit
         run: |
           git config user.name "cnq-bot"; git config user.email "cnq-bot@users.noreply.github.com"

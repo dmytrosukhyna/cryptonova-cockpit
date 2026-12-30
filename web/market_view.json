@@ -1,68 +1,68 @@
 {
- "asof": 1798644762749,
- "updated": "2026-12-30T15:32Z",
+ "asof": 1798659064331,
+ "updated": "2026-12-30T19:35Z",
  "horizon": "24h / 72h",
- "summary_ru": "2026-12-30T15:32Z BTC ~$49.10k (свечи, возраст ~25 мин; OKX 15:27 — 48 945): на открытии США сходил к 49 235 — максимум суток, но 49 300 не взял и откатил. Стена продаж в стакане ушла, покупки по рынку 52 %, вынесли шортов — но OI падает, рост на закрытии шортов. В 21:00 Киев протокол ФРС при 10-летних ~5 %. Сутки — нейтрально 50, 3 дня — шорт 51.",
+ "summary_ru": "2026-12-30T19:35Z BTC ~$48.31k (свечи, возраст ~3 мин): протокол ФРС вышел «ястребиным» — почти все участники считают дальнейшие повышения ставки уместными. За 4 ч BTC −1.6 %, выбило лонгов на $0.9 млн, OI −1.7 %, минимум 48 168 — но 48 000 держит, а в стакане под ценой появились покупатели. Сутки — нейтрально 50, 3 дня — шорт 52.",
  "assets": [
   {
    "asset": "BTC",
-   "price": 49102.4,
+   "price": 48305.4,
    "direction": "нейтрально",
    "direction_72h": "шорт",
    "confidence": 50,
-   "confidence_72h": 51,
+   "confidence_72h": 52,
    "horizon": "24h",
-   "text_ru": "2026-12-30T15:32Z BTC ~$49.10k (свечи, возраст ~25 мин; OKX 15:27 — 48 945): на открытии США сходил к 49 235 — максимум суток, но 49 300 не взял и откатил. Стена продаж в стакане ушла, покупки по рынку 52 %, вынесли шортов — но OI падает, рост на закрытии шортов. В 21:00 Киев протокол ФРС при 10-летних ~5 %. Сутки — нейтрально 50, 3 дня — шорт 51.",
+   "text_ru": "2026-12-30T19:35Z BTC ~$48.31k (свечи, возраст ~3 мин): протокол ФРС вышел «ястребиным» — почти все участники считают дальнейшие повышения ставки уместными. За 4 ч BTC −1.6 %, выбило лонгов на $0.9 млн, OI −1.7 %, минимум 48 168 — но 48 000 держит, а в стакане под ценой появились покупатели. Сутки — нейтрально 50, 3 дня — шорт 52.",
    "features": {
-    "funding_btc_okx": 4.72189627375e-05,
-    "funding_btc_okx_7d": 3.258149283120953e-05,
-    "oi_btc_chg24_pct": -1.28,
-    "oi_btc_chg4_pct": -0.36,
-    "taker_buy_share_4h_btc": 0.5184,
+    "funding_btc_okx": 3.2025575407e-05,
+    "funding_btc_okx_7d": 2.9682524982180952e-05,
+    "oi_btc_chg24_pct": -2.34,
+    "oi_btc_chg4_pct": -1.72,
+    "taker_buy_share_4h_btc": 0.4708,
     "put_call_oi_deribit": 0.794,
-    "put_call_vol24_deribit": 0.917,
-    "ls_ratio_btc": 1.87,
-    "book_imb_1pct_btc": -0.0057,
-    "book_imb_2pct_btc": -0.0267,
-    "dvol_btc": 59.0,
+    "put_call_vol24_deribit": 0.922,
+    "ls_ratio_btc": 1.89,
+    "book_imb_1pct_btc": 0.1074,
+    "book_imb_2pct_btc": 0.2439,
+    "dvol_btc": 60.55,
     "fng": 10,
-    "btc_dom": 54.38,
-    "skew_10pct_deribit": 8.79,
-    "liq_4h_long_usd": 171637,
-    "liq_4h_short_usd": 469283,
-    "breadth_up24": "99/150",
+    "btc_dom": 54.21,
+    "skew_10pct_deribit": 12.02,
+    "liq_4h_long_usd": 904464,
+    "liq_4h_short_usd": 17038,
+    "breadth_up24": "68/131",
     "sma50": 54051,
     "sma200": 68151
    }
   }
  ],
  "features": {
-  "funding_btc_okx": 4.72189627375e-05,
-  "funding_btc_okx_7d": 3.258149283120953e-05,
-  "oi_btc_chg24_pct": -1.28,
-  "oi_btc_chg4_pct": -0.36,
-  "taker_buy_share_4h_btc": 0.5184,
+  "funding_btc_okx": 3.2025575407e-05,
+  "funding_btc_okx_7d": 2.9682524982180952e-05,
+  "oi_btc_chg24_pct": -2.34,
+  "oi_btc_chg4_pct": -1.72,
+  "taker_buy_share_4h_btc": 0.4708,
   "put_call_oi_deribit": 0.794,
-  "put_call_vol24_deribit": 0.917,
-  "ls_ratio_btc": 1.87,
-  "book_imb_1pct_btc": -0.0057,
-  "book_imb_2pct_btc": -0.0267,
-  "dvol_btc": 59.0,
+  "put_call_vol24_deribit": 0.922,
+  "ls_ratio_btc": 1.89,
+  "book_imb_1pct_btc": 0.1074,
+  "book_imb_2pct_btc": 0.2439,
+  "dvol_btc": 60.55,
   "fng": 10,
-  "btc_dom": 54.38,
-  "skew_10pct_deribit": 8.79,
-  "liq_4h_long_usd": 171637,
-  "liq_4h_short_usd": 469283,
-  "breadth_up24": "99/150",
+  "btc_dom": 54.21,
+  "skew_10pct_deribit": 12.02,
+  "liq_4h_long_usd": 904464,
+  "liq_4h_short_usd": 17038,
+  "breadth_up24": "68/131",
   "sma50": 54051,
   "sma200": 68151
  },
  "score": {
   "resolved_24h": 166,
   "hits_24h": 79,
-  "resolved_72h": 161,
+  "resolved_72h": 162,
   "hits_72h": 95,
-  "note_ru": "На сутки: 79 из 166 верно (48%), 73 направленных — в среднем +1.19% по направлению. На 3 дня: 95 из 161 (59%), 87 направленных — +2.53%."
+  "note_ru": "На сутки: 79 из 166 верно (48%), 73 направленных — в среднем +1.19% по направлению. На 3 дня: 95 из 162 (59%), 87 направленных — +2.53%."
  },
  "disclaimer_ru": "Оценка вероятности, не торговый сигнал. Направление на 1–3 дня на истории угадывается немногим лучше монетки.",
  "history_check": {
@@ -73,47 +73,43 @@
  },
  "news": [
   {
-   "t": "Bitcoin и протокол ФРС 30.12: 10-летние 5.07 %",
-   "u": "https://en.spaziocrypto.com/bitcoin/bitcoin-fed-minutes-december-30-treasury-507/"
+   "t": "Протокол ФРС: почти все участники видят уместными дальнейшие повышения",
+   "u": "https://investinglive.com/central-banks/fed-minutes-almost-all-participants-see-further-rate-hikes-as-appropriate/"
   },
   {
-   "t": "Путь BTC выше $50K лежит через протокол ФРС",
-   "u": "https://cryptodaily.co.uk/2026/12/bitcoins-path-back-above-50k-runs-through-the-fed-minutes-on-dec-30"
+   "t": "Coinbase: хак на $87.5 млн из-за бага депозитов Solana",
+   "u": "https://www.coindesk.com/business/2026/12/30/coinbase-says-solana-deposit-bug-behind-usd87-5-million-hack-of-corporate-funds"
   },
   {
-   "t": "S&P 500 −0.34 %, 10-летние 5.06 % перед протоколом ФРС",
-   "u": "https://whyitmoved.substack.com/p/s-and-p-500-slips-034-as-10-year"
+   "t": "21Shares закрывает ETF на DOGE, ETH и SOL",
+   "u": "https://decrypt.co/385812/21shares-closing-dogecoin-ethereum-solana-etfs"
   },
   {
-   "t": "BTC близок к худшему кварталу с 2022",
-   "u": "https://news.bloomberglaw.com/crypto/bitcoin-nears-its-worst-quarter-since-2022-crypto-collapse"
+   "t": "Нью-Йорк привёл правила стейблкоинов к GENIUS Act",
+   "u": "https://www.theblock.co/news/regulation/2026-12-30-new-york-regulator-aligns-stablecoin-rules-with-genius-act-ahead-of-january-rollout-458052"
   }
  ],
  "events_48h": [
   {
-   "t": "2026-12-30",
-   "ru": "Протокол ФРС — 19:00 UTC (21:00 Киев), тонкая ликвидность конца года"
-  },
-  {
    "t": "2026-12-31",
-   "ru": "Последний торговый день года в США"
+   "ru": "00:00 UTC дневное закрытие (ETH: держит ли 1 541.5); последний торговый день года в США"
   },
   {
    "t": "2027-01-01",
-   "ru": "Рынки США закрыты"
+   "ru": "Рынки США закрыты, тонкая ликвидность"
   }
  ],
  "levels": {
   "support": [
-   48570,
+   48168,
    48000,
    47650,
    46850
   ],
   "resistance": [
+   48860,
    49235,
-   49300,
-   50440
+   49300
   ]
  },
  "history_check_post_flush": {
@@ -128,7 +124,7 @@
   "passed": 0,
   "note_ru": "Пробой последнего понижающегося максимума после просадки −15% за неделю на истории 2 лет роста не обещал: 11 случаев, за 72 ч −1.3%, в 64% — ложный пробой за сутки; ETH (38 случаев) −1.4%."
  },
- "crowd_ru": "Толпа BTC: 65% счетов в лонге (+0.4 п.п. за сутки), крупные — 66% позиций в лонге; 21-й процентиль за 30 дней. Информация, не сигнал.",
+ "crowd_ru": "Толпа BTC: 66% счетов в лонге (+0.1 п.п. за сутки), крупные — 66% позиций в лонге; 26-й процентиль за 30 дней. Информация, не сигнал.",
  "triggers": {
   "long_strong": 49300,
   "short_mid": 47650,

@@ -1,68 +1,68 @@
 {
- "asof": 1798630363842,
- "updated": "2026-12-30T11:32Z",
+ "asof": 1798644762749,
+ "updated": "2026-12-30T15:32Z",
  "horizon": "24h / 72h",
- "summary_ru": "2026-12-30T11:32Z BTC ~$48.69k (свечи, возраст ~11 мин; OKX 11:28 — 48 883): спокойно внутри коробки 47 650–49 300, утренний максимум 48 981 снова ниже 49 300. Поток стал лучше — покупки по рынку 51 %, OI +0.6 % за 4 ч, ETH ведёт и выносит шортов, — но стакан перевешен продавцами (−13…−17 %), а толпа опять в лонге (66 %). Вечером протокол ФРС (21:00 Киев). Сутки — нейтрально 50, 3 дня — шорт 51.",
+ "summary_ru": "2026-12-30T15:32Z BTC ~$49.10k (свечи, возраст ~25 мин; OKX 15:27 — 48 945): на открытии США сходил к 49 235 — максимум суток, но 49 300 не взял и откатил. Стена продаж в стакане ушла, покупки по рынку 52 %, вынесли шортов — но OI падает, рост на закрытии шортов. В 21:00 Киев протокол ФРС при 10-летних ~5 %. Сутки — нейтрально 50, 3 дня — шорт 51.",
  "assets": [
   {
    "asset": "BTC",
-   "price": 48693.7,
+   "price": 49102.4,
    "direction": "нейтрально",
    "direction_72h": "шорт",
    "confidence": 50,
    "confidence_72h": 51,
    "horizon": "24h",
-   "text_ru": "2026-12-30T11:32Z BTC ~$48.69k (свечи, возраст ~11 мин; OKX 11:28 — 48 883): спокойно внутри коробки 47 650–49 300, утренний максимум 48 981 снова ниже 49 300. Поток стал лучше — покупки по рынку 51 %, OI +0.6 % за 4 ч, ETH ведёт и выносит шортов, — но стакан перевешен продавцами (−13…−17 %), а толпа опять в лонге (66 %). Вечером протокол ФРС (21:00 Киев). Сутки — нейтрально 50, 3 дня — шорт 51.",
+   "text_ru": "2026-12-30T15:32Z BTC ~$49.10k (свечи, возраст ~25 мин; OKX 15:27 — 48 945): на открытии США сходил к 49 235 — максимум суток, но 49 300 не взял и откатил. Стена продаж в стакане ушла, покупки по рынку 52 %, вынесли шортов — но OI падает, рост на закрытии шортов. В 21:00 Киев протокол ФРС при 10-летних ~5 %. Сутки — нейтрально 50, 3 дня — шорт 51.",
    "features": {
-    "funding_btc_okx": 3.75389106063e-05,
-    "funding_btc_okx_7d": 3.515978569017143e-05,
-    "oi_btc_chg24_pct": -0.09,
-    "oi_btc_chg4_pct": 0.38,
-    "taker_buy_share_4h_btc": 0.4824,
-    "put_call_oi_deribit": 0.792,
-    "put_call_vol24_deribit": 1.082,
-    "ls_ratio_btc": 1.91,
-    "book_imb_1pct_btc": -0.0647,
-    "book_imb_2pct_btc": -0.0856,
-    "dvol_btc": 58.41,
+    "funding_btc_okx": 4.72189627375e-05,
+    "funding_btc_okx_7d": 3.258149283120953e-05,
+    "oi_btc_chg24_pct": -1.28,
+    "oi_btc_chg4_pct": -0.36,
+    "taker_buy_share_4h_btc": 0.5184,
+    "put_call_oi_deribit": 0.794,
+    "put_call_vol24_deribit": 0.917,
+    "ls_ratio_btc": 1.87,
+    "book_imb_1pct_btc": -0.0057,
+    "book_imb_2pct_btc": -0.0267,
+    "dvol_btc": 59.0,
     "fng": 10,
-    "btc_dom": 54.25,
-    "skew_10pct_deribit": 9.47,
-    "liq_4h_long_usd": 8846,
-    "liq_4h_short_usd": 853000,
-    "breadth_up24": "53/131",
-    "sma50": 54044,
-    "sma200": 68149
+    "btc_dom": 54.38,
+    "skew_10pct_deribit": 8.79,
+    "liq_4h_long_usd": 171637,
+    "liq_4h_short_usd": 469283,
+    "breadth_up24": "99/150",
+    "sma50": 54051,
+    "sma200": 68151
    }
   }
  ],
  "features": {
-  "funding_btc_okx": 1.45023428471e-05,
+  "funding_btc_okx": 4.72189627375e-05,
   "funding_btc_okx_7d": 3.258149283120953e-05,
-  "oi_btc_chg24_pct": -0.77,
-  "oi_btc_chg4_pct": 0.64,
-  "taker_buy_share_4h_btc": 0.513,
-  "put_call_oi_deribit": 0.791,
-  "put_call_vol24_deribit": 1.145,
-  "ls_ratio_btc": 1.91,
-  "book_imb_1pct_btc": -0.1319,
-  "book_imb_2pct_btc": -0.1657,
-  "dvol_btc": 59.64,
+  "oi_btc_chg24_pct": -1.28,
+  "oi_btc_chg4_pct": -0.36,
+  "taker_buy_share_4h_btc": 0.5184,
+  "put_call_oi_deribit": 0.794,
+  "put_call_vol24_deribit": 0.917,
+  "ls_ratio_btc": 1.87,
+  "book_imb_1pct_btc": -0.0057,
+  "book_imb_2pct_btc": -0.0267,
+  "dvol_btc": 59.0,
   "fng": 10,
-  "btc_dom": 55.14,
-  "skew_10pct_deribit": 8.68,
-  "liq_4h_long_usd": 363734,
-  "liq_4h_short_usd": 461501,
-  "breadth_up24": "94/132",
+  "btc_dom": 54.38,
+  "skew_10pct_deribit": 8.79,
+  "liq_4h_long_usd": 171637,
+  "liq_4h_short_usd": 469283,
+  "breadth_up24": "99/150",
   "sma50": 54051,
   "sma200": 68151
  },
  "score": {
   "resolved_24h": 166,
   "hits_24h": 79,
-  "resolved_72h": 160,
-  "hits_72h": 94,
-  "note_ru": "На сутки: 79 из 166 верно (48%), 73 направленных — в среднем +1.19% по направлению. На 3 дня: 94 из 160 (59%), 87 направленных — +2.53%."
+  "resolved_72h": 161,
+  "hits_72h": 95,
+  "note_ru": "На сутки: 79 из 166 верно (48%), 73 направленных — в среднем +1.19% по направлению. На 3 дня: 95 из 161 (59%), 87 направленных — +2.53%."
  },
  "disclaimer_ru": "Оценка вероятности, не торговый сигнал. Направление на 1–3 дня на истории угадывается немногим лучше монетки.",
  "history_check": {
@@ -73,24 +73,20 @@
  },
  "news": [
   {
-   "t": "BTC держится у $49k, приток в ETF за неделю $437 млн",
-   "u": "https://invezz.com/news/2026/12/30/bitcoin-holds-near-49k-as-etf-inflows-reach-437-million"
+   "t": "Bitcoin и протокол ФРС 30.12: 10-летние 5.07 %",
+   "u": "https://en.spaziocrypto.com/bitcoin/bitcoin-fed-minutes-december-30-treasury-507/"
   },
   {
-   "t": "BTC под давлением роста доходностей облигаций США",
-   "u": "https://cointelegraph.com/markets/bitcoin-faces-45k-downside-risk-us-treasury-yields-climb"
+   "t": "Путь BTC выше $50K лежит через протокол ФРС",
+   "u": "https://cryptodaily.co.uk/2026/12/bitcoins-path-back-above-50k-runs-through-the-fed-minutes-on-dec-30"
   },
   {
-   "t": "Азиатская сессия: BTC ниже $48 500",
-   "u": "https://www.borsatek.com/en/bitcoin-48500-dolarin-altina-geriledi/"
+   "t": "S&P 500 −0.34 %, 10-летние 5.06 % перед протоколом ФРС",
+   "u": "https://whyitmoved.substack.com/p/s-and-p-500-slips-034-as-10-year"
   },
   {
-   "t": "Неделя: протокол ФРС в конце волатильного года",
-   "u": "https://www.brecorder.com/news/amp/40455582"
-  },
-  {
-   "t": "Протокол ФРС доминирует в короткой праздничной неделе",
-   "u": "https://political.org/2026/12/26/federal-reserve-minutes-dominate-holiday-shortened-week-as-markets-assess-inflation-fight/"
+   "t": "BTC близок к худшему кварталу с 2022",
+   "u": "https://news.bloomberglaw.com/crypto/bitcoin-nears-its-worst-quarter-since-2022-crypto-collapse"
   }
  ],
  "events_48h": [
@@ -109,14 +105,13 @@
  ],
  "levels": {
   "support": [
-   48500,
+   48570,
    48000,
    47650,
-   46850,
-   46106
+   46850
   ],
   "resistance": [
-   48981,
+   49235,
    49300,
    50440
   ]
@@ -133,7 +128,7 @@
   "passed": 0,
   "note_ru": "Пробой последнего понижающегося максимума после просадки −15% за неделю на истории 2 лет роста не обещал: 11 случаев, за 72 ч −1.3%, в 64% — ложный пробой за сутки; ETH (38 случаев) −1.4%."
  },
- "crowd_ru": "Толпа BTC: 66% счетов в лонге (+4.2 п.п. за сутки), крупные — 66% позиций в лонге; 23-й процентиль за 30 дней. Информация, не сигнал.",
+ "crowd_ru": "Толпа BTC: 65% счетов в лонге (+0.4 п.п. за сутки), крупные — 66% позиций в лонге; 21-й процентиль за 30 дней. Информация, не сигнал.",
  "triggers": {
   "long_strong": 49300,
   "short_mid": 47650,

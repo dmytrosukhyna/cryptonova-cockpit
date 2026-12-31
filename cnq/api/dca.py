@@ -28,7 +28,68 @@ def btc_ctx(http=None):
     def rows(bar, limit):
         d = h("/api/v5/market/candles", instId="BTC-USDT-SWAP", bar=bar, limit=limit) or []
         return sorted([[int(r[0]), float(r[2]), float(r[3]), float(r[4])] for r in d if str(r[8] if len(r) > 8 else "1") == "1"])
-    return DD.regime([r[3] for r in rows("4H", 300)], [r[1:] for r in rows("1Dutc", 300)], [r[3] for r in rows("15m", 40)])
+    out = DD.regime([r[3] for r in rows("4H", 300)], [r[1:] for r in rows("1Dutc", 300)], [r[3] for r in rows("15m", 40)])
+    try:
+        out.update(coin_ctx(h))
+    except Exception:  # noqa: BLE001
+        pass                                                              # d7 / d8 then open no new bot (fail closed)
+    return out
+
+
+_CC: dict = {}
+H4 = 14_400_000
+
+
+def _closed(h, inst, bar, pages):
+    """closed candles of a swap, oldest first: «candles» (300) + up to `pages` of «history-candles» (100 each) → [[t, h, l, c], …]"""
+    d = h("/api/v5/market/candles", instId=inst, bar=bar, limit=300) or []
+    rows = {int(r[0]): [int(r[0]), float(r[2]), float(r[3]), float(r[4])] for r in d if str(r[8] if len(r) > 8 else "1") == "1"}
+    for _ in range(pages):
+        if not rows:
+            break
+        time.sleep(0.15)
+        try:
+            g = h("/api/v5/market/history-candles", instId=inst, bar=bar, limit=100, after=str(min(rows))) or []
+        except Exception:  # noqa: BLE001
+            break
+        got = {int(r[0]): [int(r[0]), float(r[2]), float(r[3]), float(r[4])] for r in g
+               if str(r[8] if len(r) > 8 else "1") == "1" and int(r[0]) not in rows}
+        if not got:
+            break
+        rows.update(got)
+    time.sleep(0.15)
+    return [rows[t] for t in sorted(rows)]
+
+
+def coin_ctx(http=None, now=None):
+    """d7 / d8 (backlog 448): per pilot coin the 4h trend (the pilot's btc_coin_ema200_4h, okx_dca.trend_from_closes) and the NOA30
+    flag (trailing 30-day median ATR%(14) 1h, top quartile across the pilot's coins = «fast»). Recomputed once per closed 4h bar
+    (≈ 18 × 10 public calls), cached in the process; a coin whose data fails is None → its new bots wait (fail closed)."""
+    from cnq.agents import dca_desk as DD, levels_desk as LD
+    from cnq.execution import okx_dca as OD
+    h = http or LD._http
+    now = int(now or time.time() * 1000)
+    bar = now // H4 * H4
+    if _CC.get("bar") == bar:
+        return _CC["v"]
+    tr, meds = {}, {}
+    for c in DD.PILOT:
+        inst = f"{c}-USDT-SWAP"
+        try:
+            tr[c] = OD.trend_from_closes([r[3] for r in _closed(h, inst, "4H", 3)])
+        except Exception:  # noqa: BLE001
+            tr[c] = None
+        try:
+            r1 = _closed(h, inst, "1H", 5)
+            a = DD.wilder_atr_pct([x[1:] for x in r1])[-720:]
+            meds[c] = DD.median(a) if len(a) >= 240 else None
+        except Exception:  # noqa: BLE001
+            meds[c] = None
+    fast = DD.noa30(meds)
+    v = {"btc_tr": tr.get("BTC"), "coins": {c: {"tr": tr[c], "fast": fast[c], "atr30": meds[c]} for c in DD.PILOT}}
+    if sum(x is None for x in tr.values()) + sum(x is None for x in meds.values()) <= len(DD.PILOT):
+        _CC.update({"bar": bar, "v": v})                                  # a mostly failed read is retried on the next tick
+    return v
 
 
 class Dca:

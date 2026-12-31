@@ -39,10 +39,19 @@ VARIANTS = {
     "d6": {"name": "DCA · d5 + максимум 3 страховки и стоп всего стола −8 % (пауза 24 ч)", "n": 20, "budget": 250.0, "lev": 5,
            "tp": 0.006, "k": 5, "step": 0.015, "mult": 1.5, "estop": None, "rsi": (25, 75), "vol": False, "regime": True, "max_so": 3,
            "eq_stop": 0.08, "live": False},
+    # 31.12 backlog 448 (research 447 passed in H1, H2 and OLD): forward paper check of the pilot stand — d3 at 20 × $50 on the
+    # pilot's coins with the trend filter btc_coin_ema200_4h; d8 also skips a new bot on a «fast» coin (NOA30). d7 is the control.
+    "d7": {"name": "DCA · пилот-стенд: d3 20 × $50, монеты пилота, фильтр тренда EMA200 4ч (контроль к d8)", "n": 20, "budget": 50.0,
+           "lev": 5, "tp": 0.01, "k": 7, "step": 0.02, "mult": 1.3, "estop": None, "rsi": (25, 75), "vol": False, "pilot": True,
+           "trend": True},
+    "d8": {"name": "DCA · d7 + NOA30: нет нового бота на монете из верхней четверти по медиане ATR% 1ч за 30 дн.", "n": 20,
+           "budget": 50.0, "lev": 5, "tp": 0.01, "k": 7, "step": 0.02, "mult": 1.3, "estop": None, "rsi": (25, 75), "vol": False,
+           "pilot": True, "trend": True, "noa30": True},
 }
 LIVE = [v for v, c in VARIANTS.items() if c.get("live", True)]
 COINS = ["BTC", "ETH", "SOL", "BNB", "XRP", "DOGE", "ADA", "TRX", "AVAX", "LINK", "LTC", "DOT", "NEAR", "BCH", "SUI", "APT", "ARB", "OP",
          "ATOM", "INJ", "ETC", "FIL", "UNI", "AAVE", "XLM", "HBAR", "FET", "ICP", "TIA", "SEI"]
+PILOT = ["BTC", "ETH", "SOL", "XRP", "DOGE", "ADA", "LINK", "AVAX", "LTC", "BNB", "DOT", "NEAR", "BCH", "TRX", "SUI", "APT", "ARB", "OP"]
 
 
 # ── indicators on a closed-bar list ────────────────────────────────────────────────────────────────────────────────────────
@@ -172,9 +181,19 @@ def close_bot(st: dict, b: dict, t: int, usd: float, why: str) -> None:
         st["liq"] += 1
 
 
-def entry_ok(st: dict, cfg: dict, sig: str | None, t: int, ctx: dict | None) -> bool:
+def entry_ok(st: dict, cfg: dict, sig: str | None, t: int, ctx: dict | None, coin: str | None = None) -> bool:
     if not sig or t < (st.get("pause_until") or 0):
         return False
+    if cfg.get("trend") or cfg.get("noa30"):
+        cc = ((ctx or {}).get("coins") or {}).get(coin) or {}
+        if cfg.get("trend"):                                          # the pilot's btc_coin_ema200_4h; data missing → fail closed
+            tb, tc = (ctx or {}).get("btc_tr"), cc.get("tr")
+            if tb is None or tc is None:
+                return False
+            if (sig == "L" and -1 in (tb, tc)) or (sig == "S" and 1 in (tb, tc)):
+                return False
+        if cfg.get("noa30") and cc.get("fast") is not False:          # «fast» or unknown → no new bot
+            return False
     if cfg.get("regime"):
         tr = (ctx or {}).get("trend") or 0
         return (sig == "L" and tr > 0) or (sig == "S" and tr < 0)
@@ -204,7 +223,7 @@ def on_bar(st: dict, cfg: dict, coin: str, t: int, bar: tuple, sig: str | None, 
         r = step_bot(b, cfg, bar, t, ctx_prev if ctx_prev is not None else ctx)
         if r:
             close_bot(st, b, t, *r)
-    if not entry_ok(st, cfg, sig, t, ctx):
+    if not entry_ok(st, cfg, sig, t, ctx, coin):
         return
     free = st["cash"] - sum(x["budget"] for x in st["open"])          # each open bot reserves its whole budget (isolated, for its safety orders)
     if sig and len(st["open"]) < cfg["n"] and free >= cfg["budget"] and not any(x["coin"] == coin and x["side"] == sig for x in st["open"]):
@@ -266,6 +285,43 @@ def regime(c4h: list, days: list, btc15: list) -> dict:
     return {"trend": 0 if e20 is None or len(c4h) < 50 else (1 if e20 > e50 else -1), "btc4h": mv, "atr_hi": hi}
 
 
+def wilder_atr_pct(rows: list, n: int = 14) -> list:
+    """closed 1h [h, l, c] oldest first → ATR(n)% per bar, Wilder (ewm alpha 1/n seeded with the first TR) — the 447 measure"""
+    out, a, pc = [], None, None
+    for h, l, c in rows:
+        tr = h - l if pc is None else max(h - l, abs(h - pc), abs(l - pc))
+        a = tr if a is None else a + (tr - a) / n
+        out.append(a / c if c else float("nan"))
+        pc = c
+    return out
+
+
+def median(xs: list) -> float | None:
+    xs = sorted(x for x in xs if x == x)
+    if not xs:
+        return None
+    m = len(xs) // 2
+    return xs[m] if len(xs) % 2 else (xs[m - 1] + xs[m]) / 2
+
+
+def pct(xs: list, q: float) -> float:
+    """numpy's default (linear) percentile"""
+    xs = sorted(xs)
+    k = (len(xs) - 1) * q / 100
+    f = int(k)
+    return xs[f] if f + 1 >= len(xs) else xs[f] + (xs[f + 1] - xs[f]) * (k - f)
+
+
+def noa30(meds: dict) -> dict:
+    """coin → trailing 30-day median ATR% 1h (None when unknown) → coin → «fast» (at or above the 75th percentile across the
+    pilot's coins with a value, as in 447) / None when unknown"""
+    have = [v for v in meds.values() if v is not None]
+    if len(have) < 4:
+        return {c: None for c in meds}
+    q = pct(have, 75)
+    return {c: (None if v is None else v >= q) for c, v in meds.items()}
+
+
 # ── the live paper desks (all variants share the candles) ──────────────────────────────────────────────────────────────────
 MAX_CLOSED = 6000
 
@@ -278,7 +334,7 @@ def step(st: dict | None, now: int, candles, btc_ctx=None) -> dict:
         st["desks"].setdefault(v, new_desk(VARIANTS[v], now))
     marks, errs = {}, []
     ctx = None
-    if any(VARIANTS[v].get("regime") for v in LIVE) and btc_ctx:
+    if any(VARIANTS[v].get("regime") or VARIANTS[v].get("trend") for v in LIVE) and btc_ctx:
         try:
             ctx = btc_ctx()
         except Exception as e:  # noqa: BLE001
@@ -303,6 +359,8 @@ def step(st: dict | None, now: int, candles, btc_ctx=None) -> dict:
                 bar = (K[i][1], K[i][2], K[i][3], K[i][4])
                 for v in LIVE:
                     cfg = VARIANTS[v]
+                    if cfg.get("pilot") and coin not in PILOT:
+                        continue
                     if cfg.get("regime") and ctx is None:
                         continue                                             # no regime read this tick → the regime desks wait
                     on_bar(st["desks"][v], cfg, coin, K[i][0] + BAR_MS, bar, signal(c, vv, cfg), ctx)

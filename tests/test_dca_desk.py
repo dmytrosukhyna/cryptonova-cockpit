@@ -42,12 +42,13 @@ def test_dca_live_desk_ticks_and_reports_both_numbers(tmp_path):
         return rows
     q = DA.Dca(str(tmp_path / "dca"))
     st = q.tick(now=t0 + 61 * M15, candles=candles)
-    assert set(st["desks"]) == {"d1", "d2", "d3", "d4"} and not st["desks"]["d1"]["open"]   # first tick: only marks where to start
+    assert set(st["desks"]) == {"d1", "d2", "d3", "d4", "d7", "d8"} and not st["desks"]["d1"]["open"]   # first tick: only marks where to start
     state["n"] = 61
     st = q.tick(now=t0 + 62 * M15, candles=candles)
     d1 = st["desks"]["d1"]
     assert len(d1["open"]) == 20 and {b["side"] for b in d1["open"]} == {"L"}     # 30 coins signal, only 20 slots
     assert not st["desks"]["d4"]["open"]                                           # d4 needs a volume spike
+    assert not st["desks"]["d7"]["open"] and not st["desks"]["d8"]["open"]         # no trend read (test candles) → closed
     code, d = q.desk()
     r = d["data"]["desks"]["d1"]
     assert code == 200 and r["advertised"]["trades"] == 0 and r["honest"]["open_bots"] == 20 and "честно" in d["data"]["note"]
@@ -83,3 +84,48 @@ def test_dca_d5_d6_regime_cap_and_desk_stop():
     st["cash"] = 1000.0
     assert DD.eq_stop(st, d6, {"SOL": 70.0}, 3_600_000) and not st["open"] and st["closed"][0]["why"] == "стоп стола"
     assert st["pause_until"] == 3_600_000 + 86_400_000 and not DD.entry_ok(st, d6, "L", 4_000_000, ctx)
+
+
+def test_dca_d7_d8_pilot_stand_trend_and_noa30_fail_closed():
+    """31.12 backlog 448: d7 = d3 20 × $50 on the pilot's coins + trend filter; d8 also skips «fast» coins (NOA30); no data → no bot"""
+    from cnq.agents import dca_desk as DD
+    from cnq.execution import okx_dca as OD
+    assert DD.PILOT == OD.COINS and {"d7", "d8"} <= set(DD.LIVE)
+    d7, d8 = DD.VARIANTS["d7"], DD.VARIANTS["d8"]
+    assert (d7["n"], d7["budget"], d7["tp"], d7["k"]) == (20, 50.0, DD.VARIANTS["d3"]["tp"], DD.VARIANTS["d3"]["k"])
+    st = DD.new_desk(d8, 0)
+    ok = {"btc_tr": 0, "coins": {"SOL": {"tr": 0, "fast": False}, "DOGE": {"tr": 0, "fast": True}, "LTC": {"tr": None, "fast": False}}}
+    assert DD.entry_ok(st, d7, "L", 1, ok, "SOL") and DD.entry_ok(st, d8, "S", 1, ok, "SOL")
+    assert DD.entry_ok(st, d7, "L", 1, ok, "DOGE") and not DD.entry_ok(st, d8, "L", 1, ok, "DOGE")   # fast coin: d8 skips
+    assert not DD.entry_ok(st, d7, "L", 1, ok, "LTC") and not DD.entry_ok(st, d7, "L", 1, None, "SOL")  # missing → closed
+    dn = {"btc_tr": -1, "coins": {"SOL": {"tr": 0, "fast": False}}}
+    assert not DD.entry_ok(st, d7, "L", 1, dn, "SOL") and DD.entry_ok(st, d7, "S", 1, dn, "SOL")
+    up = {"btc_tr": 0, "coins": {"SOL": {"tr": 1, "fast": False}}}
+    assert DD.entry_ok(st, d7, "L", 1, up, "SOL") and not DD.entry_ok(st, d7, "S", 1, up, "SOL")
+    f = DD.noa30({"A": 0.01, "B": 0.02, "C": 0.03, "D": 0.04, "E": None})
+    assert f == {"A": False, "B": False, "C": False, "D": True, "E": None}
+    assert DD.noa30({"A": 0.01, "B": None}) == {"A": None, "B": None}
+    a = DD.wilder_atr_pct([[101, 99, 100]] * 30)
+    assert abs(a[0] - 0.02) < 1e-12 and abs(a[-1] - 0.02) < 1e-12 and DD.median([3, 1, float("nan"), 2]) == 2
+
+
+def test_dca_coin_ctx_reads_once_per_4h_bar(monkeypatch):
+    from cnq.api import dca as DA
+    from cnq.agents import dca_desk as DD
+    monkeypatch.setattr(DA.time, "sleep", lambda s: None)
+    DA._CC.clear()
+    calls = []
+
+    def http(path, instId, bar, limit, after=None):
+        calls.append((instId, bar, after))
+        if after is not None:
+            return []
+        step = 14_400_000 if bar == "4H" else 3_600_000
+        up = instId.startswith("BTC")
+        return [[str(i * step), "1", str(100 + i + 1), str(100 + i - 1), str(100 + (i if up else -i / 10)), "1", "1", "1", "1"]
+                for i in range(300)]
+    now = 1_798_700_000_000
+    v = DA.coin_ctx(http, now)
+    assert v["btc_tr"] == 1 and set(v["coins"]) == set(DD.PILOT) and all(c["fast"] is not None for c in v["coins"].values())
+    n = len(calls)
+    assert DA.coin_ctx(http, now + 60_000) is v and len(calls) == n                # cached within the same 4h bar

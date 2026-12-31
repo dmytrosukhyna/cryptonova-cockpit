@@ -269,3 +269,17 @@ def test_ivan_public_stats_has_no_account_information():
         sent.append((method, url, data))
         return (200, {"sha": "x"}) if method == "GET" else (201, {})
     assert iw.publish_stats(s, "tok", "o/r", http=http) is True and sent[-1][1].endswith("/contents/web/ivan_stats.json")
+
+
+def test_watch_last_new_year_reads_kyiv_year(tmp_path):
+    """01.01.2027 00:51 Kyiv = 31.12.2026 22:51 UTC: «01.01 00:51» must be 2027, not a year stale; «31.12» read on 01.01 is last year"""
+    import datetime as _dt
+    p = tmp_path / "w.md"
+    p.write_text("- 31.12 23:48 (Киев/Афины) · x\n- 01.01 00:51 (Киев/Афины) · дежурный\n", encoding="utf-8")
+    now = int(_dt.datetime(2026, 12, 31, 23, 8, tzinfo=_dt.timezone.utc).timestamp() * 1000)
+    t, ln = vf.watch_last(str(p), now)
+    assert 0 <= (now - t) / 60000 < 20 and ln.startswith("01.01 00:51")
+    p.write_text("- 31.12 23:48 (Киев/Афины) · x\n", encoding="utf-8")
+    now2 = int(_dt.datetime(2027, 1, 1, 0, 30, tzinfo=_dt.timezone.utc).timestamp() * 1000)
+    t2, _ = vf.watch_last(str(p), now2)
+    assert 0 < (now2 - t2) / 60000 < 200

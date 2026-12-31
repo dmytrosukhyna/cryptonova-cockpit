@@ -819,7 +819,7 @@ def _fresh(t, now, ok_min, stale_min=None) -> str:
     return "ok" if a <= ok_min else "stale"
 
 
-def watch_last(path: str = "docs/research/watch_log.md") -> tuple[int | None, str]:
+def watch_last(path: str = "docs/research/watch_log.md", now: int | None = None) -> tuple[int | None, str]:
     """the researcher's last entry: («- 28.10 11:10 (Афины…) — тихо. …») → (ms UTC, the line) — None when unreadable"""
     try:
         with open(path, encoding="utf-8") as f:
@@ -830,8 +830,12 @@ def watch_last(path: str = "docs/research/watch_log.md") -> tuple[int | None, st
         return None, ""
     ln = lines[-1]
     m = re.match(r"^- (\d{2})\.(\d{2}) (\d{2}):(\d{2})", ln)
-    year = dt.datetime.now(dt.timezone.utc).year
-    t = dt.datetime(year, int(m.group(2)), int(m.group(1)), int(m.group(3)), int(m.group(4)), tzinfo=ATHENS)
+    # 01.01.2027: the log has no year — take the Athens year and step back one if that lands in the future
+    # (the UTC year lagged two hours at New Year: «01.01 00:51» read as 2026 → «stale» by a year)
+    now_a = dt.datetime.now(ATHENS) if now is None else dt.datetime.fromtimestamp(now / 1000, ATHENS)
+    t = dt.datetime(now_a.year, int(m.group(2)), int(m.group(1)), int(m.group(3)), int(m.group(4)), tzinfo=ATHENS)
+    if t > now_a + dt.timedelta(days=1):
+        t = t.replace(year=now_a.year - 1)
     return int(t.timestamp() * 1000), ln[2:]
 
 
@@ -968,7 +972,7 @@ def run(out: str = "web", conn=None, now: int | None = None, http: bool = True, 
         except Exception as e:  # noqa: BLE001
             api = (0, {"error": repr(e)[:120]})
     guard = _load(os.path.dirname(guard_path) or ".", os.path.basename(guard_path))
-    docs["system_status.json"] = system_status(out, now, lease, api, _load(out, "system_status.json"), watch_last(watch_path), guard or None)
+    docs["system_status.json"] = system_status(out, now, lease, api, _load(out, "system_status.json"), watch_last(watch_path, now), guard or None)
     for name, d in docs.items():
         _write(out, name, d)
     return docs

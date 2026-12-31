@@ -91,3 +91,11 @@ def test_seen_cap_keeps_recent_ids_no_duplicate_pairs():
     assert len(st["pairs"]) == 1
     assert sum("УГРОЗА" in m for m in msgs) == 1
     assert st["seen"][-1] == "thr1" and len(st["seen"]) == 500
+
+
+def test_neutral_quantum_mention_is_not_threat():
+    from cnq.agents import quantum as QT
+    b = ["ZEC", "STRK", "ALGO", "QRL"]
+    assert QT.classify("BLOOMBERG LAW: Bitcoin Tops $51,000 Amid Signs of Consensus on Quantum Security", "", b) is None
+    assert QT.classify("Quantum of solace? Bitcoin's year end rally bursts through $50,000 on cryptography hopes", "", b) is None
+    assert QT.classify("Researchers warn quantum computer could break Bitcoin ECDSA by 2030", "", b)["cls"] == "THREAT"

@@ -45,6 +45,8 @@ def classify(title: str, summary: str = "", bask: list | None = None) -> dict | 
     b = bask or basket()
     coins = [c for c in b if re.search(NAMES.get(c, re.escape(c.lower())), txt, re.I)]
     g, t = bool(GOOD.search(txt)), bool(THREAT.search(txt))
+    if not g and not t:                                         # 31.12: «BTC tops $51k on quantum-security consensus» / «rally on cryptography
+        return None                                             # hopes» have neither protection nor threat words → neutral, not a THREAT pair
     # 04.12 19:13: «… prepares for quantum computers» / «post-quantum cryptography for X» are GOOD (a project adds protection); a THREAT
     # needs a strong claim (broken, cracked, Q-Day, an attack) or only threat words with no protection words at all
     cls = "GOOD" if g and (coins or not STRONG.search(txt)) else "THREAT"

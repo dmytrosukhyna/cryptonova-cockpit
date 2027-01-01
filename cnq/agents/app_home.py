@@ -910,6 +910,9 @@ CONNECT_KEYS = ("okx_copy_url", "bingx_copy_url", "okx_signal_url", "okx_app_ios
                 "bingx_app_ios", "bingx_app_android", "bingx_kyc_url", "bingx_deposit_url")
 
 
+HISTORY_URL = "https://cryptonova.vip/history.html"
+
+
 def _copy_url(out: str) -> str | None:
     """web/public_real.json → copy_url (cnq/execution/public_real.py), only an OKX copy-trading profile link."""
     u = _https(_load(out, "public_real.json").get("copy_url"))
@@ -1631,7 +1634,9 @@ def _real_portfolio(real: dict | None, paper: dict, now: int, lang: str = DEFAUL
                      t(lang, "pp.note", d=_date_text(since, lang), usd=real_since.approx_start(s0) or _usd_text(s0, lang))),
             "stale_note": t(lang, "pp.stale") if real.get("stale") else None,
             "split_note": t(lang, "pp.split_from", d=_date_text(split_from, lang)) if split_from and split_from > since else None,
-            "copy_url": real.get("copy_url"), "copiers": real.get("copiers"),
+            # 01.01.2027 (owner): the card's «Trade history on OKX» opened OKX copy trading, which OKX closes in some regions (404) —
+            # it now opens our own public history (same trades, % only); connecting still goes to OKX via config.okx_copy_url
+            "copy_url": HISTORY_URL if real.get("copy_url") else None, "okx_profile_url": real.get("copy_url"), "copiers": real.get("copiers"),
             # the curve = start + the result without the flows (so a deposit is never a jump); value_usd = the money really there
             # 16.11: on an even clock (_grid), so a chart drawn point by point is true to time
             "curve": [[t_, _r(s0 + v)] for t_, v in _grid(curve)], "periods": _periods(curve, pnl, s0, since, asof, since, fl["events"]),

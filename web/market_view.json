@@ -1,66 +1,66 @@
 {
- "asof": "1798831588448",
- "updated": "2027-01-01T19:27Z",
+ "asof": "1798846195196",
+ "updated": "2027-01-01T23:30Z",
  "horizon": "24h / 72h",
- "summary_ru": "2027-01-01T19:27Z BTC ~$48.99k (свечи, возраст ~4 мин): после пролива до 48 548 — четыре часа в коридоре 48 925–49 392, ликвидаций почти нет ($0.19 / $0.16 млн), покупки по рынку 51.6 %, в стакане перевес покупок. Но толпа в лонгах (L/S 2.04), перекос путов вырос до 6.9, рынок −2.4 % за сутки, США закрыты до 04.01. Сутки и 3 дня — нейтрально 50. Счёт суток 45 % — преимущества нет.",
+ "summary_ru": "2027-01-01T23:30Z BTC ~$47.28k (свечи, возраст ~9 мин): сообщения о взрывах/ударах в Тегеране и Мешхеде около 22:00 UTC — BTC за 4 ч −4.1 % (49 123 → 47 093), ETH 1 552, SOL 58.6; Brent +7 %. Каскада нет (ликвидации $0.89 / $0.86 млн), OI −6.2 % за 4 ч; покупки по рынку 40 %, перекос путов 16.8, толпа докупает (L/S 2.19). Сутки — шорт 53 (сработал триггер < 48 500), 3 дня — нейтрально 50. Счёт суток 46 % — преимущества нет.",
  "assets": [
   {
    "asset": "BTC",
-   "price": 48990.0,
-   "direction": "нейтрально",
+   "price": 47277.1,
+   "direction": "шорт",
    "direction_72h": "нейтрально",
-   "confidence": 50,
+   "confidence": 53,
    "confidence_72h": 50,
    "horizon": "24h",
-   "text_ru": "После пролива до 48 548 рынок затих: каскада нет, покупки по рынку вернулись, стакан держит снизу. Но толпа не вышла из лонгов, опционщики докупают защиту от падения, США на праздниках — перевеса нет. Сутки и 3 дня — нейтрально. 4ч ниже 48 500 — шорт 53 (цель ~47 700); выше 49 650 — лонг 52.",
+   "text_ru": "Ночью пришли сообщения о взрывах в Тегеране и Мешхеде — BTC за 4 часа −4 %, до 47 093, новый минимум. Паники с плечами нет: ликвидаций почти нет, открытый интерес сдулся на 6 %. Но по рынку продают, опционщики скупают защиту, а толпа докупает лонги. Сутки — слабый шорт 53; 3 дня — нейтрально: всё решит, будет ли ответ Ирана. 4ч ниже 46 100 — шорт 56; возврат выше 48 550 — нейтрально.",
    "features": {
-    "funding_btc_okx": 4.00231820995e-05,
+    "funding_btc_okx": -3.40507566873e-05,
     "funding_btc_okx_7d": 3.155029060356666e-05,
-    "oi_btc_chg24_pct": 0.63,
-    "oi_btc_chg4_pct": -0.8,
-    "taker_buy_share_4h_btc": 0.5161,
-    "put_call_oi_deribit": 0.77,
-    "put_call_vol24_deribit": 1.446,
-    "ls_ratio_btc": 2.04,
-    "book_imb_1pct_btc": 0.1732,
-    "book_imb_2pct_btc": 0.0986,
-    "dvol_btc": 57.47,
+    "oi_btc_chg24_pct": -4.43,
+    "oi_btc_chg4_pct": -6.2,
+    "taker_buy_share_4h_btc": 0.4041,
+    "put_call_oi_deribit": 0.771,
+    "put_call_vol24_deribit": 1.705,
+    "ls_ratio_btc": 2.19,
+    "book_imb_1pct_btc": 0.0671,
+    "book_imb_2pct_btc": 0.1826,
+    "dvol_btc": 62.32,
     "fng": 19,
-    "btc_dom": 54.1,
-    "skew_10pct_deribit": 6.87,
-    "liq_4h_long_usd": 186087,
-    "liq_4h_short_usd": 158628,
-    "sma50": 54072,
-    "sma200": 68156
+    "btc_dom": 53.75,
+    "skew_10pct_deribit": 16.84,
+    "liq_4h_long_usd": 890081,
+    "liq_4h_short_usd": 859569,
+    "sma50": 53094,
+    "sma200": 67979
    }
   }
  ],
  "features": {
-  "funding_btc_okx": 4.00231820995e-05,
+  "funding_btc_okx": -3.40507566873e-05,
   "funding_btc_okx_7d": 3.155029060356666e-05,
-  "oi_btc_chg24_pct": 0.63,
-  "oi_btc_chg4_pct": -0.8,
-  "taker_buy_share_4h_btc": 0.5161,
-  "put_call_oi_deribit": 0.77,
-  "put_call_vol24_deribit": 1.446,
-  "ls_ratio_btc": 2.04,
-  "book_imb_1pct_btc": 0.1732,
-  "book_imb_2pct_btc": 0.0986,
-  "dvol_btc": 57.47,
+  "oi_btc_chg24_pct": -4.43,
+  "oi_btc_chg4_pct": -6.2,
+  "taker_buy_share_4h_btc": 0.4041,
+  "put_call_oi_deribit": 0.771,
+  "put_call_vol24_deribit": 1.705,
+  "ls_ratio_btc": 2.19,
+  "book_imb_1pct_btc": 0.0671,
+  "book_imb_2pct_btc": 0.1826,
+  "dvol_btc": 62.32,
   "fng": 19,
-  "btc_dom": 54.1,
-  "skew_10pct_deribit": 6.87,
-  "liq_4h_long_usd": 186087,
-  "liq_4h_short_usd": 158628,
-  "sma50": 54072,
-  "sma200": 68156
+  "btc_dom": 53.75,
+  "skew_10pct_deribit": 16.84,
+  "liq_4h_long_usd": 890081,
+  "liq_4h_short_usd": 859569,
+  "sma50": 53094,
+  "sma200": 67979
  },
  "score": {
-  "resolved_24h": 177,
-  "hits_24h": 80,
+  "resolved_24h": 178,
+  "hits_24h": 81,
   "resolved_72h": 166,
   "hits_72h": 96,
-  "note_ru": "На сутки: 80 из 177 верно (45%), 79 направленных — в среднем +0.91% по направлению; на 3 дня: 96 из 166 (58%). Преимущества нет."
+  "note_ru": "На сутки: 81 из 178 верно (46%), 80 направленных — в среднем +0.95% по направлению; на 3 дня: 96 из 166 (58%). Преимущества нет."
  },
  "disclaimer_ru": "Оценка вероятности, не торговый сигнал. Направление на 1–3 дня на истории угадывается немногим лучше монетки.",
  "history_check": {
@@ -71,46 +71,46 @@
  },
  "news": [
   {
-   "t": "Азиатская сессия давит на BTC: ниже $48 500 (Borsatek)",
-   "u": "https://www.borsatek.com/en/bitcoin-48500-dolarin-altina-geriledi/"
+   "t": "Иранские госСМИ: взрывы в Тегеране и других городах на фоне напряжённости с США (PBS)",
+   "u": "https://www.pbs.org/newshour/world/iranian-state-media-reports-explosions-in-tehran-and-other-cities-as-u-s-iran-tensions-ratchet-up"
   },
   {
-   "t": "BTC держится у декабрьских минимумов (Trading Economics)",
-   "u": "https://tradingeconomics.com/btcusd:cur/news/519896"
+   "t": "Иран: взрывы в Тегеране и Мешхеде, Тегеран грозит немедленным ответом (Al Jazeera, лента)",
+   "u": "https://www.aljazeera.com/news/liveblog/2027/1/1/iran-war-live-tehran-warns-of-immediate-response-as-trump-mulls-strikes"
   },
   {
-   "t": "Насколько BTC может отыграть в 2027 (crypto.news)",
-   "u": "https://crypto.news/bitcoin-price-in-2027-and-how-much-ground-btc-could-realistically-recover/"
+   "t": "BTC скользит к $47 000 на сообщениях об ударах, пока рынки закрыты (GlobalEye24)",
+   "u": "https://globaleye24.com/news/bitcoin-slides-toward-47-000-as-iran-strikes-hit-weekend-trading-7966"
   },
   {
-   "t": "BTC прижат под $50k — 2027 обещает ещё боль по ставкам (Investing.com)",
-   "u": "https://www.investing.com/news/cryptocurrency-news/bitcoin-pinned-below-50k-as-2027-heralds-more-rate-pain-5109642"
+   "t": "BTC −4 % на сообщениях об ударах по Ирану, Brent +7 % к ~$90 (PrimeXBT)",
+   "u": "https://primexbt.com/news/bitcoin-slides-about-4-as-iran-strike-reports-send-oil-higher"
   },
   {
-   "t": "Рынок 1 января: тарифы против Канады (CryptoTicker)",
-   "u": "https://cryptoticker.io/en/crypto-market-january-1-2027/"
+   "t": "Южнокорейский крипто-закон застрял — вряд ли заработает в 2027 (The Block)",
+   "u": "https://www.theblock.co/news/regulation/2027-01-01-south-koreas-landmark-crypto-bill-stuck-in-limbo-456105"
   }
  ],
  "events_48h": [
   {
    "t": "2027-01-02",
-   "ru": "Выходные 02–03.01: тонкий рынок"
+   "ru": "Выходные 02–03.01: тонкий рынок; риск ответа Ирана и новых ударов"
   },
   {
    "t": "2027-01-04",
-   "ru": "Пн 04.01 — открытие США, первые потоки ETF года; NFP — 08.01"
+   "ru": "Пн 04.01 — открытие США (первая реакция акций и нефти на удары), потоки ETF; NFP — 08.01"
   }
  ],
  "levels": {
   "support": [
-   48548,
-   48500,
-   47660
+   47093,
+   47010,
+   46106
   ],
   "resistance": [
-   49392,
-   49650,
-   50300
+   48550,
+   48981,
+   49300
   ]
  },
  "history_check_post_flush": {
@@ -125,10 +125,10 @@
   "passed": 0,
   "note_ru": "Пробой последнего понижающегося максимума после просадки −15% за неделю на истории 2 лет роста не обещал: 11 случаев, за 72 ч −1.3%, в 64% — ложный пробой за сутки; ETH (38 случаев) −1.4%."
  },
- "crowd_ru": "Толпа BTC: 66% счетов в лонге (+1.5 п.п. за сутки), крупные — 65% позиций в лонге; 31-й процентиль за 30 дней. Информация, не сигнал.",
+ "crowd_ru": "Толпа BTC: 68% счетов в лонге (+2.0 п.п. за сутки), крупные — 64% позиций в лонге; 49-й процентиль за 30 дней. Информация, не сигнал.",
  "triggers": {
-  "short_more": 48500,
-  "long_52": 49650
+  "short_56": 46100,
+  "neutral_back": 48550
  },
  "history_check_capit_rebound": {
   "date": "2026-12-07",
@@ -160,7 +160,7 @@
   "passed": 0,
   "note_ru": "«Фандинг перевернулся в минус после плюсовой недели» на истории 2 лет отскока не обещал: BTC 30 случаев, за 72 ч −0.49% нетто (база −0.23%), в плюсе 47%; в спаде 22 случая −0.54%; ETH 44 случая −0.22%. Отрицательный фандинг сам по себе — не довод за вынос шортов."
  },
- "triggers_ru": "4ч-закрытие < 48 500 → сутки шорт 53 (цель ~47 700); 4ч-закрытие > 49 650 → сутки лонг 52.",
+ "triggers_ru": "4ч-закрытие < 46 100 → сутки шорт 56, 3 дня шорт 53; 4ч-закрытие > 48 550 → сутки нейтрально.",
  "history_check_bear_rally": {
   "date": "2026-12-19",
   "rules_tested": 4,

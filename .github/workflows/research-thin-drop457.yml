@@ -1,0 +1,36 @@
+name: research-thin-drop457
+# 02.01.2027 (market-view daily study, backlog 457): a ≥4 % drop while US markets are closed — bounce or more, vs the same drop on US days?
+# scripts/research/thin_drop457.py — public data.binance.vision files only, no keys, no trading. Manual only.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: thin_drop457, cancel-in-progress: false }
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/cache@v4
+        with:
+          path: /tmp/thin457cache
+          key: thin457-${{ github.run_id }}
+          restore-keys: |
+            thin457-
+            tflip452-
+            hpop445-
+            fr429-
+            bearr408-
+            crowdunl-
+            fflip-
+            mvhist-
+      - name: Study
+        run: pip install -q numpy && python scripts/research/thin_drop457.py docs/research/thin_drop457_2027-01-02.md docs/research/thin_drop457_2027-01-02.json
+      - name: Commit
+        run: |
+          git config user.name "cnq-bot"; git config user.email "cnq-bot@users.noreply.github.com"
+          git add docs/research/thin_drop457_2027-01-02.md docs/research/thin_drop457_2027-01-02.json && git commit -q -m "market-view: thin-drop457 study [skip ci]" || exit 0
+          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep $((i*7)); done

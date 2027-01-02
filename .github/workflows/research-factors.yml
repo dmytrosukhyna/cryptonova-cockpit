@@ -12,7 +12,7 @@ concurrency: { group: research-factors, cancel-in-progress: false }
 jobs:
   scorecard:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 200
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -23,9 +23,15 @@ jobs:
         if: ${{ github.event_name == 'schedule' || inputs.commit == 'true' }}
         run: |
           python scripts/research/factor_update.py factors.json
-          h=$(TZ=Europe/Kyiv date +%H%M)
-          if { [ $h -ge 0800 ] && [ $h -lt 1000 ]; } || { [ $h -ge 1100 ] && [ $h -lt 1300 ]; } || { [ $h -ge 1500 ] && [ $h -lt 1700 ]; } || { [ $h -ge 2130 ] && [ $h -lt 2300 ]; }; then
-            echo "::notice title=factors commit::inside a posting slot (Kyiv $h) — not committed"; exit 0; fi
+          # 02.01.2027: GitHub starts the Sunday cron 5–7 h late (27.12 12:29, 20.12 11:32 Kyiv) — inside a slot the old
+          # step exited, so the card stayed at 13.12 for three weeks. Now: wait for the slot to end (≤ 130 min), then commit.
+          inslot() { h=$(TZ=Europe/Kyiv date +%H%M); h=$((10#$h)); { [ $h -ge 800 ] && [ $h -lt 1000 ]; } || { [ $h -ge 1100 ] && [ $h -lt 1300 ]; } || { [ $h -ge 1500 ] && [ $h -lt 1700 ]; } || { [ $h -ge 2130 ] && [ $h -lt 2300 ]; }; }
+          n=0
+          while inslot; do
+            [ $n -ge 26 ] && { echo "::warning title=factors commit::still inside a posting slot after 130 min — not committed"; exit 0; }
+            [ $n -eq 0 ] && echo "::notice title=factors commit::inside a posting slot (Kyiv $(TZ=Europe/Kyiv date +%H%M)) — waiting for it to end"
+            sleep 300; n=$((n+1))
+          done
           git config user.name "cnq-research"; git config user.email "research@users.noreply.github.com"
           git add config/factor_weights.json config/criteria.json
           git commit -q -m "research: factor scorecard $(date -u +%F) (weights, criteria)" || exit 0

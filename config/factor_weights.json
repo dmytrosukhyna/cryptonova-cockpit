@@ -37,6 +37,15 @@
   {
    "day": "2026-12-13",
    "changes": {}
+  },
+  {
+   "day": "2027-01-02",
+   "changes": {
+    "coinbase_premium": [
+     0.04,
+     0.05
+    ]
+   }
   }
  ],
  "verdict": {
@@ -48,7 +57,7 @@
    "weight": 0.18,
    "criteria_id": "stablecoin_mint",
    "by_regime": {
-    "up": -0.009,
+    "up": -0.008,
     "down": 0.155,
     "range": 0.167,
     "highvol": 0.1
@@ -59,17 +68,17 @@
   "coinbase_premium": {
    "best": "BTC|24h",
    "status": "unclear",
-   "oos_ic": 0.009,
-   "oos_t": 0.22,
-   "weight": 0.04,
+   "oos_ic": 0.01,
+   "oos_t": 0.23,
+   "weight": 0.05,
    "criteria_id": "coinbase_premium",
    "by_regime": {
-    "up": -0.028,
-    "down": 0.018,
+    "up": -0.027,
+    "down": 0.019,
     "range": 0.089,
     "highvol": -0.051
    },
-   "ic_6m": -0.072,
+   "ic_6m": -0.071,
    "ic_3m": -0.311
   },
   "funding": {
@@ -137,5 +146,5 @@
    "ic_3m": 0.003
   }
  },
- "day": "2026-12-13"
+ "day": "2027-01-02"
 }

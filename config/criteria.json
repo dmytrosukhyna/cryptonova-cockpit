@@ -361,9 +361,9 @@
    "horizon": "72h",
    "evidence": {
     "n": 0,
-    "scorecard": "2026-12-13: BTC|72h OOS IC 0.036 (t 0.35), 6м 0.159, 3м 0.256",
+    "scorecard": "2027-01-02: BTC|72h OOS IC 0.036 (t 0.35), 6м 0.159, 3м 0.256",
     "by_regime": {
-     "up": -0.009,
+     "up": -0.008,
      "down": 0.155,
      "range": 0.167,
      "highvol": 0.1
@@ -406,16 +406,16 @@
    "horizon": "24h",
    "evidence": {
     "n": 0,
-    "scorecard": "2026-12-13: BTC|24h OOS IC 0.009 (t 0.22), 6м -0.072, 3м -0.311",
+    "scorecard": "2027-01-02: BTC|24h OOS IC 0.01 (t 0.23), 6м -0.071, 3м -0.311",
     "by_regime": {
-     "up": -0.028,
-     "down": 0.018,
+     "up": -0.027,
+     "down": 0.019,
      "range": 0.089,
      "highvol": -0.051
     }
    },
    "status": "unclear",
-   "weight": 0.04,
+   "weight": 0.05,
    "interacts_ru": "",
    "rule": {
     "kind": "factor_lean",
@@ -432,7 +432,7 @@
    "horizon": "24h",
    "evidence": {
     "n": 0,
-    "scorecard": "2026-12-13: BTC|72h OOS IC 0.062 (t 2.02), 6м 0.062, 3м 0.075",
+    "scorecard": "2027-01-02: BTC|72h OOS IC 0.062 (t 2.02), 6м 0.062, 3м 0.075",
     "by_regime": {
      "up": -0.0,
      "down": 0.037,
@@ -460,7 +460,7 @@
    "evidence": {
     "n": "—",
     "note": "входит в «Ситуацию сейчас»",
-    "scorecard": "2026-12-13: BTC|72h OOS IC 0.107 (t 2.79), 6м -0.053, 3м -0.26",
+    "scorecard": "2027-01-02: BTC|72h OOS IC 0.107 (t 2.79), 6м -0.053, 3м -0.26",
     "by_regime": {
      "up": 0.051,
      "down": 0.0,
